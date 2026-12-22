@@ -143,6 +143,7 @@ local function paint(model: Model, color: Color3, material: Enum.Material, see: 
 			or each:IsA("BodyColors")
 			or each:IsA("ShirtGraphic")
 			or each:IsA("SurfaceAppearance")
+			or each:IsA("HumanoidDescription") -- it would put the skin colour back
 		then
 			each:Destroy()
 		elseif each:IsA("BasePart") and each.Name ~= "HumanoidRootPart" then
@@ -152,6 +153,9 @@ local function paint(model: Model, color: Color3, material: Enum.Material, see: 
 			if each:IsA("MeshPart") then
 				each.TextureID = ""
 			end
+		elseif each:IsA("CharacterMesh") then -- classic body packages: keep the shape, drop the picture
+			each.BaseTextureId = 0
+			each.OverlayTextureId = 0
 		elseif each:IsA("SpecialMesh") and each.Parent and each.Parent.Name == "Handle" then
 			each.TextureId = ""
 			local tint = color:Lerp(Color3.new(), 0.25)
@@ -278,7 +282,16 @@ local function dress(view: View)
 		end
 	elseif info.mut ~= "Normal" then
 		local look = (MATERIAL :: any)[info.mut]
-		paint(model, (Config.Mutations :: any)[info.mut].color, look[1], look[2])
+		local color = (Config.Mutations :: any)[info.mut].color
+		paint(model, color, look[1], look[2])
+		task.defer(function() -- the Humanoid can still recolour the limbs once the model is shown
+			for _, name in { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+				local limb = bodyPart(model, name)
+				if limb then
+					limb.Color = color
+				end
+			end
+		end)
 	end
 	arm(model, info.kind, info.working)
 	local torso = bodyPart(model, "Torso")

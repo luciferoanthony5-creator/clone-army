@@ -27,9 +27,10 @@ task.spawn(function()
 					local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 					if root then
 						local middle = camp:GetPivot().Position
-						if (root.Position - middle).Magnitude > 45 then
-							player.Character:PivotTo(CFrame.new(middle + Vector3.new(0, 4, 28)))
-							task.wait(1.5) -- the army sprints after its leader
+						if (root.Position - middle).Magnitude > 75 then
+							player.Character:PivotTo(CFrame.new(middle + Vector3.new(0, 4, 56)))
+							act:FireServer("Order", "follow")
+							task.wait(5) -- gather outside the camp; the army sprints after its leader
 						end
 						act:FireServer("Order", "charge")
 						act:FireServer("Swing", Vector3.new(0, 0, -1))

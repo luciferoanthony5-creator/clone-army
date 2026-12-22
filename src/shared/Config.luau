@@ -87,8 +87,8 @@ Config.Camps = {
 	{
 		name = "Fortress",
 		guards = 9,
-		hp = 700,
-		damage = 30,
+		hp = 450,
+		damage = 21,
 		clear = 1000,
 		kill = 40,
 		pods = { "Frozen", "Lava" },
@@ -97,13 +97,13 @@ Config.Camps = {
 	{
 		name = "The First Copy",
 		guards = 8,
-		hp = 1100,
-		damage = 42,
+		hp = 500,
+		damage = 24,
 		clear = 4000,
 		kill = 80,
 		pods = { "Galaxy" },
 		kinds = { "Tank" },
-		boss = { hp = 16000, damage = 95, scale = 2.6 },
+		boss = { hp = 6500, damage = 60, scale = 2.6 },
 	},
 }
 
