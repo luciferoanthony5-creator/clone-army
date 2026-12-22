@@ -1,0 +1,2 @@
+# Third-party code is kept byte-identical to upstream (see src/server/Vendor/README.md).
+src/server/Vendor/

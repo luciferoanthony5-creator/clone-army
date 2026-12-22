@@ -1,0 +1,81 @@
+// Mirror src/ into the open Studio place (Edit mode): src/shared -> ReplicatedStorage.Shared,
+// src/server -> ServerScriptService.Server, src/client -> StarterPlayerScripts.Client.
+// It refuses any place that is not marked as Clone Army, so it cannot overwrite another game.
+//   node scripts/studio-sync.js              code only; the map is left alone
+//   node scripts/studio-sync.js --new-place  first time in an empty place: marks it, builds the map
+//   node scripts/studio-sync.js --rebuild-map  replaces workspace.Map (loses edits made in Studio)
+const fs = require("fs"), path = require("path"), os = require("os");
+const { execFileSync } = require("child_process");
+const root = path.join(__dirname, "..", "src");
+const mounts = [["shared", ["ReplicatedStorage"], "Shared"], ["server", ["ServerScriptService"], "Server"], ["client", ["StarterPlayer", "StarterPlayerScripts"], "Client"]];
+const items = []; // {svc, path:[names], cls, src}
+function walk(dir, svc, names) {
+  const ents = fs.readdirSync(dir, { withFileTypes: true });
+  const init = ents.find((e) => /^init(\.server|\.client)?\.luau$/.test(e.name));
+  const cls = !init ? "Folder" : init.name.includes(".server") ? "Script" : init.name.includes(".client") ? "LocalScript" : "ModuleScript";
+  items.push({ svc, names, cls, src: init ? fs.readFileSync(path.join(dir, init.name), "utf8") : null });
+  for (const e of ents) {
+    if (e === init) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p, svc, [...names, e.name]);
+    else if (e.name.endsWith(".luau")) {
+      const m = e.name.match(/^(.*?)(\.server|\.client)?\.luau$/);
+      items.push({ svc, names: [...names, m[1]], cls: m[2] === ".server" ? "Script" : m[2] === ".client" ? "LocalScript" : "ModuleScript", src: fs.readFileSync(p, "utf8") });
+    }
+  }
+}
+for (const [d, svc, name] of mounts) walk(path.join(root, d), svc, [name]);
+function lit(s) { let n = 0; while (s.includes("]" + "=".repeat(n) + "]")) n++; const eq = "=".repeat(n); return `[${eq}[\n${s}]${eq}]`; }
+const head = `local function at(svc, names, cls)
+	local p = game
+	for _, s in svc do p = p:FindFirstChild(s) or game:GetService(s) end
+	for i, n in names do
+		local c = p:FindFirstChild(n)
+		if i == #names then
+			if c and c.ClassName ~= cls then c:Destroy() c = nil end
+			if not c then c = Instance.new(cls) c.Name = n c.Parent = p end
+		end
+		p = c
+	end
+	return p
+end
+local n = 0
+`;
+const chunks = []; let cur = head; 
+const reset = `for _, x in { game.ReplicatedStorage:FindFirstChild("Shared"), game.ServerScriptService:FindFirstChild("Server"), game.StarterPlayer.StarterPlayerScripts:FindFirstChild("Client") } do x:Destroy() end\n`;
+cur += reset;
+for (const it of items) {
+  const line = `do local o = at(${JSON.stringify(it.svc).replace(/^\[/, "{").replace(/\]$/, "}")}, ${JSON.stringify(it.names).replace(/^\[/, "{").replace(/\]$/, "}")}, "${it.cls}")${it.src !== null ? ` o.Source = ${lit(it.src)}` : ""} n += 1 end\n`;
+  if (cur.length + line.length > 90000 && cur !== head) { chunks.push(cur + "return n\n"); cur = head; }
+  cur += line;
+}
+chunks.push(cur + "return n\n");
+const fresh = process.argv.includes("--new-place");
+const guard = fresh
+  ? `for _, s in { game.ServerScriptService, game.ReplicatedStorage } do if #s:GetChildren() > 0 then return "REFUSED: this place already has a game in it" end end
+if game.PlaceId ~= 0 and workspace:FindFirstChild("Plots") then return "REFUSED" end
+workspace:SetAttribute("CloneArmy", true)
+for _, n in { "Baseplate", "SpawnLocation" } do local o = workspace:FindFirstChild(n) if o then o:Destroy() end end
+return 0`
+  : `return if workspace:GetAttribute("CloneArmy") then 0 else "REFUSED: the open place is not Clone Army"`;
+chunks.unshift(guard);
+if (fresh || process.argv.includes("--rebuild-map")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
+local ok, err = pcall(function() require(copy.Valley).build() end) copy:Destroy()
+return if ok then "map built" else err`);
+const bridge = path.join(__dirname, "studio-mcp.js");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "studio-sync-"));
+const run = (tool, args) => {
+  const f = path.join(tmp, "args.json");
+  fs.writeFileSync(f, JSON.stringify(args));
+  return execFileSync("node", [bridge, "call", tool, f], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+};
+const studios = JSON.parse(run("list_roblox_studios", {})).studios;
+if (!studios.length) throw new Error("No Studio connected; open the place and retry");
+const studio_id = studios.find((s) => s.mode).id;
+for (const [i, code] of chunks.entries()) {
+  const r = run("execute_luau", { studio_id, datamodel_type: "Edit", code });
+  console.log(`chunk ${i + 1}/${chunks.length}: ${r}`);
+  if (!/^\d+$|map built/.test(r)) process.exit(1);
+}
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`synced ${items.length} instances`);

@@ -1,0 +1,45 @@
+# Clone Army: design
+
+**In one sentence:** clone yourself, lead your copies into a camp, and run home with what you find.
+
+## The loop (one to three minutes)
+
+1. **Clone.** Press E at the machine. Your copies wear your avatar. The starting coins buy exactly three.
+2. **March.** Walk to a camp. Its sign shows what is frozen inside before you fight.
+3. **Smash.** Swing your sword beside your clones. Orders: follow, charge, retreat.
+4. **Carry.** Grab the frozen pod. You are slow and cannot fight, chasers come, your clones cover you.
+5. **Grow.** At home the pod opens and that clone joins you. Spend coins, try a harder camp.
+
+Long goals: five camp levels, Archer and Tank unlocks, five mutations, the boss (The First Copy).
+
+## Kept from the old folder's ideas
+
+- Clones are copies of the player's avatar.
+- A clone fights or works. Workers earn coins but are not there to protect you.
+- Raids are walked in the shared world, and the prize is carried home by hand.
+- Clones are never lost in battle: they are back after ten seconds.
+- One mutation per clone, one visible multiplier (income, health, damage; never speed), no hidden rolls.
+
+## Left out of this first version
+
+Raiding other players, trading, gems, barracks buffs, loot boxes, anything for Robux. Stealing from
+players is the strongest next step, once the loop is fun against camps.
+
+## Why this loop
+
+- Roblox's guide splits a core loop into moment-to-moment play, a repeated action and progression:
+  here march, fight and carry, and a growing army.
+  <https://create.roblox.com/docs/production/game-design/core-loops>
+- New players decide within minutes and learn from arrows, not text. So there is no tutorial, only
+  one goal line and one arrow. <https://create.roblox.com/docs/production/game-design/onboarding>
+- "Here's Why Roblox Games Blow Up" (AlvinBlox): explainable in one sentence, fun at once, a reason
+  to come back. <https://www.youtube.com/watch?v=Y93DRfB-Deo>
+- "How to Improve Your Roblox Game Stats FAST" (Tizzy RBLX): every action needs a sound and a visual
+  answer; show, don't tell. <https://www.youtube.com/watch?v=HFcegpPPvpI>
+- "Command an Army pro guide" (Chrisu): new players stand and watch their units. So the player
+  fights, and is the only one who can carry. <https://www.youtube.com/watch?v=fyT3Dj2yK0o>
+- "Spending $100,000 for biggest clone army" (MongoBlox): the fun parts of an existing clone tycoon
+  are leading the charge and the size of the army, not the buttons.
+  <https://www.youtube.com/watch?v=0X7fX29g6h8>
+- Hundreds of units: positions simulated on the server, drawn on each client.
+  <https://devforum.roblox.com/t/how-we-are-developing-an-rts-game-with-good-performance-for-more-than-200-units/3281168>

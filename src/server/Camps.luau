@@ -1,0 +1,407 @@
+--!strict
+-- Camps and their frozen pods. A camp goes: guarded -> open (guards beaten, pod can be grabbed)
+-- -> carried (on a player's back, chasers after them) -> either taken home or dropped -> reset.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Army = require(script.Parent.Army)
+local Valley = require(script.Parent.Valley)
+
+export type Camp = {
+	model: Model,
+	level: number,
+	x: number,
+	z: number,
+	state: string, -- "guarded" | "open" | "carried" | "dropped" | "empty"
+	guards: number,
+	fighters: { [Player]: boolean },
+	kind: string,
+	mut: string,
+	pod: Model?,
+	carrier: Player?,
+	hitsLeft: number,
+	safeUntil: number,
+	at: number, -- when the state times out
+}
+
+local Camps = {}
+Camps.list = {} :: { Camp }
+Camps.onCleared = function(_camp: Camp, _player: Player) end
+Camps.onGrabbed = function(_camp: Camp, _player: Player) end
+Camps.onDropped = function(_camp: Camp, _player: Player) end
+
+local random = Random.new()
+
+local function pick(list: { any }): any
+	return list[random:NextInteger(1, #list)]
+end
+
+local function block(
+	model: Model,
+	name: string,
+	size: Vector3,
+	at: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	see: number?
+): Part
+	local made = Instance.new("Part")
+	made.Name = name
+	made.Size = size
+	made.CFrame = at
+	made.Color = color
+	made.Material = material or Enum.Material.SmoothPlastic
+	made.Transparency = see or 0
+	made.CanCollide = false
+	made.CanTouch = false
+	made.Massless = true
+	made.Anchored = true
+	made.Parent = model
+	return made
+end
+
+function Camps.podName(camp: Camp): string
+	local mult = (Config.Mutations :: any)[camp.mut].mult
+	return if mult == 1 then camp.kind else `{camp.mut} {camp.kind} x{mult}`
+end
+
+local function makePod(camp: Camp): Model
+	local model = Instance.new("Model")
+	model.Name = "FrozenPod"
+	model:SetAttribute("Mut", camp.mut)
+	local color = (Config.Mutations :: any)[camp.mut].color
+	local base = block(
+		model,
+		"Base",
+		Vector3.new(4, 0.8, 4),
+		CFrame.new(0, 0.4, 0),
+		Color3.fromRGB(52, 56, 72)
+	)
+	block(model, "Cap", Vector3.new(4, 0.8, 4), CFrame.new(0, 6.6, 0), Color3.fromRGB(52, 56, 72))
+	block(
+		model,
+		"Ice",
+		Vector3.new(3.5, 5.6, 3.5),
+		CFrame.new(0, 3.5, 0),
+		Color3.fromRGB(170, 230, 255),
+		Enum.Material.Glass,
+		0.45
+	)
+	block(
+		model,
+		"Legs",
+		Vector3.new(1.3, 1.5, 0.7),
+		CFrame.new(0, 1.7, 0),
+		color:Lerp(Color3.new(), 0.3)
+	)
+	block(model, "Body", Vector3.new(1.4, 1.5, 0.8), CFrame.new(0, 3.2, 0), color)
+	block(
+		model,
+		"Arms",
+		Vector3.new(2.6, 1.4, 0.7),
+		CFrame.new(0, 3.2, 0),
+		color:Lerp(Color3.new(), 0.15)
+	)
+	block(
+		model,
+		"Head",
+		Vector3.new(0.95, 0.95, 0.95),
+		CFrame.new(0, 4.5, 0),
+		color:Lerp(Color3.new(1, 1, 1), 0.25)
+	)
+	if camp.mut ~= "Normal" then
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 14
+		light.Brightness = 2
+		light.Parent = base
+	end
+	model.PrimaryPart = base
+	local label = Valley.label(base, "Title", 9, UDim2.fromScale(13, 2.6), Camps.podName(camp))
+	label.TextColor3 = color
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Grab"
+	prompt.ActionText = "Grab"
+	prompt.ObjectText = "Frozen clone"
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Parent = base
+	prompt.Triggered:Connect(function(player)
+		Camps.grab(camp, player)
+	end)
+	model.Parent = workspace
+	return model
+end
+
+local function setPrompt(camp: Camp, on: boolean)
+	local prompt = camp.pod and camp.pod:FindFirstChild("Grab", true)
+	if prompt then
+		(prompt :: ProximityPrompt).Enabled = on
+	end
+end
+
+local function stand(camp: Camp)
+	local under = camp.model:FindFirstChild("Pod") :: BasePart
+	if camp.pod then
+		camp.pod:PivotTo(CFrame.new(under.Position + Vector3.new(0, under.Size.Y / 2 + 0.4, 0)))
+	end
+end
+
+local function setSign(camp: Camp, note: string?)
+	local sign = camp.model:FindFirstChild("Sign")
+	local label = sign and sign:FindFirstChild("Text", true) :: TextLabel?
+	if label then
+		label.Text =
+			`LEVEL {camp.level}: {(Config.Camps :: any)[camp.level].name}\n{note or "Inside: " .. Camps.podName(
+				camp
+			)}`
+		label.TextColor3 = (Config.Mutations :: any)[camp.mut].color
+	end
+end
+
+function Camps.setState(camp: Camp, state: string, seconds: number?)
+	camp.state = state
+	camp.at = if seconds then os.clock() + seconds else math.huge
+	camp.model:SetAttribute("State", state)
+end
+
+local function guard(camp: Camp, x: number, z: number, extra: any?): Army.Unit
+	local info = (Config.Camps :: any)[camp.level]
+	local kind = pick(info.kinds)
+	-- types keep their shape: tanks tougher and gentler, archers frailer
+	local tough = if kind == "Tank" then 1.5 elseif kind == "Archer" then 0.7 else 1
+	local hard = if kind == "Tank" then 0.8 else 1
+	local fields = {
+		kind = kind,
+		level = camp.level,
+		camp = camp,
+		x = x,
+		z = z,
+		hp = info.hp * tough,
+		damage = info.damage * hard,
+		speed = Config.GuardSpeed,
+	}
+	for key, value in extra or {} do
+		(fields :: any)[key] = value
+	end
+	return Army.add(fields)
+end
+
+function Camps.fill(camp: Camp)
+	local info = (Config.Camps :: any)[camp.level]
+	if camp.pod then
+		camp.pod:Destroy()
+	end
+	camp.fighters = {}
+	camp.carrier = nil
+	camp.kind = pick(info.kinds)
+	camp.mut = pick(info.pods)
+	camp.pod = makePod(camp)
+	stand(camp)
+	setSign(camp)
+	camp.guards = 0
+	for index = 1, info.guards do
+		local angle = math.pi * 2 * index / info.guards
+		guard(
+			camp,
+			camp.x + math.cos(angle) * (8 + camp.level),
+			camp.z + math.sin(angle) * (8 + camp.level)
+		)
+		camp.guards += 1
+	end
+	if info.boss then
+		guard(camp, camp.x, camp.z + 6, {
+			kind = "Brawler",
+			boss = true,
+			scale = info.boss.scale,
+			hp = info.boss.hp,
+			damage = info.boss.damage,
+			rate = 1.6,
+		})
+		camp.guards += 1
+	end
+	Camps.setState(camp, "guarded")
+end
+
+function Camps.start()
+	for _, model in (Valley.get():FindFirstChild("Camps") :: Instance):GetChildren() do
+		local at = (model :: Model):GetPivot().Position
+		local camp: Camp = {
+			model = model :: Model,
+			level = model:GetAttribute("Level") :: number,
+			x = at.X,
+			z = at.Z,
+			state = "empty",
+			guards = 0,
+			fighters = {},
+			kind = "Brawler",
+			mut = "Normal",
+			hitsLeft = 0,
+			safeUntil = 0,
+			at = math.huge,
+		} :: any
+		table.insert(Camps.list, camp)
+		Camps.fill(camp)
+	end
+end
+
+function Camps.knockedOut(unit: Army.Unit)
+	local camp = unit.camp
+	if unit.chase or camp.state ~= "guarded" then
+		return
+	end
+	camp.guards -= 1
+	if camp.guards <= 0 then
+		Camps.setState(camp, "open", 60)
+		setPrompt(camp, true)
+		setSign(camp, "CLEARED! Grab the pod")
+		for player in camp.fighters do
+			Camps.onCleared(camp, player)
+		end
+	end
+end
+
+function Camps.carriedBy(player: Player): Camp?
+	for _, camp in Camps.list do
+		if camp.carrier == player then
+			return camp
+		end
+	end
+	return nil
+end
+
+local function callOff(player: Player)
+	for _, unit in Army.units do
+		if unit.chase == player then
+			Army.remove(unit, "left")
+		end
+	end
+end
+
+function Camps.grab(camp: Camp, player: Player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local human = character and character:FindFirstChildOfClass("Humanoid")
+	if not camp.pod or not root or not human or human.Health <= 0 or Camps.carriedBy(player) then
+		return
+	end
+	if camp.state ~= "open" and camp.state ~= "dropped" then
+		return
+	end
+	if not camp.fighters[player] then
+		return -- only those who fought for it
+	end
+	camp.carrier = player
+	camp.hitsLeft = Config.CarryHits
+	camp.safeUntil = os.clock() + 1.5
+	setPrompt(camp, false)
+	local base = camp.pod.PrimaryPart :: BasePart
+	camp.pod:ScaleTo(0.6)
+	-- lies across the back like a rucksack, clear of the camera
+	camp.pod:PivotTo(root.CFrame * CFrame.new(0, -0.6, 1.9) * CFrame.Angles(math.rad(12), 0, 0))
+	for _, each in camp.pod:GetChildren() do
+		if each:IsA("BasePart") then
+			if each ~= base then
+				local weld = Instance.new("WeldConstraint")
+				weld.Name = "Carry"
+				weld.Part0, weld.Part1 = base, each
+				weld.Parent = each
+			end
+			each.Anchored = false
+		end
+	end
+	local weld = Instance.new("WeldConstraint")
+	weld.Name = "Carry"
+	weld.Part0, weld.Part1 = root, base
+	weld.Parent = base
+	human.WalkSpeed = Config.CarrySpeed
+	local first = camp.state == "open"
+	Camps.setState(camp, "carried")
+	setSign(camp, "POD TAKEN!")
+	if first then
+		for index = 1, Config.Chasers do
+			guard(
+				camp,
+				camp.x + (index - 2) * 6,
+				camp.z - 46,
+				{ chase = player, speed = Config.ChaserSpeed }
+			)
+		end
+	end
+	Camps.onGrabbed(camp, player)
+end
+
+function Camps.drop(player: Player)
+	local camp = Camps.carriedBy(player)
+	if not camp or not camp.pod then
+		return
+	end
+	camp.carrier = nil
+	local at = camp.pod:GetPivot().Position
+	for _, each in camp.pod:GetDescendants() do
+		if each:IsA("WeldConstraint") then
+			each:Destroy()
+		elseif each:IsA("BasePart") then
+			each.Anchored = true
+		end
+	end
+	camp.pod:ScaleTo(1)
+	camp.pod:PivotTo(CFrame.new(at.X, 0.4, at.Z))
+	Camps.setState(camp, "dropped", Config.DropSeconds)
+	setPrompt(camp, true)
+	callOff(player)
+	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if human then
+		human.WalkSpeed = Config.WalkSpeed
+	end
+	Camps.onDropped(camp, player)
+end
+
+-- A hit on a carrier; enough of them knock the pod loose.
+function Camps.carrierHit(player: Player)
+	local camp = Camps.carriedBy(player)
+	if camp and os.clock() >= camp.safeUntil then
+		camp.safeUntil = os.clock() + 1 -- three chasers at once still only count as one hit
+		camp.hitsLeft -= 1
+		if camp.hitsLeft <= 0 then
+			Camps.drop(player)
+		end
+	end
+end
+
+-- The pod reached home: the camp gives it up and refills later.
+function Camps.finish(camp: Camp): (string, string)
+	local player = camp.carrier
+	if player then
+		callOff(player)
+		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if human then
+			human.WalkSpeed = Config.WalkSpeed
+		end
+	end
+	camp.carrier = nil
+	if camp.pod then
+		camp.pod:Destroy()
+		camp.pod = nil
+	end
+	setSign(camp, "Guards are coming back...")
+	Camps.setState(camp, "empty", Config.CampReset)
+	return camp.kind, camp.mut
+end
+
+function Camps.step()
+	for _, camp in Camps.list do
+		if os.clock() >= camp.at then
+			if camp.state == "dropped" then -- slides back to its stand, still up for grabs
+				stand(camp)
+				Camps.setState(camp, "open", Config.CampReset)
+			elseif camp.state == "open" or camp.state == "empty" then
+				Camps.fill(camp)
+			end
+		end
+	end
+end
+
+return Camps

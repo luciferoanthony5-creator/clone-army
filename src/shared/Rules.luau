@@ -1,0 +1,214 @@
+--!strict
+-- Pure rules: no instances, no services. Everything here is covered by server/Tests.luau.
+local Config = require(script.Parent.Config)
+
+export type Clone = { id: number, kind: string, mut: string, job: string }
+export type Profile = {
+	coins: number,
+	clones: { Clone },
+	nextId: number,
+	levels: { [string]: number },
+	best: number, -- highest camp level cleared
+	pods: number, -- pods carried home
+}
+
+local Rules = {}
+
+function Rules.newProfile(): Profile
+	return {
+		coins = Config.StartCoins,
+		clones = {},
+		nextId = 1,
+		levels = { Army = 0, Work = 0, Training = 0, Sword = 0 },
+		best = 0,
+		pods = 0,
+	}
+end
+
+-- Repairs a loaded save: unknown types and mutations fall back, numbers stay in range.
+function Rules.repair(profile: Profile)
+	profile.coins = math.max(0, math.floor(tonumber(profile.coins) or 0))
+	profile.best = math.clamp(profile.best or 0, 0, #Config.Camps)
+	for name, upgrade in Config.Upgrades :: any do
+		profile.levels[name] = math.clamp(profile.levels[name] or 0, 0, upgrade.max)
+	end
+	for _, clone in profile.clones do
+		if not (Config.Kinds :: any)[clone.kind] then
+			clone.kind = "Brawler"
+		end
+		if not (Config.Mutations :: any)[clone.mut] then
+			clone.mut = "Normal"
+		end
+		profile.nextId = math.max(profile.nextId, clone.id + 1)
+	end
+end
+
+function Rules.slots(profile: Profile, job: string): number
+	local name = if job == "army" then "Army" else "Work"
+	return (Config.Upgrades :: any)[name].values[profile.levels[name] + 1]
+end
+
+function Rules.count(profile: Profile, job: string): number
+	local n = 0
+	for _, clone in profile.clones do
+		if clone.job == job then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Where a new clone goes: the army first, then work, or nil when both are full.
+function Rules.freeJob(profile: Profile): string?
+	for _, job in { "army", "work" } do
+		if Rules.count(profile, job) < Rules.slots(profile, job) then
+			return job
+		end
+	end
+	return nil
+end
+
+-- The first three clones cost the base price, so a new player has a squad within seconds.
+function Rules.clonePrice(profile: Profile, kind: string): number
+	return math.floor((Config.Kinds :: any)[kind].price * 1.2 ^ math.max(0, #profile.clones - 2))
+end
+
+function Rules.unlocked(profile: Profile, kind: string): boolean
+	return profile.best >= (Config.Kinds :: any)[kind].unlock
+end
+
+function Rules.addClone(profile: Profile, kind: string, mut: string): Clone?
+	local job = Rules.freeJob(profile)
+	if not job then
+		return nil
+	end
+	local clone = { id = profile.nextId, kind = kind, mut = mut, job = job }
+	profile.nextId += 1
+	table.insert(profile.clones, clone)
+	return clone
+end
+
+function Rules.buyClone(profile: Profile, kind: string): (Clone?, string?)
+	if not (Config.Kinds :: any)[kind] then
+		return nil, "No such clone"
+	end
+	if not Rules.unlocked(profile, kind) then
+		return nil, `Beat a level {(Config.Kinds :: any)[kind].unlock} camp first`
+	end
+	local price = Rules.clonePrice(profile, kind)
+	if profile.coins < price then
+		return nil, `You need {price} coins`
+	end
+	local clone = Rules.addClone(profile, kind, "Normal")
+	if not clone then
+		return nil, "No room! Get a bigger army or more workers"
+	end
+	profile.coins -= price
+	return clone
+end
+
+function Rules.upgradePrice(profile: Profile, name: string): number?
+	local upgrade = (Config.Upgrades :: any)[name]
+	local level = profile.levels[name]
+	if not upgrade or level >= upgrade.max then
+		return nil
+	end
+	return math.floor(upgrade.price * upgrade.growth ^ level)
+end
+
+function Rules.buyUpgrade(profile: Profile, name: string): (boolean, string?)
+	if not (Config.Upgrades :: any)[name] then
+		return false, "No such upgrade"
+	end
+	local price = Rules.upgradePrice(profile, name)
+	if not price then
+		return false, "Already the best"
+	end
+	if profile.coins < price then
+		return false, `You need {price} coins`
+	end
+	profile.coins -= price
+	profile.levels[name] += 1
+	return true
+end
+
+function Rules.setJob(profile: Profile, id: number, job: string): (boolean, string?)
+	if job ~= "army" and job ~= "work" then
+		return false, "No such job"
+	end
+	for _, clone in profile.clones do
+		if clone.id == id then
+			if clone.job == job then
+				return true
+			end
+			if Rules.count(profile, job) >= Rules.slots(profile, job) then
+				return false,
+					if job == "army" then "Your army is full" else "Every work spot is taken"
+			end
+			clone.job = job
+			return true
+		end
+	end
+	return false, "No such clone"
+end
+
+-- Removing a clone pays back half of a new one, and never leaves the player with none.
+function Rules.sell(profile: Profile, id: number): (number?, string?)
+	if #profile.clones <= 1 then
+		return nil, "Keep at least one clone"
+	end
+	for index, clone in profile.clones do
+		if clone.id == id then
+			table.remove(profile.clones, index)
+			local value = Rules.sellValue(clone)
+			profile.coins += value
+			return value
+		end
+	end
+	return nil, "No such clone"
+end
+
+function Rules.sellValue(clone: Clone): number
+	local mult = (Config.Mutations :: any)[clone.mut].mult
+	return math.floor((Config.Kinds :: any)[clone.kind].price * mult * 0.5)
+end
+
+function Rules.income(profile: Profile): number
+	local total = 0
+	for _, clone in profile.clones do
+		if clone.job == "work" then
+			total += Config.IncomePerWorker * (Config.Mutations :: any)[clone.mut].mult
+		end
+	end
+	return total
+end
+
+function Rules.cloneStats(profile: Profile, clone: Clone): (number, number)
+	local kind = (Config.Kinds :: any)[clone.kind]
+	local mult = (Config.Mutations :: any)[clone.mut].mult
+		* (1 + Config.TrainingStep * profile.levels.Training)
+	return kind.hp * mult, kind.damage * mult
+end
+
+function Rules.swordDamage(profile: Profile): number
+	return Config.Sword.damage + Config.Sword.step * profile.levels.Sword
+end
+
+-- The single thing to do next, shown on the goal card and by the floor arrow.
+function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
+	if carrying then
+		return "home", "Run home with the pod!"
+	elseif
+		#profile.clones < 3
+		and profile.best == 0
+		and profile.coins >= Rules.clonePrice(profile, "Brawler")
+	then
+		return "machine", `Clone yourself! {#profile.clones}/3`
+	elseif #profile.clones == 0 then
+		return "machine", "Clone yourself!"
+	end
+	local level = math.min(profile.best + 1, #Config.Camps)
+	return "camp", `Beat a level {level} camp: {(Config.Camps :: any)[level].name}`, level
+end
+
+return Rules

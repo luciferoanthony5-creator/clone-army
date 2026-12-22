@@ -1,0 +1,586 @@
+--!strict
+-- Draws every unit. Clones are real copies of their owner's avatar (body, clothes, hats, face)
+-- on a light R6 rig that only exists on this client; the server sends positions, health and
+-- attack counts. Legs and arms are swung by code, so a hundred units need no Animators.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Wire = require(ReplicatedStorage.Shared.Wire)
+local Sounds = require(script.Parent.Sounds)
+
+type View = {
+	info: any,
+	model: Model?,
+	root: BasePart?,
+	joints: { [string]: Motor6D },
+	x: number,
+	z: number,
+	toX: number,
+	toZ: number,
+	angle: number,
+	hp: number,
+	hits: number,
+	swing: number, -- 1 just struck, falls to 0
+	phase: number,
+	pace: number,
+	bar: Frame?,
+	flash: number,
+}
+
+local Units = {}
+local views: { [number]: View } = {}
+Units.views = views
+
+local folder = Instance.new("Folder")
+folder.Name = "Units"
+folder.Parent = workspace
+
+local GUARD_SKIN = {
+	Color3.fromRGB(126, 118, 140),
+	Color3.fromRGB(110, 96, 132),
+	Color3.fromRGB(96, 74, 122),
+	Color3.fromRGB(82, 52, 104),
+	Color3.fromRGB(58, 30, 78),
+}
+local VIEW_DISTANCE = 280
+
+local function bodyPart(model: Model, name: string): BasePart?
+	return model:FindFirstChild(name) :: BasePart?
+end
+
+local function weldTo(
+	part: BasePart,
+	size: Vector3,
+	at: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local made = Instance.new("Part")
+	made.Size = size
+	made.CFrame = part.CFrame * at
+	made.Color = color
+	made.Material = material or Enum.Material.SmoothPlastic
+	made.CanCollide, made.CanQuery, made.CanTouch, made.Massless = false, false, false, true
+	made.CastShadow = false
+	local weld = Instance.new("Weld")
+	weld.Part0, weld.Part1, weld.C0 = part, made, at
+	weld.Parent = made
+	made.Parent = part.Parent
+	return made
+end
+
+local WOOD = Color3.fromRGB(120, 80, 48)
+local STEEL = Color3.fromRGB(215, 222, 232)
+local GOLD = Color3.fromRGB(250, 200, 60)
+
+local function arm(model: Model, kind: string, working: boolean)
+	local right, left = bodyPart(model, "Right Arm"), bodyPart(model, "Left Arm")
+	if not right or not left then
+		return
+	end
+	local grip = CFrame.new(0, -1.1, 0)
+	if working then
+		weldTo(right, Vector3.new(0.25, 0.25, 2.6), grip * CFrame.new(0, 0, -0.9), WOOD)
+		weldTo(right, Vector3.new(0.7, 1.5, 0.7), grip * CFrame.new(0, 0, -2.1), STEEL)
+	elseif kind == "Archer" then
+		for side = -1, 1, 2 do
+			weldTo(
+				left,
+				Vector3.new(0.25, 1.9, 0.3),
+				grip * CFrame.new(0, side * 0.85, -0.55) * CFrame.Angles(math.rad(side * 24), 0, 0),
+				WOOD
+			)
+		end
+		weldTo(
+			left,
+			Vector3.new(0.06, 3.3, 0.06),
+			grip * CFrame.new(0, 0, -0.05),
+			Color3.new(1, 1, 1)
+		)
+	elseif kind == "Tank" then
+		weldTo(
+			left,
+			Vector3.new(0.4, 3.6, 2.8),
+			CFrame.new(-0.7, -0.4, -0.3),
+			STEEL,
+			Enum.Material.Metal
+		)
+		weldTo(
+			left,
+			Vector3.new(0.5, 1.2, 1.2),
+			CFrame.new(-0.75, -0.4, -0.3) * CFrame.Angles(math.rad(45), 0, 0),
+			GOLD
+		)
+		weldTo(right, Vector3.new(0.3, 0.3, 2), grip * CFrame.new(0, 0, -0.8), WOOD)
+		weldTo(right, Vector3.new(1, 1, 1), grip * CFrame.new(0, 0, -2), STEEL, Enum.Material.Metal)
+	else
+		weldTo(right, Vector3.new(0.9, 0.25, 0.25), grip * CFrame.new(0, 0, -0.4), GOLD)
+		weldTo(
+			right,
+			Vector3.new(0.4, 0.14, 2.7),
+			grip * CFrame.new(0, 0, -1.8),
+			STEEL,
+			Enum.Material.Metal
+		)
+	end
+end
+
+local MATERIAL = {
+	Slimy = { Enum.Material.Glass, 0.25 },
+	Golden = { Enum.Material.Metal, 0 },
+	Frozen = { Enum.Material.Ice, 0.15 },
+	Lava = { Enum.Material.CrackedLava, 0 },
+	Galaxy = { Enum.Material.Neon, 0 },
+}
+
+local function paint(model: Model, color: Color3, material: Enum.Material, see: number)
+	for _, each in model:GetDescendants() do
+		if
+			each:IsA("Clothing")
+			or each:IsA("BodyColors")
+			or each:IsA("ShirtGraphic")
+			or each:IsA("SurfaceAppearance")
+		then
+			each:Destroy()
+		elseif each:IsA("BasePart") and each.Name ~= "HumanoidRootPart" then
+			each.Color = if each.Name == "Handle" then color:Lerp(Color3.new(), 0.25) else color
+			each.Material = material
+			each.Transparency = see
+			if each:IsA("MeshPart") then
+				each.TextureID = ""
+			end
+		elseif each:IsA("SpecialMesh") and each.Parent and each.Parent.Name == "Handle" then
+			each.TextureId = ""
+			local tint = color:Lerp(Color3.new(), 0.25)
+			each.VertexColor = Vector3.new(tint.R, tint.G, tint.B)
+		end
+	end
+end
+
+local templates: { [number]: Model | boolean } = {}
+local rebuild: (number) -> ()
+
+local function finish(model: Model): Model
+	for _, each in model:GetDescendants() do
+		if each:IsA("BasePart") then
+			each.CanCollide, each.CanQuery, each.CanTouch, each.Massless = false, false, false, true
+			each.Anchored = each.Name == "HumanoidRootPart"
+			each.CastShadow = each.Name == "Torso"
+		elseif each:IsA("LuaSourceContainer") or each:IsA("Animator") then
+			each:Destroy()
+		end
+	end
+	local human = model:FindFirstChildOfClass("Humanoid")
+	if human then
+		human.EvaluateStateMachine = false
+		human.RequiresNeck = false
+		human.BreakJointsOnDeath = false
+		human.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		human.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+	return model
+end
+
+-- The avatar copy for one user, made once. 0 is the guards' plain body.
+local function template(userId: number): Model?
+	local known = templates[userId]
+	if known then
+		return if typeof(known) == "Instance" then known else nil
+	end
+	templates[userId] = true
+	task.spawn(function()
+		local description: HumanoidDescription? = nil
+		if userId == 0 then
+			description = Instance.new("HumanoidDescription")
+		else
+			local owner = Players:GetPlayerByUserId(userId)
+			local human = owner
+				and owner.Character
+				and owner.Character:FindFirstChildOfClass("Humanoid")
+			local ok, found = pcall(function()
+				return Players:GetHumanoidDescriptionFromUserIdAsync(userId)
+			end)
+			if ok then
+				description = found
+			elseif human then
+				description = human:GetAppliedDescription()
+			else
+				description = Instance.new("HumanoidDescription")
+			end
+		end
+		local ok, model = pcall(function()
+			return Players:CreateHumanoidModelFromDescriptionAsync(
+				description :: HumanoidDescription,
+				Enum.HumanoidRigType.R6
+			)
+		end)
+		if ok and model then
+			templates[userId] = finish(model)
+			rebuild(userId)
+		else
+			warn("[Units] no avatar copy for " .. userId .. ": " .. tostring(model))
+			task.wait(5)
+			templates[userId] = nil :: any
+			rebuild(userId)
+		end
+	end)
+	return nil
+end
+
+local function dress(view: View)
+	local info = view.info
+	local from = template(info.owner)
+	if view.model then
+		view.model:Destroy()
+		view.model = nil
+		view.root = nil
+		view.bar = nil
+	end
+	if not from then
+		return
+	end
+	local model = from:Clone()
+	model.Name = info.kind
+	if info.owner == 0 then
+		local skin = GUARD_SKIN[info.level] or GUARD_SKIN[1]
+		paint(model, skin, Enum.Material.SmoothPlastic, 0)
+		local torso, head = bodyPart(model, "Torso"), bodyPart(model, "Head")
+		if torso and head then
+			local red = Color3.fromRGB(255, 60, 70)
+			torso.Color = skin:Lerp(Color3.new(), 0.45)
+			local face = head:FindFirstChildOfClass("Decal")
+			if face then
+				face:Destroy()
+			end
+			for side = -1, 1, 2 do
+				weldTo(
+					head,
+					Vector3.new(0.28, 0.2, 0.1),
+					CFrame.new(side * 0.25, 0.1, -0.6) * CFrame.Angles(0, 0, side * 0.4),
+					red,
+					Enum.Material.Neon
+				)
+			end
+			if info.boss then
+				for spike = 0, 5 do
+					weldTo(
+						head,
+						Vector3.new(0.3, 0.9, 0.3),
+						CFrame.Angles(0, spike * math.pi / 3, 0) * CFrame.new(0, 0.85, 0.5),
+						GOLD,
+						Enum.Material.Metal
+					)
+				end
+			end
+		end
+	elseif info.mut ~= "Normal" then
+		local look = (MATERIAL :: any)[info.mut]
+		paint(model, (Config.Mutations :: any)[info.mut].color, look[1], look[2])
+	end
+	arm(model, info.kind, info.working)
+	local torso = bodyPart(model, "Torso")
+	if torso and (info.mut == "Galaxy" or info.mut == "Lava" or info.mut == "Golden") then
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Color = ColorSequence.new((Config.Mutations :: any)[info.mut].color)
+		sparks.LightEmission = 0.8
+		sparks.Size = NumberSequence.new(0.35, 0)
+		sparks.Rate = 7
+		sparks.Lifetime = NumberRange.new(0.6, 1.1)
+		sparks.Speed = NumberRange.new(1, 2)
+		sparks.Parent = torso
+	end
+	if info.scale ~= 1 then
+		model:ScaleTo(info.scale)
+	end
+	view.joints = {}
+	for _, each in model:GetDescendants() do
+		if each:IsA("Motor6D") then
+			view.joints[each.Name] = each
+		end
+	end
+	view.model = model
+	view.root = bodyPart(model, "HumanoidRootPart")
+end
+
+rebuild = function(userId: number)
+	for _, view in views do
+		if view.info.owner == userId then
+			dress(view)
+		end
+	end
+end
+
+local function puff(at: Vector3, color: Color3, count: number, size: number)
+	for _ = 1, count do
+		local bit = Instance.new("Part")
+		bit.Shape = Enum.PartType.Ball
+		local wide = size * (0.6 + math.random() * 0.8)
+		bit.Size = Vector3.one * wide
+		bit.Color = color
+		bit.Material = Enum.Material.SmoothPlastic
+		bit.Anchored, bit.CanCollide, bit.CanQuery, bit.CanTouch, bit.CastShadow =
+			true, false, false, false, false
+		bit.Position = at
+		bit.Parent = folder
+		local out = Vector3.new(math.random() - 0.5, math.random() * 0.7, math.random() - 0.5) * 9
+		local tween = TweenService:Create(
+			bit,
+			TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{
+				Position = at + out,
+				Size = Vector3.one * 0.05,
+				Transparency = 0.5,
+			}
+		)
+		tween.Completed:Once(function()
+			bit:Destroy()
+		end)
+		tween:Play()
+	end
+end
+Units.puff = puff
+
+local function setBar(view: View)
+	local model = view.model
+	local head = model and bodyPart(model, "Head")
+	if not head then
+		return
+	end
+	if not view.bar then
+		if view.hp >= 1 then
+			return
+		end
+		local gui = Instance.new("BillboardGui")
+		gui.Size = if view.info.boss then UDim2.fromOffset(240, 16) else UDim2.fromOffset(46, 7)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6 * view.info.scale, 0)
+		gui.MaxDistance = 120
+		gui.AlwaysOnTop = view.info.boss
+		local back = Instance.new("Frame")
+		back.Size = UDim2.fromScale(1, 1)
+		back.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+		back.BorderSizePixel = 0
+		back.Parent = gui
+		local fill = Instance.new("Frame")
+		fill.BorderSizePixel = 0
+		fill.BackgroundColor3 = if view.info.owner == 0
+			then Color3.fromRGB(240, 70, 70)
+			else Color3.fromRGB(80, 220, 100)
+		fill.Parent = back
+		gui.Parent = head
+		view.bar = fill
+	end
+	(view.bar :: Frame).Size = UDim2.fromScale(math.clamp(view.hp, 0, 1), 1)
+end
+
+-- The closest unit of the other side, for facing, arrows and the player's aim.
+function Units.nearestFoe(x: number, z: number, within: number, mine: boolean): View?
+	local best, bestFar = nil, within
+	for _, view in views do
+		if (view.info.owner == 0) == mine and not view.info.working then
+			local far = math.sqrt((view.x - x) ^ 2 + (view.z - z) ^ 2)
+			if far < bestFar then
+				best, bestFar = view, far
+			end
+		end
+	end
+	return best
+end
+
+local function shoot(view: View, target: View)
+	local from = Vector3.new(view.x, 3.6, view.z)
+	local to = Vector3.new(target.x, 3 * target.info.scale, target.z)
+	if (to - from).Magnitude < 1 then
+		return
+	end
+	local arrow = Instance.new("Part")
+	arrow.Size = Vector3.new(0.18, 0.18, 2.4)
+	arrow.Color = if view.info.owner == 0
+		then Color3.fromRGB(255, 90, 90)
+		else Color3.fromRGB(255, 240, 180)
+	arrow.Material = Enum.Material.Neon
+	arrow.Anchored, arrow.CanCollide, arrow.CanQuery, arrow.CanTouch = true, false, false, false
+	arrow.CFrame = CFrame.lookAt(from, to)
+	arrow.Parent = folder
+	local tween = TweenService:Create(
+		arrow,
+		TweenInfo.new((to - from).Magnitude / 110, Enum.EasingStyle.Linear),
+		{ CFrame = CFrame.lookAt(from, to) + (to - from) }
+	)
+	tween.Completed:Once(function()
+		arrow:Destroy()
+	end)
+	tween:Play()
+end
+
+local function add(list: { any })
+	for _, info in list do
+		local old = views[info.id]
+		if old and old.model then
+			old.model:Destroy()
+		end
+		local view: View = {
+			info = info,
+			model = nil,
+			root = nil,
+			joints = {},
+			x = info.x,
+			z = info.z,
+			toX = info.x,
+			toZ = info.z,
+			angle = if info.owner == 0 then math.pi else 0,
+			hp = 1,
+			hits = 0,
+			swing = 0,
+			phase = math.random() * 6,
+			pace = 0,
+			bar = nil,
+			flash = 0,
+		}
+		views[info.id] = view
+		dress(view)
+	end
+end
+
+local function moved(packed: buffer)
+	for _, each in Wire.unpack(packed) do
+		local view = views[each.id]
+		if view then
+			view.toX, view.toZ = each.x, each.z
+			if each.hits ~= view.hits % 16 then
+				view.hits = each.hits
+				view.swing = 1
+				local foe = Units.nearestFoe(view.x, view.z, 45, view.info.owner ~= 0)
+				if foe then
+					view.angle = math.atan2(-(foe.x - view.x), -(foe.z - view.z))
+					if view.info.kind == "Archer" then
+						shoot(view, foe)
+						Sounds.play("Arrow", Vector3.new(view.x, 3, view.z), 0.12)
+					else
+						Sounds.play("Hit", Vector3.new(view.x, 3, view.z), 0.09)
+					end
+				end
+			end
+			if math.abs(each.hp - view.hp) > 0.001 then
+				if each.hp < view.hp then
+					view.flash = 1
+				end
+				view.hp = each.hp
+				setBar(view)
+			end
+		end
+	end
+end
+
+local function gone(id: number, why: string)
+	local view = views[id]
+	if not view then
+		return
+	end
+	views[id] = nil
+	if why ~= "swap" then
+		local color = if view.info.owner == 0
+			then Color3.fromRGB(150, 110, 190)
+			else Color3.new(1, 1, 1)
+		puff(
+			Vector3.new(view.x, 3, view.z),
+			color,
+			if view.info.boss then 30 else 7,
+			1.5 * view.info.scale
+		)
+	end
+	if why == "ko" then
+		Sounds.play("KnockedOut", Vector3.new(view.x, 3, view.z), 0.05)
+	end
+	if view.model then
+		view.model:Destroy()
+	end
+end
+
+local function step(dt: number)
+	local parts, frames = {}, {}
+	local camera = workspace.CurrentCamera
+	local eye = camera.CFrame.Position
+	for _, view in views do
+		local dx, dz = view.toX - view.x, view.toZ - view.z
+		local far = math.sqrt(dx * dx + dz * dz)
+		local blend = if far > 30 then 1 else math.min(1, dt * 11)
+		view.x += dx * blend
+		view.z += dz * blend
+		local root, model = view.root, view.model
+		if root and model then
+			local near = (Vector3.new(view.x, 0, view.z) - eye).Magnitude < VIEW_DISTANCE
+			if near ~= (model.Parent == folder) then
+				model.Parent = if near then folder else nil
+			end
+			if near then
+				local pace = if dt > 0 then far * blend / dt else 0
+				view.pace += (math.min(pace, 40) - view.pace) * math.min(1, dt * 8)
+				if view.pace > 2 and view.swing < 0.3 then
+					local want = math.atan2(-dx, -dz)
+					local turn = (want - view.angle + math.pi) % (math.pi * 2) - math.pi
+					view.angle += turn * math.min(1, dt * 10)
+				elseif view.info.working then
+					view.angle = -math.pi / 2
+				end
+				view.phase += dt * math.max(view.pace * 0.62, if view.info.working then 7 else 0)
+				view.swing = math.max(0, view.swing - dt * 3.4)
+				view.flash = math.max(0, view.flash - dt * 6)
+				local scale = view.info.scale
+				local stride = math.min(1, view.pace / 14) * 0.85
+				local bob = math.abs(math.sin(view.phase)) * 0.25 * stride
+				local squash = view.flash * 0.35 -- jolts back when hit
+				table.insert(parts, root)
+				table.insert(
+					frames,
+					CFrame.new(view.x, (3 + bob) * scale, view.z)
+						* CFrame.Angles(0, view.angle, 0)
+						* CFrame.new(0, 0, squash)
+						* CFrame.Angles(squash * 0.6, 0, 0)
+				)
+				local legs = math.sin(view.phase) * stride
+				local joints = view.joints
+				local right, left = legs, legs
+				if view.info.working then
+					right = 1.3 + math.sin(view.phase) * 0.9
+				elseif view.info.kind == "Archer" and view.swing > 0 then
+					left, right = -1.5, 1.5 - view.swing * 0.5
+				elseif view.swing > 0 then
+					right = 2.6 * view.swing
+				end
+				if joints["Right Shoulder"] then
+					joints["Right Shoulder"].Transform = CFrame.Angles(0, 0, right)
+				end
+				if joints["Left Shoulder"] then
+					joints["Left Shoulder"].Transform =
+						CFrame.Angles(0, 0, if view.info.kind == "Tank" then -0.9 else left)
+				end
+				if joints["Right Hip"] then
+					joints["Right Hip"].Transform = CFrame.Angles(0, 0, -legs)
+				end
+				if joints["Left Hip"] then
+					joints["Left Hip"].Transform = CFrame.Angles(0, 0, -legs)
+				end
+			end
+		end
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+function Units.start()
+	Wire.get("Units").OnClientEvent:Connect(add)
+	Wire.get("Gone").OnClientEvent:Connect(gone)
+	Wire.get("Move").OnClientEvent:Connect(moved)
+	RunService.PreSimulation:Connect(step)
+	Players.PlayerRemoving:Connect(function(player)
+		local model = templates[player.UserId]
+		if typeof(model) == "Instance" then
+			model:Destroy()
+		end
+		templates[player.UserId] = nil :: any
+	end)
+end
+
+return Units

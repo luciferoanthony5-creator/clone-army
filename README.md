@@ -1,0 +1,24 @@
+# Clone Army
+
+Clone yourself, march your copies into an enemy camp, and carry the frozen clone inside it home
+while the guards chase you. A Roblox game, separate from the scrap rocket game in `C:\dev\roblox-dev`.
+
+| Folder | What is in it |
+| --- | --- |
+| `src/shared` | `Config` (every number and sound), `Rules` (prices, slots, goals), `Wire` (network) |
+| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Valley` (map), `Data` (saves), `Tests` |
+| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Hud`, `Sounds`, `SoundBoard` |
+| `art` | Blender script for the numbered design sheets in `options/` |
+| `scripts` | Studio tools |
+
+## Working on it
+
+    node scripts/studio-sync.js                 send the code to the open place (Edit mode)
+    node scripts/st.js lua Edit scripts/test.luau      rule tests
+    node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode
+    node scripts/check.mjs                      format and lint
+
+`studio-sync.js` refuses any place that is not marked as Clone Army. `--new-place` sets up an empty
+place; `--rebuild-map` replaces the map, including edits made in Studio.
+
+In Play mode in Studio, **B** opens the sound board.

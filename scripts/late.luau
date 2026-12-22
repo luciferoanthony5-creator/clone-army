@@ -1,0 +1,46 @@
+-- Fights the next camp with the army a player usually has by then. In Edit set the attribute
+-- DebugBest (1 to 4) on ServerScriptService, press Play, then:
+--   node scripts/st.js lua Client scripts/late.luau     and read workspace attribute "BotLog"
+local player = game.Players.LocalPlayer
+local act = game.ReplicatedStorage.Remotes.Act
+local log, started = {}, os.clock()
+local function note(line)
+	table.insert(log, string.format("%.0fs %s", os.clock() - started, line))
+	workspace:SetAttribute("BotLog", table.concat(log, "\n"))
+end
+game.ReplicatedStorage.Remotes.Fx.OnClientEvent:Connect(function(name, data)
+	if name ~= "Hits" and name ~= "Kill" and name ~= "Hurt" then
+		note(name .. " " .. (if type(data) == "table" then game.HttpService:JSONEncode(data) else tostring(data)))
+	end
+end)
+task.spawn(function()
+	local state
+	game.ReplicatedStorage.Remotes.State.OnClientEvent:Connect(function(now) state = now end)
+	act:FireServer("Ready")
+	repeat task.wait() until state
+	for level = state.goalLevel, state.goalLevel do
+		for _, camp in workspace.Map.Camps:GetChildren() do
+			if camp:GetAttribute("Level") == level and camp:GetAttribute("State") == "guarded" then
+				local begun = os.clock()
+				note(`level {level} start`)
+				repeat
+					local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					if root then
+						local middle = camp:GetPivot().Position
+						if (root.Position - middle).Magnitude > 45 then
+							player.Character:PivotTo(CFrame.new(middle + Vector3.new(0, 4, 28)))
+							task.wait(1.5) -- the army sprints after its leader
+						end
+						act:FireServer("Order", "charge")
+						act:FireServer("Swing", Vector3.new(0, 0, -1))
+					end
+					task.wait(0.4)
+				until camp:GetAttribute("State") ~= "guarded" or os.clock() - begun > 45
+				note(`level {level} {camp:GetAttribute("State")} after {math.floor(os.clock() - begun)}s, {state.goalText}`)
+				break
+			end
+		end
+	end
+	note("end")
+end)
+return "late test started"
