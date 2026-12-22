@@ -7,6 +7,7 @@
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 
 local Valley = {}
 
@@ -342,6 +343,234 @@ local function home(parent: Instance, index: number, x: number)
 	model.Parent = parent
 end
 
+local ROOF = Color3.fromRGB(150, 40, 60)
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder's length runs along X
+
+local function drum(
+	model: Model,
+	name: string,
+	at: CFrame,
+	wide: number,
+	tall: number,
+	color: Color3
+)
+	local made = part(model, name, Vector3.new(tall, wide, wide), at * UPRIGHT, color, nil)
+	made.Shape = Enum.PartType.Cylinder
+	return made
+end
+
+local function flag(model: Model, at: CFrame)
+	local pole =
+		part(model, "Pole", Vector3.new(0.7, 13, 0.7), at * CFrame.new(0, 6.5, 0), WOOD_DARK, nil)
+	part(
+		model,
+		"Flag",
+		Vector3.new(4.5, 3, 0.2),
+		pole.CFrame * CFrame.new(2.4, 4.6, 0),
+		ROOF,
+		DECOR
+	)
+end
+
+local function tent(model: Model, at: CFrame, wide: number, tall: number, color: Color3)
+	for turn = 0, 3 do -- four corner wedges with their high corners together make a pyramid
+		local quarter = Instance.new("CornerWedgePart")
+		quarter.Name = "Tent"
+		quarter.Size = Vector3.new(wide / 2, tall, wide / 2)
+		quarter.CFrame = at
+			* CFrame.Angles(0, turn * math.pi / 2, 0)
+			* CFrame.new(-wide / 4, tall / 2, wide / 4)
+		quarter.Color = color
+		quarter.Material = Enum.Material.Fabric
+		quarter.Anchored = true
+		quarter.CanCollide = false
+		quarter.Parent = model
+	end
+	local mouth = at * CFrame.new(0, tall * 0.2, wide * 0.42) * CFrame.Angles(math.rad(-35), 0, 0)
+	part(model, "TentDoor", Vector3.new(wide * 0.2, tall * 0.5, 0.3), mouth, INK, DECOR)
+end
+
+-- Each style furnishes a camp around its middle. The front (+Z) stays open so the way in is
+-- obvious. Units ignore walls, so chasers, who start behind the camp, need a door to come out of.
+local STYLES = {}
+
+function STYLES.WarCamp(model: Model, middle: CFrame, radius: number, level: number, random: Random)
+	local count = 14 + level * 4
+	for spike = 0, count - 1 do
+		local angle = math.rad(25 + 310 * spike / (count - 1))
+		if math.deg(angle) > 32 and math.deg(angle) < 328 then
+			local tall = 6 + level + random:NextNumber(-1, 1.5)
+			part(
+				model,
+				"Stake",
+				Vector3.new(1.8, tall, 1.8),
+				middle
+					* CFrame.Angles(0, angle, 0)
+					* CFrame.new(0, tall / 2 - 0.5, radius)
+					* CFrame.Angles(math.rad(-8), 0, 0),
+				WOOD:Lerp(WOOD_DARK, random:NextNumber()),
+				{ CanCollide = false }
+			)
+		end
+	end
+	local red, orange = Color3.fromRGB(205, 75, 70), Color3.fromRGB(230, 140, 70)
+	tent(model, middle * CFrame.new(0, 0.3, -radius * 0.8), 10, 9, red)
+	tent(
+		model,
+		middle * CFrame.new(-radius * 0.68, 0.3, -2) * CFrame.Angles(0, 1.2, 0),
+		9,
+		8,
+		orange
+	)
+	tent(model, middle * CFrame.new(radius * 0.68, 0.3, -2) * CFrame.Angles(0, -1.2, 0), 9, 8, red)
+	local fire = middle * CFrame.new(-radius * 0.4, 0, radius * 0.42)
+	drum(model, "FireRing", fire * CFrame.new(0, 0.6, 0), 4.4, 0.9, STONE)
+	local flame = part(
+		model,
+		"Flame",
+		Vector3.new(1.2, 0.7, 1.2),
+		fire * CFrame.new(0, 1.4, 0),
+		Color3.fromRGB(255, 170, 60),
+		{ Material = Enum.Material.Neon, CanCollide = false }
+	)
+	local burning = Instance.new("Fire")
+	burning.Size, burning.Heat = 5, 7
+	burning.Parent = flame
+	flag(model, middle * CFrame.new(-radius * 0.5, 0, -radius * 0.72))
+	flag(model, middle * CFrame.new(radius * 0.5, 0, -radius * 0.72))
+end
+
+function STYLES.StoneFort(
+	model: Model,
+	middle: CFrame,
+	radius: number,
+	level: number,
+	_random: Random
+)
+	local half, tall = radius * 0.95, 5 + level
+	local stone = STONE:Lerp(INK, if level > 3 then 0.35 else 0.1)
+	local edge = stone:Lerp(WHITE, 0.25)
+	local function wall(at: CFrame, long: number)
+		part(model, "Wall", Vector3.new(long, tall, 3), at * CFrame.new(0, tall / 2, 0), stone, nil)
+		part(model, "Ledge", Vector3.new(long, 0.6, 3.8), at * CFrame.new(0, tall, 0), edge, nil)
+		local teeth = math.floor(long / 5)
+		for tooth = 1, teeth do
+			local along = (tooth - (teeth + 1) / 2) * long / teeth
+			part(
+				model,
+				"Tooth",
+				Vector3.new(2.4, 2, 3),
+				at * CFrame.new(along, tall + 1.3, 0),
+				stone,
+				nil
+			)
+		end
+	end
+	local side = CFrame.Angles(0, math.pi / 2, 0)
+	wall(middle * CFrame.new(-half, 0, 0) * side, half * 2)
+	wall(middle * CFrame.new(half, 0, 0) * side, half * 2)
+	wall(middle * CFrame.new(0, 0, -half), half * 2)
+	local wing = half * 0.5
+	wall(middle * CFrame.new(-half + wing / 2, 0, half), wing)
+	wall(middle * CFrame.new(half - wing / 2, 0, half), wing)
+	-- the back gate, where the chasers come from
+	local gate = Vector3.new(20, tall * 0.85, 3.4)
+	part(model, "BackGate", gate, middle * CFrame.new(0, tall * 0.425, -half), INK, DECOR)
+	for x = -1, 1, 2 do
+		for z = -1, 1, 2 do
+			local tower = middle * CFrame.new(x * half, 0, z * half)
+			drum(model, "Tower", tower * CFrame.new(0, tall * 0.8, 0), 10, tall * 1.6, stone)
+			for ring = 0, 4 do -- a stepped cone
+				local at = tower * CFrame.new(0, tall * 1.6 + 0.8 + ring * 1.6, 0)
+				drum(model, "Roof", at, 12 - ring * 2.5, 1.6, ROOF)
+			end
+		end
+	end
+end
+
+function STYLES.CopyFactory(
+	model: Model,
+	middle: CFrame,
+	radius: number,
+	_level: number,
+	_random: Random
+)
+	local wide, tall, deep = radius * 1.7, 18, 14
+	local wallColor = Color3.fromRGB(116, 123, 144)
+	local front = middle * CFrame.new(0, 0, -radius * 0.8) -- the building's front face
+	local house = part(
+		model,
+		"Factory",
+		Vector3.new(wide, tall, deep),
+		front * CFrame.new(0, tall / 2, -deep / 2),
+		wallColor,
+		nil
+	)
+	for index = 1, 4 do -- saw-tooth roof
+		local roof = Instance.new("WedgePart")
+		roof.Name = "Roof"
+		roof.Size = Vector3.new(deep, 6, wide / 4)
+		roof.CFrame = front
+			* CFrame.new((index - 2.5) * wide / 4, tall + 3, -deep / 2)
+			* CFrame.Angles(0, math.pi / 2, 0)
+		roof.Color = wallColor:Lerp(INK, 0.4)
+		roof.Material = Enum.Material.SmoothPlastic
+		roof.Anchored = true
+		roof.Parent = model
+	end
+	for each = 0, 1 do
+		local at = front * CFrame.new(-wide * 0.36 + each * 9, tall + 6, -deep * 0.7)
+		drum(model, "Chimney", at, 4, 16, Color3.fromRGB(163, 74, 60))
+		local top = drum(model, "ChimneyTop", at * CFrame.new(0, 8, 0), 4.8, 1.6, WHITE)
+		local smoke = Instance.new("Smoke")
+		smoke.Color = Color3.fromRGB(190, 150, 230)
+		smoke.Size, smoke.RiseVelocity, smoke.Opacity = 3, 5, 0.35
+		smoke.Parent = top
+	end
+	-- the main door, where the chasers come from
+	part(model, "Door", Vector3.new(20, 11, 0.6), front * CFrame.new(0, 5.5, 0), INK, DECOR)
+	part(model, "DoorFrame", Vector3.new(22, 1.2, 1.4), front * CFrame.new(0, 11.4, 0), PATH, DECOR)
+	-- unfinished copies ride out on a belt
+	local belt = front * CFrame.new(radius * 0.58, 0, 0)
+	part(model, "BeltDoor", Vector3.new(9, 9, 0.6), belt * CFrame.new(0, 4.5, 0), INK, DECOR)
+	part(model, "Belt", Vector3.new(7, 1.4, 20), belt * CFrame.new(0, 0.9, 9), INK, nil)
+	local shade = Color3.fromRGB(70, 55, 100)
+	for each = 0, 2 do
+		local at = belt * CFrame.new(0, 1.6, 4 + each * 6)
+		part(
+			model,
+			"CopyLegs",
+			Vector3.new(2, 2, 1),
+			at * CFrame.new(0, 1, 0),
+			shade:Lerp(INK, 0.5),
+			DECOR
+		)
+		part(model, "CopyBody", Vector3.new(4, 2, 1), at * CFrame.new(0, 3, 0), shade, DECOR)
+		part(
+			model,
+			"CopyHead",
+			Vector3.new(1.2, 1.2, 1.2),
+			at * CFrame.new(0, 4.6, 0),
+			shade,
+			DECOR
+		)
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Name"
+	gui.Face = Enum.NormalId.Back -- +Z, toward the homes
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 20
+	gui.Parent = house
+	local words = Instance.new("TextLabel")
+	words.Size, words.Position = UDim2.fromScale(0.7, 0.26), UDim2.fromScale(0.15, 0.06)
+	words.BackgroundTransparency = 1
+	words.Font = Enum.Font.FredokaOne
+	words.TextScaled = true
+	words.TextColor3 = Color3.fromRGB(255, 210, 63)
+	words.Text = "COPY WORKS"
+	words.Parent = gui
+end
+
 local function camp(
 	parent: Instance,
 	index: number,
@@ -354,41 +583,25 @@ local function camp(
 	local model = Instance.new("Model")
 	model.Name = "Camp" .. index
 	model:SetAttribute("Level", level)
-	local radius = 20 + level * 3
+	local radius = Rules.campRadius(level)
 	local middle = CFrame.new(x, 0, z)
-	local dirt = part(
-		model,
-		"Ground",
-		Vector3.new(0.6, radius * 2, radius * 2),
-		middle * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		ROW_GROUND[level]:Lerp(PATH, 0.55),
-		nil
-	)
-	dirt.Shape = Enum.PartType.Cylinder
-	model.PrimaryPart = dirt
-	-- spikes around the back; the front stays open so the way in is obvious
-	local count = 14 + level * 4
-	for spike = 0, count - 1 do
-		local angle = math.rad(-65)
-			+ math.rad(310) * spike / (count - 1)
-			- math.pi / 2
-			+ math.rad(90)
-		if math.abs(math.deg(math.atan2(math.sin(angle), math.cos(angle)))) > 32 then
-			local tall = 6 + level + random:NextNumber(-1, 1.5)
-			local at = middle
-				* CFrame.Angles(0, angle, 0)
-				* CFrame.new(0, tall / 2 - 0.5, radius)
-				* CFrame.Angles(math.rad(-8), 0, 0)
-			part(
-				model,
-				"Stake",
-				Vector3.new(1.8, tall, 1.8),
-				at,
-				WOOD:Lerp(WOOD_DARK, random:NextNumber()),
-				{ CanCollide = false }
-			)
-		end
+	local tint = ROW_GROUND[level]:Lerp(PATH, 0.55)
+	local ground: Part
+	if info.style == "WarCamp" then
+		ground = drum(model, "Ground", middle * CFrame.new(0, 0.05, 0), radius * 2, 0.6, tint)
+	else
+		local floor = Vector3.new(radius * 2, 0.6, radius * 2)
+		ground = part(
+			model,
+			"Ground",
+			floor,
+			middle * CFrame.new(0, 0.05, 0),
+			tint:Lerp(STONE, 0.5),
+			nil
+		)
 	end
+	model.PrimaryPart = ground
+	STYLES[info.style](model, middle, radius, level, random)
 	local stand = part(
 		model,
 		"Pod",
@@ -405,34 +618,29 @@ local function camp(
 		CYAN,
 		{ Material = Enum.Material.Neon, CanCollide = false }
 	)
+	-- in front of any wall, so the name can be read on the way in
 	local sign = part(
 		model,
 		"Sign",
 		Vector3.new(0.8, 7, 0.8),
-		middle * CFrame.new(radius * 0.62, 3.5, radius * 0.75),
+		middle * CFrame.new(radius * 0.62, 3.5, radius + 5),
 		WOOD_DARK,
 		nil
 	)
 	Valley.label(sign, "Title", 7, UDim2.fromScale(17, 5), `LEVEL {level}\n{info.name}`)
-	for _, side in { -1, 1 } do
-		local pole = part(
-			model,
-			"Pole",
-			Vector3.new(0.7, 13, 0.7),
-			middle * CFrame.new(side * radius * 0.55, 6.5, -radius * 0.7),
-			WOOD_DARK,
-			nil
-		)
-		part(
-			model,
-			"Flag",
-			Vector3.new(4.5, 3, 0.2),
-			pole.CFrame * CFrame.new(2.4, 4.6, 0),
-			Color3.fromRGB(150, 40, 60),
-			DECOR
-		)
-	end
 	model.Parent = parent
+end
+
+-- Rebuilds every camp where it stands and leaves the rest of a hand-edited map alone.
+function Valley.renewCamps(map: Instance)
+	local folder = (map :: any).Camps :: Instance
+	for index, old in folder:GetChildren() do
+		local at = (old :: Model):GetPivot().Position
+		local number = tonumber(string.match(old.Name, "%d+")) or index
+		local level = old:GetAttribute("Level") :: number
+		old:Destroy()
+		camp(folder, number, level, at.X, at.Z, Random.new(number))
+	end
 end
 
 function Valley.build()

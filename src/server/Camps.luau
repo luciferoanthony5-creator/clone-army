@@ -324,7 +324,7 @@ function Camps.grab(camp: Camp, player: Player)
 				camp,
 				camp.x + (index - 2) * 6,
 				camp.z - 46,
-				{ chase = player, speed = Config.ChaserSpeed }
+				{ kind = "Brawler", chase = player, speed = Config.ChaserSpeed } -- never archers: nobody could outrun those
 			)
 		end
 	end

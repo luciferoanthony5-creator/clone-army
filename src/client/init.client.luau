@@ -7,6 +7,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Hud = require(script.Hud)
 local Sounds = require(script.Sounds)
@@ -133,7 +134,7 @@ beam.Attachment1 = toAttachment
 beam.Parent = marker
 marker.Parent = workspace
 
-local function guideTo(root: BasePart): Vector3?
+local function goalAt(root: BasePart): Vector3?
 	local map = workspace:FindFirstChild("Map")
 	if not state or not map then
 		return nil
@@ -170,6 +171,23 @@ local function guideTo(root: BasePart): Vector3?
 		end
 	end
 	return best
+end
+
+local function guideTo(root: BasePart): Vector3?
+	local target = goalAt(root)
+	local camps = target and workspace:FindFirstChild("Camps", true)
+	if target and camps then
+		for _, camp in camps:GetChildren() do
+			local middle = (camp :: Model):GetPivot().Position
+			local radius = Rules.campRadius(camp:GetAttribute("Level") :: number)
+			local from, to = root.Position - middle, target - middle
+			local way = Rules.throughGate(from, to, radius)
+			if way ~= to then
+				return middle + way
+			end
+		end
+	end
+	return target
 end
 
 -- Reactions -------------------------------------------------------------------------------

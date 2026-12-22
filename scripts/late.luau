@@ -38,6 +38,27 @@ task.spawn(function()
 					task.wait(0.4)
 				until camp:GetAttribute("State") ~= "guarded" or os.clock() - begun > 45
 				note(`level {level} {camp:GetAttribute("State")} after {math.floor(os.clock() - begun)}s, {state.goalText}`)
+				-- carry the cage home by following the floor arrow, as a new player would
+				local arrow = workspace:FindFirstChild("GuideArrow")
+				local till, grabbed = os.clock() + 38, false
+				while os.clock() < till and not (grabbed and state.goal ~= "home") do
+					local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+					local root = human and human.RootPart
+					if root and arrow then
+						human:MoveTo(Vector3.new(arrow.Position.X, root.Position.Y, arrow.Position.Z))
+						for _, each in workspace:GetDescendants() do
+							if state.goal ~= "home" and each:IsA("ProximityPrompt") and each.Name == "Grab" and each.Enabled and (each.Parent.Position - root.Position).Magnitude < 11 then
+								each:InputHoldBegin() task.wait(0.8) each:InputHoldEnd()
+								task.wait(0.3)
+								grabbed = state.goal == "home"
+							end
+						end
+						if grabbed and math.random() < 0.2 then note(`carrying at {math.floor(root.Position.X)}, {math.floor(root.Position.Z)}`) end
+					end
+					task.wait(0.4)
+				end
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				note(`stopped at {root and math.floor(root.Position.X)}, {root and math.floor(root.Position.Z)}, goal {state.goal}`)
 				break
 			end
 		end

@@ -1,6 +1,7 @@
 --!strict
 -- The game: joins players, homes, clones, camps and money together. Clients only ask (Act);
 -- every price, distance and cooldown is checked here.
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -551,6 +552,10 @@ local function addPrompt(
 	end)
 end
 
+-- Clones and guards never push or block a player.
+PhysicsService:RegisterCollisionGroup("Units")
+PhysicsService:CollisionGroupSetCollidable("Units", "Default", false)
+PhysicsService:CollisionGroupSetCollidable("Units", "Units", false)
 Army.start()
 for index = 1, Config.Homes do
 	local home = (Valley.get():FindFirstChild("Homes") :: Instance):FindFirstChild(

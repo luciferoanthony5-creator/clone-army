@@ -171,6 +171,7 @@ local function finish(model: Model): Model
 	for _, each in model:GetDescendants() do
 		if each:IsA("BasePart") then
 			each.CanCollide, each.CanQuery, each.CanTouch, each.Massless = false, false, false, true
+			each.CollisionGroup = "Units" -- the Humanoid turns CanCollide back on; the group still holds
 			each.Anchored = each.Name == "HumanoidRootPart"
 			each.CastShadow = each.Name == "Torso"
 		elseif each:IsA("LuaSourceContainer") or each:IsA("Animator") then

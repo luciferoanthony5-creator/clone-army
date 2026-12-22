@@ -109,6 +109,15 @@ local CASES: { [string]: () -> () } = {
 		profile.best = 5
 		check(select(3, Rules.goal(profile, false)) == 5)
 	end,
+	["the arrow uses the front gate"] = function()
+		local gate, pod = Vector3.new(0, 0, 37), Vector3.new(0, 0, -13)
+		local home, field = Vector3.new(-270, 0, 360), Vector3.new(-100, 0, 90)
+		check(Rules.throughGate(pod, home, 29) == gate) -- on the way out
+		check(Rules.throughGate(gate, home, 29) == home) -- outside again
+		check(Rules.throughGate(field, pod, 29) == gate) -- on the way in
+		check(Rules.throughGate(gate, pod, 29) == pod) -- lined up with the opening
+		check(Rules.throughGate(field, home, 29) == home) -- nothing to do with this camp
+	end,
 	["unit packets survive the trip"] = function()
 		local list = {
 			{ id = 65000, x = -270.5, z = -715.25, hp = 0.5, anim = 1, hits = 37 },

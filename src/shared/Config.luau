@@ -56,6 +56,7 @@ Config.Mutations = {
 Config.Camps = {
 	{
 		name = "Lookout",
+		style = "WarCamp",
 		guards = 3,
 		hp = 45,
 		damage = 5,
@@ -66,6 +67,7 @@ Config.Camps = {
 	},
 	{
 		name = "Outpost",
+		style = "WarCamp",
 		guards = 6,
 		hp = 110,
 		damage = 8,
@@ -76,6 +78,7 @@ Config.Camps = {
 	},
 	{
 		name = "Barracks",
+		style = "StoneFort",
 		guards = 7,
 		hp = 270,
 		damage = 16,
@@ -86,6 +89,7 @@ Config.Camps = {
 	},
 	{
 		name = "Fortress",
+		style = "StoneFort",
 		guards = 9,
 		hp = 450,
 		damage = 21,
@@ -96,6 +100,7 @@ Config.Camps = {
 	},
 	{
 		name = "The First Copy",
+		style = "CopyFactory",
 		guards = 8,
 		hp = 500,
 		damage = 24,
@@ -159,8 +164,7 @@ Config.Rows = {
 	{ z = -650, camps = 1 },
 }
 
--- Picked by the owner on the sound board, except Opened and Coins, which are option 1 of a second
--- round still to be judged, and Swing, Hurt, Upgraded and No, which were never on the board.
+-- Picked by the owner on the sound board, except Swing, Hurt, Upgraded and No, which were never on it.
 -- Each layer: { asset id, loudness (1 = normal), speed, delay, seconds to play or nil for all }.
 -- Roblox's licensed libraries only.
 Config.Sounds = {

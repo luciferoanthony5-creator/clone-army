@@ -3,7 +3,7 @@
 -- "SoundPicks" until Play stops.
 -- An option is an id, or a list of { id, delay, pitch, seconds to play }. Every id comes from
 -- Roblox's licensed libraries (Pro Sound Effects and APM Music).
--- Only the events the owner has not settled are listed; the settled ones are in Config.Sounds.
+-- The last round, all settled (option 1 each). For a new round, replace these rows.
 local POP = 9117848644 -- the owner's clone pop
 local BOARD = {
 	{

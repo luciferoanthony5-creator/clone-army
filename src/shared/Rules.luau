@@ -194,6 +194,23 @@ function Rules.swordDamage(profile: Profile): number
 	return Config.Sword.damage + Config.Sword.step * profile.levels.Sword
 end
 
+function Rules.campRadius(level: number): number
+	return 20 + level * 3
+end
+
+-- Where the floor arrow points on the way in or out of a camp: through the open front (+Z), never
+-- through a wall. All positions are relative to the camp's middle.
+function Rules.throughGate(from: Vector3, to: Vector3, radius: number): Vector3
+	local function inside(at: Vector3): boolean
+		return math.abs(at.X) < radius and math.abs(at.Z) < radius
+	end
+	local lined = math.abs(from.X) < radius * 0.35 and from.Z > 0
+	if inside(from) == inside(to) or (inside(to) and lined) then
+		return to
+	end
+	return Vector3.new(0, to.Y, radius + 8)
+end
+
 -- The single thing to do next, shown on the goal card and by the floor arrow.
 function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
 	if carrying then

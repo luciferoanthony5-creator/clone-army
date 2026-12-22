@@ -32,6 +32,11 @@ players is the strongest next step, once the loop is fun against camps.
 | Clone machine | Bubble tube | Giant photocopier, clone toaster, gumball machine |
 | What you carry | Cage | Glass tube, ice block, glowing egg |
 
+Camps change with their level: 1 and 2 are war camps, 3 and 4 stone forts, 5 is the copy factory with
+the boss. Each style is a function in `STYLES` in `Valley.luau`, chosen by `style` in `Config.Camps`.
+Units ignore walls, so every style has a door at the back for the chasers and an open front, and the
+floor arrow leads through that front.
+
 Clones are exact copies of the avatar; guards are shadow copies. Cosmetics change looks only, never
 strength. Each machine is one builder in `Valley.luau` that must provide `Tray` and `Out`; each pod
 is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets: `options/`.
