@@ -159,28 +159,47 @@ Config.Rows = {
 	{ z = -650, camps = 1 },
 }
 
--- Placeholders until the owner picks on the sound board (press B in Studio).
--- Each layer: { asset id, loudness (1 = normal), speed, delay }. Roblox's licensed libraries only.
+-- Picked by the owner on the sound board, except Opened and Coins, which are option 1 of a second
+-- round still to be judged, and Swing, Hurt, Upgraded and No, which were never on the board.
+-- Each layer: { asset id, loudness (1 = normal), speed, delay, seconds to play or nil for all }.
+-- Roblox's licensed libraries only.
 Config.Sounds = {
-	Clone = { { 9113917088, 0.9, 1.5, 0 }, { 9113263444, 1.1, 1, 0.45 } },
-	Charge = { { 9114360647, 1.1, 1, 0 } },
+	Clone = { { 9117848644, 1, 1, 0 } },
+	Charge = { { 9042819203, 1, 1, 0 }, { 9114360647, 1, 1, 0.6 } },
 	Follow = { { 9118113825, 0.5, 1, 0 } },
 	Swing = { { 9126229280, 0.6, 1, 0 } },
 	Hit = { { 9119746751, 0.9, 1, 0 } },
-	Arrow = { { 9113166206, 0.4, 1.2, 0 } },
-	KnockedOut = { { 9113480917, 0.9, 1, 0 } },
+	Arrow = { { 9113163332, 0.4, 1, 0 } },
+	KnockedOut = { { 9119198150, 0.7, 1, 0 } },
 	Hurt = { { 9119747120, 0.9, 1, 0 } },
-	Grab = { { 9114858605, 1, 1.2, 0 }, { 9114013719, 0.8, 1, 0.5 } },
+	Grab = { { 9114858605, 1, 1.2, 0, 1.2 }, { 9118113825, 0.9, 0.8, 0.4 } },
 	Drop = { { 9119198140, 0.8, 1, 0 } },
-	Cleared = { { 1842130722, 1, 1, 0 } },
-	Opened = { { 9114590269, 1, 1.1, 0 }, { 94590027038118, 1, 1, 0.35 } },
-	Coins = { { 9113849435, 0.6, 1.2, 0 } },
+	Cleared = { { 1842331985, 1, 1, 0 } },
+	Opened = { { 9120801590, 0.8, 1, 0 }, { 9048764562, 1, 1, 0.3 } },
+	Coins = { { 9120288772, 0.4, 2, 0, 0.1 }, { 9120288772, 0.4, 2.67, 0.08, 0.35 } },
 	Upgraded = { { 9113157070, 0.7, 1, 0 }, { 9126073302, 0.7, 1, 0.2 } },
 	No = { { 9119198150, 0.4, 1.5, 0 } },
 } :: { [string]: { { number } } }
 -- Measured with scripts/measure.luau: { where the recording is first heard in seconds, the volume
 -- that makes them all equally loud }.
 Config.SoundTrim = {
+	[9048764562] = { 0.05, 0.71 },
+	[9113849583] = { 0, 0.52 },
+	[9117907161] = { 0.09, 0.59 },
+	[9114618924] = { 0.09, 2.5 },
+	[9114058995] = { 0.02, 2.5 },
+	[9113760351] = { 0.02, 1.2 },
+	[9120310476] = { 0, 0.89 },
+	[1841221347] = { 0.07, 0.7 },
+	[9117643235] = { 0.34, 1.22 },
+	[9117849777] = { 0.28, 0.53 },
+	[9039636406] = { 0.13, 0.52 },
+	[9113421863] = { 0.13, 2.5 },
+	[9126073302] = { 0.09, 2.05 },
+	[9120801590] = { 0, 0.4 },
+	[9120313118] = { 0, 1.02 },
+	[9120288772] = { 0.09, 0.65 },
+	[1846674862] = { 0, 0.46 },
 	[1836039989] = { 0, 0.85 },
 	[1836080007] = { 0.09, 0.85 },
 	[1836712987] = { 0.47, 0.37 },
@@ -248,6 +267,7 @@ Config.SoundTrim = {
 	[9125905021] = { 0, 1.89 },
 	[94590027038118] = { 0.07, 0.45 },
 } :: { [number]: { number } }
-Config.Music = { Home = 1841134066, Battle = 1848132656 }
+-- Songs play in turn.
+Config.Music = { Home = { 1841134066, 1836039989 }, Battle = { 9043602056 } }
 
 return Config

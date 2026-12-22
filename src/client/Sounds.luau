@@ -18,9 +18,10 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 		return
 	end
 	lastAt[name] = now
+	local shift = 0.96 + math.random() * 0.08 -- one shift for all layers, so tunes stay in tune
 	for index, layer in layers do
 		task.delay(layer[4], function()
-			local pitch = layer[3] * (0.94 + math.random() * 0.12)
+			local pitch = layer[3] * shift
 			local trim = Config.SoundTrim[layer[1]] or { 0, 0.7 }
 			if at then
 				local spot = Instance.new("Attachment")
@@ -34,7 +35,7 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 				sound.RollOffMaxDistance = 140
 				sound.Parent = spot
 				sound:Play()
-				task.delay(5, spot.Destroy, spot)
+				task.delay(layer[5] or 5, spot.Destroy, spot)
 				return
 			end
 			local key = name .. index
@@ -51,6 +52,13 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 			sound.PlaybackSpeed = pitch
 			sound:Play()
 			sound.TimePosition = trim[1]
+			if layer[5] then
+				task.delay(layer[5], function()
+					if lastAt[name] == now then -- not started again meanwhile
+						sound:Stop()
+					end
+				end)
+			end
 		end)
 	end
 end
@@ -65,20 +73,30 @@ function Sounds.music(name: string)
 		return
 	end
 	current = name
-	for key, id in Config.Music :: any do
+	for key, list in Config.Music :: any do
 		if not songs[key] then
 			local song = Instance.new("Sound")
 			song.Name = "Music" .. key
-			song.SoundId = "rbxassetid://" .. id
-			song.Looped = true
 			song.Volume = 0
 			song.Parent = SoundService
-			song:Play()
+			local turn = 0
+			local function nextSong()
+				turn = turn % #list + 1
+				song.SoundId = "rbxassetid://" .. list[turn]
+				song.Looped = #list == 1
+				song:SetAttribute("Loud", 0.22 * (Config.SoundTrim[list[turn]] or { 0, 1 })[2])
+				if current == key then
+					song.Volume = song:GetAttribute("Loud") :: number
+				end
+				song:Play()
+			end
+			song.Ended:Connect(nextSong)
+			nextSong()
+			song.Volume = 0
 			songs[key] = song
 		end
-		TweenService
-			:Create(songs[key], TweenInfo.new(1.5), { Volume = if key == name then 0.22 else 0 })
-			:Play()
+		local loud = if key == name then songs[key]:GetAttribute("Loud") else 0
+		TweenService:Create(songs[key], TweenInfo.new(1.5), { Volume = loud }):Play()
 	end
 end
 

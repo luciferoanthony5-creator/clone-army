@@ -233,7 +233,7 @@ local FX: { [string]: (any) -> () } = {
 	Grabbed = function(name)
 		Sounds.play("Grab")
 		shake = math.max(shake, 0.4)
-		Hud.banner("RUN HOME!", `You have a frozen {name}`, RED)
+		Hud.banner("RUN HOME!", `You have a {name}`, RED)
 	end,
 	Dropped = function()
 		Sounds.play("Drop")
