@@ -3,6 +3,7 @@
 // It refuses any place that is not marked as Clone Army, so it cannot overwrite another game.
 //   node scripts/studio-sync.js              code only; the map is left alone
 //   node scripts/studio-sync.js --new-place  first time in an empty place: marks it, builds the map
+//   node scripts/studio-sync.js --new-machines  swaps only the clone machines for the current design
 //   node scripts/studio-sync.js --rebuild-map  replaces workspace.Map (loses edits made in Studio)
 const fs = require("fs"), path = require("path"), os = require("os");
 const { execFileSync } = require("child_process");
@@ -62,6 +63,9 @@ chunks.unshift(guard);
 if (fresh || process.argv.includes("--rebuild-map")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
 local ok, err = pcall(function() require(copy.Valley).build() end) copy:Destroy()
 return if ok then "map built" else err`);
+if (process.argv.includes("--new-machines")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
+local ok, err = pcall(function() require(copy.Valley).renewMachines(workspace.Map) end) copy:Destroy()
+return if ok then "machines renewed" else err`);
 const bridge = path.join(__dirname, "studio-mcp.js");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "studio-sync-"));
 const run = (tool, args) => {

@@ -226,7 +226,7 @@ local FX: { [string]: (any) -> () } = {
 			"CAMP CLEARED!",
 			if data.unlocked
 				then `{data.unlocked} clones unlocked!  +{data.coins} coins`
-				else `+{data.coins} coins. Grab the pod!`,
+				else `+{data.coins} coins. Grab the cage!`,
 			YELLOW
 		)
 	end,
@@ -237,7 +237,7 @@ local FX: { [string]: (any) -> () } = {
 	end,
 	Dropped = function()
 		Sounds.play("Drop")
-		Hud.say("You dropped the pod! Grab it again", RED, 4)
+		Hud.say("You dropped the cage! Grab it again", RED, 4)
 	end,
 	Opened = function(data)
 		local at = Vector3.new(data.x, 4, data.z)

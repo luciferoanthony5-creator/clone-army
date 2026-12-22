@@ -197,7 +197,7 @@ end
 -- The single thing to do next, shown on the goal card and by the floor arrow.
 function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
 	if carrying then
-		return "home", "Run home with the pod!"
+		return "home", "Run home with the cage!"
 	elseif
 		#profile.clones < 3
 		and profile.best == 0

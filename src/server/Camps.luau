@@ -70,23 +70,21 @@ local function makePod(camp: Camp): Model
 	model.Name = "FrozenPod"
 	model:SetAttribute("Mut", camp.mut)
 	local color = (Config.Mutations :: any)[camp.mut].color
-	local base = block(
-		model,
-		"Base",
-		Vector3.new(4, 0.8, 4),
-		CFrame.new(0, 0.4, 0),
-		Color3.fromRGB(52, 56, 72)
-	)
-	block(model, "Cap", Vector3.new(4, 0.8, 4), CFrame.new(0, 6.6, 0), Color3.fromRGB(52, 56, 72))
-	block(
-		model,
-		"Ice",
-		Vector3.new(3.5, 5.6, 3.5),
-		CFrame.new(0, 3.5, 0),
-		Color3.fromRGB(170, 230, 255),
-		Enum.Material.Glass,
-		0.45
-	)
+	-- a wooden cage with a gold lock, the owner's pick from options/pods.png
+	local wood, bar = Color3.fromRGB(142, 98, 60), Color3.fromRGB(150, 160, 185)
+	local base = block(model, "Base", Vector3.new(4.4, 0.6, 4.4), CFrame.new(0, 0.3, 0), wood)
+	block(model, "Roof", Vector3.new(4.4, 0.6, 4.4), CFrame.new(0, 6.5, 0), wood)
+	for turn = 0, 3 do
+		local side = CFrame.Angles(0, turn * math.pi / 2, 0)
+		local post = wood:Lerp(Color3.new(), 0.2)
+		block(model, "Post", Vector3.new(0.6, 5.7, 0.6), side * CFrame.new(1.9, 3.4, 1.9), post)
+		for each = -1, 1 do
+			local at = side * CFrame.new(each * 0.85, 3.4, 1.95)
+			block(model, "Bar", Vector3.new(0.2, 5.7, 0.2), at, bar, Enum.Material.Metal)
+		end
+	end
+	local gold = Color3.fromRGB(255, 200, 50)
+	block(model, "Lock", Vector3.new(1, 1.1, 0.4), CFrame.new(0, 3, -2.1), gold)
 	block(
 		model,
 		"Legs",
@@ -122,7 +120,7 @@ local function makePod(camp: Camp): Model
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Grab"
 	prompt.ActionText = "Grab"
-	prompt.ObjectText = "Frozen clone"
+	prompt.ObjectText = "Caged clone"
 	prompt.HoldDuration = 0.5
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
@@ -256,7 +254,7 @@ function Camps.knockedOut(unit: Army.Unit)
 	if camp.guards <= 0 then
 		Camps.setState(camp, "open", 60)
 		setPrompt(camp, true)
-		setSign(camp, "CLEARED! Grab the pod")
+		setSign(camp, "CLEARED! Grab the cage")
 		for player in camp.fighters do
 			Camps.onCleared(camp, player)
 		end
@@ -319,7 +317,7 @@ function Camps.grab(camp: Camp, player: Player)
 	human.WalkSpeed = Config.CarrySpeed
 	local first = camp.state == "open"
 	Camps.setState(camp, "carried")
-	setSign(camp, "POD TAKEN!")
+	setSign(camp, "CAGE TAKEN!")
 	if first then
 		for index = 1, Config.Chasers do
 			guard(

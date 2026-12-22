@@ -25,6 +25,17 @@ Long goals: five camp levels, Archer and Tank unlocks, five mutations, the boss 
 Raiding other players, trading, gems, barracks buffs, loot boxes, anything for Robux. Stealing from
 players is the strongest next step, once the loop is fun against camps.
 
+## Looks (picked by the owner, 2026-12-22)
+
+| | Default, in the game | Later, as cosmetics |
+| --- | --- | --- |
+| Clone machine | Bubble tube | Giant photocopier, clone toaster, gumball machine |
+| What you carry | Cage | Glass tube, ice block, glowing egg |
+
+Clones are exact copies of the avatar; guards are shadow copies. Cosmetics change looks only, never
+strength. Each machine is one builder in `Valley.luau` that must provide `Tray` and `Out`; each pod
+is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets: `options/`.
+
 ## Why this loop
 
 - Roblox's guide splits a core loop into moment-to-moment play, a repeated action and progression:

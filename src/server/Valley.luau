@@ -19,6 +19,8 @@ local WOOD_DARK = Color3.fromRGB(104, 70, 44)
 local WHITE = Color3.fromRGB(240, 240, 244)
 local INK = Color3.fromRGB(40, 42, 54)
 local CYAN = Color3.fromRGB(70, 215, 235)
+local GOO = Color3.fromRGB(95, 255, 150)
+local GOO_PALE = Color3.fromRGB(150, 255, 190)
 local ROW_GROUND = {
 	Color3.fromRGB(126, 176, 84),
 	Color3.fromRGB(190, 170, 92),
@@ -112,38 +114,95 @@ local function tree(parent: Instance, x: number, z: number, scale: number)
 	end
 end
 
--- The stand-in clone machine: a photocopier big enough to walk into. The owner picks the real
--- design from options/machines.png.
-local function machine(home: Model, at: CFrame, color: Color3)
+-- The clone machine: a bubbling glass tube, the owner's pick from options/machines.png.
+-- Tray is the step players stand at, Out is where a new clone appears.
+function Valley.machine(home: Model, at: CFrame, color: Color3)
 	local model = Instance.new("Model")
 	model.Name = "Machine"
-	local base = part(model, "Base", Vector3.new(14, 5, 9), at * CFrame.new(0, 2.5, 0), WHITE, nil)
-	part(model, "Stripe", Vector3.new(14.2, 1, 9.2), at * CFrame.new(0, 4, 0), color, DECOR)
-	part(
-		model,
-		"Glass",
-		Vector3.new(11, 0.4, 7),
-		at * CFrame.new(0, 5.2, 0),
-		CYAN,
-		{ Material = Enum.Material.Neon }
+	local function drum(
+		name: string,
+		wide: number,
+		tall: number,
+		y: number,
+		tint: Color3,
+		props: any?
 	)
-	part(
-		model,
-		"Lid",
-		Vector3.new(14, 1.4, 9),
-		at * CFrame.new(0, 9, 4) * CFrame.Angles(math.rad(62), 0, 0),
-		WHITE,
-		nil
-	)
-	part(
-		model,
-		"Panel",
-		Vector3.new(3, 0.5, 2.4),
-		at * CFrame.new(-8.4, 4.6, -2) * CFrame.Angles(math.rad(-18), 0, 0),
-		INK,
-		nil
-	)
-	part(model, "Tray", Vector3.new(8, 0.5, 6), at * CFrame.new(0, 0.6, -7), INK, nil)
+		local made = part(
+			model,
+			name,
+			Vector3.new(tall, wide, wide),
+			at * CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			tint,
+			props
+		)
+		made.Shape = Enum.PartType.Cylinder
+		return made
+	end
+	local neon = { Material = Enum.Material.Neon, CanCollide = false }
+	local base = drum("Base", 10, 1.8, 0.9, INK)
+	drum("Stripe", 10.3, 0.5, 1, color, DECOR)
+	drum("Ring", 8.8, 0.3, 1.9, GOO, neon)
+	-- not the Glass material: that hides see-through things and bubbles behind it
+	drum("Glass", 8, 9, 6.4, GOO_PALE, { Transparency = 0.7 })
+	drum("Cap", 9.6, 1.6, 11.6, INK)
+	drum("CapStripe", 9.9, 0.5, 11.6, color, DECOR)
+	drum("CapTop", 4.8, 1, 12.8, INK:Lerp(WHITE, 0.2))
+	-- somebody is always half grown inside
+	local ghost = { CanCollide = false }
+	part(model, "GhostLegs", Vector3.new(1.9, 2, 0.9), at * CFrame.new(0, 3.8, 0), GOO, ghost)
+	part(model, "GhostBody", Vector3.new(2, 2, 1), at * CFrame.new(0, 5.8, 0), GOO_PALE, ghost)
+	part(model, "GhostArms", Vector3.new(4, 1.9, 0.9), at * CFrame.new(0, 5.8, 0), GOO, ghost)
+	part(model, "GhostHead", Vector3.new(1.3, 1.2, 1.2), at * CFrame.new(0, 7.5, 0), GOO, ghost)
+	for _, side in { -1, 1 } do
+		local tank = at * CFrame.new(side * 7, 0, 1)
+		local up = CFrame.Angles(0, 0, math.pi / 2)
+		for _, piece in
+			{
+				{ "Tank", 6.4, 2.6, 3.2, INK:Lerp(WHITE, 0.2) },
+				{ "TankGlow", 3.6, 2.75, 3.2, GOO },
+			} :: { any }
+		do
+			local made = part(
+				model,
+				piece[1],
+				Vector3.new(piece[2], piece[3], piece[3]),
+				tank * CFrame.new(0, piece[4], 0) * up,
+				piece[5],
+				if piece[1] == "TankGlow" then neon else nil
+			)
+			made.Shape = Enum.PartType.Cylinder
+		end
+		part(
+			model,
+			"Pipe",
+			Vector3.new(4.4, 0.7, 0.7),
+			at * CFrame.new(side * 5.4, 7, 0.6) * CFrame.Angles(0, 0, side * -0.5),
+			INK,
+			DECOR
+		)
+	end
+	local rise = Instance.new("Attachment")
+	rise.Position = Vector3.new(1.2, 0, 0) -- the drum lies on its side, so its X points up
+	rise.Orientation = Vector3.new(0, 0, -90)
+	rise.Parent = base
+	local bubbles = Instance.new("ParticleEmitter")
+	bubbles.Name = "Bubbles"
+	bubbles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	bubbles.Color = ColorSequence.new(Color3.fromRGB(225, 255, 235))
+	bubbles.Size = NumberSequence.new(0.5)
+	bubbles.Rate = 14
+	bubbles.Lifetime = NumberRange.new(1.8, 2.2)
+	bubbles.Speed = NumberRange.new(3.5, 4)
+	bubbles.SpreadAngle = Vector2.new(14, 14)
+	bubbles.LockedToPart = true
+	bubbles.Parent = rise
+	local glow = Instance.new("PointLight")
+	glow.Color = GOO
+	glow.Range = 16
+	glow.Brightness = 1.5
+	glow.Parent = base
+	local tray = part(model, "Tray", Vector3.new(7, 0.6, 5), at * CFrame.new(0, 0.3, -7), INK, nil)
+	part(model, "TrayLight", Vector3.new(5.4, 0.1, 3.4), at * CFrame.new(0, 0.65, -7), GOO, neon)
 	part(
 		model,
 		"Out",
@@ -154,7 +213,24 @@ local function machine(home: Model, at: CFrame, color: Color3)
 	)
 	model.PrimaryPart = base
 	model.Parent = home
-	Valley.label(base, "Title", 11, UDim2.fromScale(16, 3), "CLONE MACHINE")
+	Valley.label(tray, "Title", 15, UDim2.fromScale(16, 3), "CLONE MACHINE")
+end
+
+local function placeMachine(home: Model, index: number)
+	local middle = CFrame.new((home.PrimaryPart :: BasePart).Position * Vector3.new(1, 0, 1))
+	Valley.machine(home, middle * CFrame.new(0, 0.2, 14), HOME_COLORS[index])
+end
+
+-- Swaps in the current machine design and leaves the rest of a hand-edited map alone.
+function Valley.renewMachines(map: Instance)
+	for index = 1, Config.Homes do
+		local home = (map :: any).Homes["Home" .. index] :: Model
+		local old = home:FindFirstChild("Machine")
+		if old then
+			old:Destroy()
+		end
+		placeMachine(home, index)
+	end
 end
 
 local STANDS = {
@@ -233,7 +309,7 @@ local function home(parent: Instance, index: number, x: number)
 	)
 	gate.Material = Enum.Material.Neon
 	gate.Transparency = 0.45
-	machine(model, middle * CFrame.new(0, 0.2, 14), color)
+	placeMachine(model, index)
 	for each, stand in STANDS do
 		local at = middle * CFrame.new(-size / 2 + 8, 0.2, -18 + (each - 1) * 13)
 		local post = part(
