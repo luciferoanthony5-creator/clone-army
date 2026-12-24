@@ -692,7 +692,7 @@ local function makeScreen(touch: boolean)
 			then UDim2.new(0.5, 0, 1, -16)
 			else UDim2.new(1, -16, 1, if compact then -112 else -224)
 		carryBar.Position = if touch
-			then UDim2.new(0.5, 0, 1, -12)
+			then UDim2.new(0.5, if compact then -20 else 0, 1, -12) -- clear of the hit button
 			else UDim2.new(0.5, 0, 1, -16 - 76 * scale)
 		if hit then
 			hit.Size = if compact then UDim2.fromOffset(76, 76) else UDim2.fromOffset(100, 100)
