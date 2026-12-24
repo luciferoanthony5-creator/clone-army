@@ -5,6 +5,8 @@
 //   node scripts/studio-sync.js --new-place  first time in an empty place: marks it, builds the map
 //   node scripts/studio-sync.js --new-machines  swaps only the clone machines for the current design
 //   node scripts/studio-sync.js --new-camps  rebuilds only the camps where they stand
+//   node scripts/studio-sync.js --dress    puts the Blender models on the homes and trees (Decor.luau);
+//                                          also needed after --new-machines and --rebuild-map
 //   node scripts/studio-sync.js --rebuild-map  replaces workspace.Map (loses edits made in Studio)
 const fs = require("fs"), path = require("path"), os = require("os");
 const { execFileSync } = require("child_process");
@@ -67,6 +69,9 @@ return if ok then "map built" else err`);
 for (const [flag, call] of [["--new-machines", "renewMachines"], ["--new-camps", "renewCamps"]]) if (process.argv.includes(flag)) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
 local ok, err = pcall(function() require(copy.Valley).${call}(workspace.Map) end) copy:Destroy()
 return if ok then "${call} done" else err`);
+if (process.argv.includes("--dress")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
+local ok, answer = pcall(function() return require(copy.Decor).dress(workspace.Map) end) copy:Destroy()
+return if not ok then answer elseif answer then "homes dressed: done" else "no HomeModels: run scripts/import-models.js first"`);
 const bridge = path.join(__dirname, "studio-mcp.js");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "studio-sync-"));
 const run = (tool, args) => {
@@ -81,7 +86,7 @@ const studio_id = fresh ? studios[0].id : require("./studio-id.js")(run).id;
 for (const [i, code] of chunks.entries()) {
   const r = run("execute_luau", { studio_id, datamodel_type: "Edit", code });
   console.log(`chunk ${i + 1}/${chunks.length}: ${r}`);
-  if (!/^\d+$|map built/.test(r)) process.exit(1);
+  if (!/^\d+$|map built|done$/.test(r)) process.exit(1);
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`synced ${items.length} instances`);

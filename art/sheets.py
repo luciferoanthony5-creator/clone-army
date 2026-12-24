@@ -21,6 +21,8 @@ def lin(c):
 
 
 MATS = {}
+INFO = {}  # material name -> how it was asked for, for export.py
+GAME = False  # export.py asks for fewer triangles
 
 
 def surface(m, b, c, kind):
@@ -78,6 +80,7 @@ def mat(color, glow=0.0, see=1.0, metal=0.0, rough=0.55):
             except (AttributeError, TypeError):
                 pass
         MATS[key] = m
+        INFO[m.name] = (color, glow, see, kind)
     return MATS[key]
 
 
@@ -109,7 +112,7 @@ class Kit:
             o.data.transform(Matrix.Diagonal((*s, 1)))
             o.matrix_world = o.matrix_world @ Matrix.Diagonal((1 / s.x, 1 / s.y, 1 / s.z, 1))
             b = o.modifiers.new("b", "BEVEL")
-            b.width, b.segments = bevel, 2
+            b.width, b.segments = bevel, 1 if GAME else 2
             b.limit_method = "ANGLE"
         return o
 
@@ -118,16 +121,18 @@ class Kit:
         return self._done(pos, rot, size, mat(color, **kw), bevel)
 
     def cyl(self, pos, radius, height, color, rot=(0, 0, 0), bevel=0.05, sides=32, top=None, **kw):
+        sides = min(sides, 24 if radius > 1.5 else 14 if radius > 0.4 else 8) if GAME else sides
         bpy.ops.mesh.primitive_cone_add(vertices=sides, radius1=radius, radius2=radius if top is None else top, depth=height)
         return self._done(pos, rot, (1, 1, 1), mat(color, **kw), bevel, sides > 12 and not bevel)
 
     def ball(self, pos, size, color, rot=(0, 0, 0), **kw):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, radius=0.5)
         size = (size,) * 3 if isinstance(size, (int, float)) else size
+        big = max(size)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32 if not GAME else 20 if big > 1 else 8, ring_count=20 if not GAME else 12 if big > 1 else 5, radius=0.5)
         return self._done(pos, rot, size, mat(color, **kw), 0, True)
 
     def ring(self, pos, radius, thick, color, rot=(0, 0, 0), **kw):
-        bpy.ops.mesh.primitive_torus_add(major_radius=radius, minor_radius=thick, major_segments=48, minor_segments=12)
+        bpy.ops.mesh.primitive_torus_add(major_radius=radius, minor_radius=thick, major_segments=20 if GAME else 48, minor_segments=5 if GAME else 12)
         return self._done(pos, rot, (1, 1, 1), mat(color, **kw), 0, True)
 
     def text(self, pos, value, size, color="ffffff", rot=(90, 0, 0), **kw):
