@@ -1,6 +1,6 @@
 """Numbered design sheets for the owner to choose from.
 
-  blender --background --factory-startup --python art/sheets.py -- clones|mutations|machines|enemies|pods|camps
+  blender --background --factory-startup --python art/sheets.py -- clones|mutations|machines|enemies|pods|home|camps
 
 Each job draws one picture into options/<job>.png. Shapes are Roblox-like blocks, 1 unit = 1 stud,
 Z up, characters face -Y (toward the camera).
@@ -441,6 +441,145 @@ def pods():
     return [("TUBE (in game now)", capsule), ("ICE BLOCK", iceblock), ("CAGE", crate), ("GLOWING EGG", egg)], 4, 7.4, 7
 
 
+def home():
+    """The things that stand in a home, at the sizes they have in the game. TEAM is the home's colour."""
+    TEAM, WOOD, DARK, STONE, IRON, GOLD = "eb504a", "a8703f", "7a4c2a", "a9acb8", "566382", "ffc93d"
+
+    def plinth(k, top=1.2):
+        k.box((0, 0, 0.35), (5.6, 5.6, 0.7), "3a4056", bevel=0.14)
+        k.box((0, 0, 0.7 + (top - 0.7) / 2), (5, 5, top - 0.7), "8f93a1", bevel=0.1)
+        k.box((0, 0, 0.72), (5.72, 5.72, 0.2), TEAM, bevel=0.06)
+
+    def army(k):  # three clones in a wedge under a banner
+        plinth(k)
+        for x, y, tint in ((-1.35, 0.7, "2f7fe0"), (1.35, 0.7, "2f7fe0"), (0, -0.9, "4aa3ff")):
+            p = k.sub((x, y, 1.2), scale=0.56 if y > 0 else 0.68)
+            person(p, shirt=tint, pose=(20, -20))
+            sword(hand(p, -1, 20), "dfe6ee", GOLD)
+        k.cyl((0, 2, 3.8), 0.14, 5.6, DARK, bevel=0)
+        k.box((0, 2, 6.3), (3, 0.2, 0.2), DARK, bevel=0.04)
+        k.box((0, 1.9, 5.3), (2.5, 0.12, 1.9), TEAM, bevel=0.04)
+        k.box((0, 1.8, 5.05), (0.36, 0.1, 0.8), "ffffff", bevel=0.02)
+        for s in (-1, 1):
+            k.box((s * 0.27, 1.8, 5.55), (0.9, 0.1, 0.32), "ffffff", rot=(0, s * 45, 0), bevel=0.02)
+
+    def work(k):  # a hard hat as big as a crate
+        plinth(k)
+        for z in (1.45, 2.05, 2.65):
+            k.box((0, 0, z), (3.5, 3.5, 0.54), WOOD, bevel=0.06)
+        for x in (-1.6, 1.6):
+            for y in (-1.6, 1.6):
+                k.box((x, y, 2.05), (0.55, 0.55, 1.9), DARK, bevel=0.06)
+        k.cyl((0, -0.1, 3.15), 1.85, 0.25, "ffb51f", bevel=0.09)
+        k.ball((0, 0, 3.2), (3.1, 3.1, 3), "ffc93d", rough=0.3)
+        k.box((0, 0, 3.75), (0.55, 3.3, 2), "ffb51f", bevel=0.25)
+        h = k.sub((2.25, -2.1, 1.25), (0, 14, 20))
+        h.cyl((0, 0, 1.3), 0.17, 2.6, WOOD, bevel=0.03, sides=12)
+        h.box((0, 0, 2.6), (1.5, 0.72, 0.72), IRON, bevel=0.12, metal=0.6)
+
+    def training(k):  # a straw dummy with a target, and weights
+        plinth(k)
+        k.cyl((0, 0.3, 2.6), 0.24, 3, DARK, bevel=0.04)
+        k.cyl((0, 0.3, 3.7), 1.15, 2.2, "e8c26a", bevel=0.25)
+        for z in (3.05, 4.35):
+            k.ring((0, 0.3, z), 1.15, 0.1, "b0642e")
+        k.cyl((0, 0.3, 4.05), 0.32, 4.2, "e8c26a", rot=(0, 90, 0), bevel=0.1)
+        for s in (-1, 1):
+            k.ring((s * 1.8, 0.3, 4.05), 0.32, 0.08, "b0642e", rot=(0, 90, 0))
+        k.ball((0, 0.3, 5.65), 1.6, "f0d28a")
+        for s in (-1, 1):
+            for r in (45, -45):
+                k.box((s * 0.3, -0.5, 5.75), (0.4, 0.08, 0.1), "3a2a1c", rot=(0, r, 0), bevel=0.02)
+        for i, (r, c) in enumerate(((0.95, "ffffff"), (0.66, TEAM), (0.38, "ffffff"), (0.16, TEAM))):
+            k.cyl((0, -0.92 - i * 0.05, 3.65), r, 0.12, c, rot=(90, 0, 0), bevel=0)
+        k.cyl((0.2, -2, 1.75), 0.13, 2.6, "c4cad6", rot=(0, 90, 0), bevel=0, sides=12)
+        for x in (-1.1, -0.8, 1.2, 1.5):
+            k.cyl((x, -2, 1.75), 0.55, 0.26, IRON, rot=(0, 90, 0), bevel=0.06)
+
+    def swordsmith(k):  # an anvil with a glowing blade
+        plinth(k)
+        k.cyl((0, 0, 1.75), 1.4, 1.1, WOOD, bevel=0.1, sides=12)
+        k.ring((0, 0, 1.75), 1.36, 0.1, IRON)
+        k.box((0, 0, 2.5), (2, 1.2, 0.4), "3f465c", bevel=0.1, metal=0.5)
+        k.box((0, 0, 2.95), (1.2, 0.8, 0.6), "3f465c", bevel=0.08, metal=0.5)
+        k.box((0.1, 0, 3.55), (2.8, 1.4, 0.7), IRON, bevel=0.1, metal=0.5)
+        k.cyl((-1.9, 0, 3.62), 0.5, 1.3, IRON, rot=(0, -90, 0), top=0.06, bevel=0, metal=0.5)
+        b = k.sub((0.3, 0, 3.6), (0, 6, 0))
+        b.box((0, 0, 2.35), (0.62, 0.2, 3), "ffb347", bevel=0.05, glow=1.1)
+        b.cyl((0, 0, 4.15), 0.31, 0.6, "ffd98a", top=0.01, sides=4, bevel=0, glow=1.1)
+        b.box((0, 0, 0.85), (1.7, 0.4, 0.34), GOLD, bevel=0.08, metal=0.6)
+        b.cyl((0, 0, 0.5), 0.17, 0.5, DARK, bevel=0.03)
+        rng = random.Random(3)
+        for _ in range(9):
+            k.box((rng.uniform(-1.6, 1.6), rng.uniform(-1, -0.4), rng.uniform(4.2, 6)), (0.13, 0.13, 0.13), "ffd23f", rot=(40, 40, 0), bevel=0, glow=3)
+
+    def bench(k):  # where a working clone makes coins
+        k = k.sub(scale=2)
+        k.box((0, 0, 2.05), (3.2, 2, 0.3), WOOD, bevel=0.06)
+        for x in (-1.3, 1.3):
+            for y in (-0.7, 0.7):
+                k.box((x, y, 0.95), (0.34, 0.34, 1.9), DARK, bevel=0.05)
+        k.box((0, 0, 0.6), (2.7, 1.5, 0.16), DARK, bevel=0.04)
+        k.box((0.75, 0.1, 0.95), (0.9, 0.9, 0.55), IRON, bevel=0.06)
+        k.box((-0.75, 0.2, 2.45), (0.9, 0.8, 0.5), "3f465c", bevel=0.08, metal=0.5)
+        k.cyl((-0.75, 0.2, 2.75), 0.32, 0.12, GOLD, bevel=0.03, glow=0.4)
+        for i in range(5):
+            k.cyl((0.95 + (i % 2) * 0.05, 0.25, 2.27 + i * 0.13), 0.33, 0.11, GOLD, bevel=0.03, metal=0.5)
+        k.cyl((0.35, -0.3, 2.26), 0.33, 0.11, GOLD, bevel=0.03, metal=0.5)
+        h = k.sub((-0.25, -0.62, 2.32), (0, 90, 18))
+        h.cyl((0, 0, 0), 0.08, 1.1, WOOD, bevel=0, sides=12)
+        h.box((0, 0, 0.5), (0.3, 0.62, 0.3), TEAM, bevel=0.05)
+
+    def tower(k):
+        k = k.sub(scale=0.62)
+        k.box((0, 0, 0.6), (7.8, 7.8, 1.2), "8f93a1", bevel=0.2)
+        k.box((0, 0, 6), (6.6, 6.6, 10), STONE, bevel=0.2)
+        rng = random.Random(4)
+        for z in (2.2, 3.7, 5.2, 6.7, 8.2):
+            for x in (-2.1, 0, 2.1):
+                if rng.random() < 0.6 and not (x == 0 and 4 < z < 8):
+                    k.box((x + rng.uniform(-0.3, 0.3), -3.3, z), (1.6, 0.24, 0.95), rng.choice(("9a9eac", "b9bcc7")), bevel=0.07)
+                if rng.random() < 0.6:
+                    k.box((-3.3, x, z), (0.24, 1.6, 0.95), rng.choice(("9a9eac", "b9bcc7")), bevel=0.07)
+        k.box((0, -3.3, 6.2), (1.5, 0.3, 2.6), "2b3044", bevel=0.1)
+        k.box((0, -3.4, 4.75), (2.1, 0.5, 0.4), "8f93a1", bevel=0.07)
+        k.box((0, 0, 11.3), (8, 8, 1), TEAM, bevel=0.15)
+        for x in (-3, 0, 3):
+            for y in (-3, 0, 3):
+                if x or y:
+                    k.box((x, y, 12.4), (1.7, 1.7, 1.4), STONE, bevel=0.14)
+        k.cyl((0, 0, 14.6), 0.16, 6, DARK, bevel=0)
+        k.box((1.65, 0, 16.5), (3, 0.16, 1.9), TEAM, bevel=0.04)
+        k.ball((0, 0, 17.7), 0.55, GOLD)
+
+    def tree(k):
+        k = k.sub(scale=0.72)
+        k.cyl((0, 0, 3), 1, 6, WOOD, top=0.62, sides=8, bevel=0)
+        for a in (20, 140, 260):
+            k.sub((0, 0, 0), (0, 0, a)).box((0.95, 0, 0.35), (1.3, 0.6, 0.7), WOOD, rot=(0, 28, 0), bevel=0.12)
+        for x, y, z, d, c in ((0, 0, 9, 7.2, "5e9c48"), (-2.6, -0.9, 7.4, 4.8, "6fb054"), (2.7, -0.4, 7.7, 4.6, "549040"), (0.4, -1.6, 11.4, 4.8, "7cc05e"), (0.4, 2, 7.6, 4.6, "549040")):
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.5)
+            k._done((x, y, z), (x * 20, y * 30, z * 10), (d, d, d * 0.86), mat(c), 0)
+        for x, y, z in ((-1.5, -3.6, 8.6), (2.2, -2.9, 9.6), (-3.2, -2.9, 6.8)):
+            k.ball((x, y, z), 0.8, "eb504a", rough=0.3)
+
+    def wall(k):
+        k = k.sub(scale=0.92)
+        k.box((0, 0, 0.4), (9, 2.6, 0.8), "8f93a1", bevel=0.12)
+        rng = random.Random(8)
+        for row in range(4):
+            z = 1.4 + row * 1.2
+            for i in range(6 if row % 2 else 5):
+                left = max(-4.5, -4.5 + i * 1.8 - (0.9 if row % 2 else 0))
+                right = min(4.5, -4.5 + (i + 1) * 1.8 - (0.9 if row % 2 else 0))
+                k.box(((left + right) / 2, 0, z), (right - left - 0.04, 2 + rng.uniform(-0.08, 0.12), 1.16), rng.choice((STONE, "9a9eac", "b9bcc7")), bevel=0.1)
+        k.box((0, 0, 5.9), (9.2, 2.7, 0.7), TEAM, bevel=0.12)
+        for x in (-3.4, 0, 3.4):
+            k.box((x, 0, 6.8), (1.7, 2, 1.2), STONE, bevel=0.12)
+
+    return [("BIGGER ARMY", army), ("MORE WORKERS", work), ("STRONGER CLONES", training), ("BETTER SWORD", swordsmith), ("WORKBENCH", bench), ("TOWER", tower), ("TREE", tree), ("WALL", wall)], 4, 11.5, 11.2
+
+
 def camps():
     def tents(k):
         k.cyl((0, 0, 0.05), 9, 0.2, "d4ad74", bevel=0)
@@ -493,9 +632,9 @@ def camps():
 # --- picture ------------------------------------------------------------------------------
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-designs, columns, wide, tall = {"clones": clones, "mutations": mutations, "machines": machines, "enemies": enemies, "pods": pods, "camps": camps}[JOB]()
+designs, columns, wide, tall = {"clones": clones, "mutations": mutations, "machines": machines, "enemies": enemies, "pods": pods, "home": home, "camps": camps}[JOB]()
 rows = math.ceil(len(designs) / columns)
-UP = {"machines": 5.6, "camps": 3.6, "pods": 2.9}.get(JOB, 2.8)
+UP = {"machines": 5.6, "camps": 3.6, "pods": 2.9, "home": 4.6}.get(JOB, 2.8)
 ELEV = 32 if JOB == "camps" else 12
 gap = tall + 2.6
 for i, (name, draw) in enumerate(designs):
@@ -507,7 +646,7 @@ for i, (name, draw) in enumerate(designs):
     stage.cyl((0, 0.4, -0.2), wide * 0.44, 0.36, "4a5475", bevel=0.08)
     draw(stage.sub((0, 0, 0), (0, 0, {"camps": 0}.get(JOB, 24))))
     label = stage.sub((0, -wide * 0.46, -1.15 if JOB != "camps" else -2.4), (-ELEV, 0, 0))
-    size = {"machines": 1.0, "camps": 1.25}.get(JOB, 0.6)
+    size = {"machines": 1.0, "home": 0.8, "camps": 1.25}.get(JOB, 0.6)
     label.text((0, 0, 0), f"{i + 1}. {name}", size, "ffffff")
 
 bpy.ops.object.light_add(type="SUN", rotation=(R(48), R(12), R(-32)))

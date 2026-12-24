@@ -1,0 +1,10 @@
+coins.png: "two-coins" by delapouite, game-icons.net, CC BY 3.0, recoloured
+charge.png: "crossed-swords" by lorc, game-icons.net, CC BY 3.0, recoloured
+follow.png: "flying-flag" by lorc, game-icons.net, CC BY 3.0, recoloured
+retreat.png: "run" by lorc, game-icons.net, CC BY 3.0, recoloured
+archer.png: "bow-arrow" by delapouite, game-icons.net, CC BY 3.0, recoloured
+work.png: "flat-hammer" by lorc, game-icons.net, CC BY 3.0, recoloured
+locked.png: "padlock" by lorc, game-icons.net, CC BY 3.0, recoloured
+brawler.png: "broadsword" by lorc, game-icons.net, CC BY 3.0, recoloured
+army.png: "three-friends" by delapouite, game-icons.net, CC BY 3.0, recoloured
+tank.png: "bordered-shield" by lorc, game-icons.net, CC BY 3.0, recoloured

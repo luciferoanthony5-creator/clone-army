@@ -8,7 +8,7 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 | `src/shared` | `Config` (every number and sound), `Rules` (prices, slots, goals), `Wire` (network) |
 | `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Valley` (map), `Data` (saves), `Tests` |
 | `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Hud`, `Sounds`, `SoundBoard` |
-| `art` | Blender script for the numbered design sheets in `options/` |
+| `art` | Blender scripts for the design sheets and home scene, and the UI mockups (`ui/shots.js`); all draw into `options/` |
 | `scripts` | Studio tools |
 
 ## Working on it
