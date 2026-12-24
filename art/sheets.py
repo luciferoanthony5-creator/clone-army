@@ -23,8 +23,41 @@ def lin(c):
 MATS = {}
 
 
+def surface(m, b, c, kind):
+    """Grain and bumps close to Roblox's own Wood, Slate, Metal and Grass materials."""
+    t = m.node_tree
+    where = t.nodes.new("ShaderNodeTexCoord")
+    size = t.nodes.new("ShaderNodeMapping")
+    size.inputs["Scale"].default_value = {"wood": (5, 5, 0.7), "stone": (1.1,) * 3, "metal": (0.8,) * 3, "grass": (0.6,) * 3}[kind]
+    noise = t.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 1.6
+    noise.inputs["Detail"].default_value = 6 if kind != "metal" else 2
+    ramp = t.nodes.new("ShaderNodeValToRGB")
+    low, high = {"wood": (0.55, 1.25), "stone": (0.72, 1.16), "metal": (0.85, 1.1), "grass": (0.7, 1.2)}[kind]
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.32, 0.68
+    ramp.color_ramp.elements[0].color = (*(min(1, x * low) for x in c[:3]), 1)
+    ramp.color_ramp.elements[1].color = (*(min(1, x * high) for x in c[:3]), 1)
+    bump = t.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = {"wood": 0.35, "stone": 0.5, "metal": 0.06, "grass": 0.5}[kind]
+    bump.inputs["Distance"].default_value = 0.12
+    t.links.new(where.outputs["Object"], size.inputs["Vector"])
+    t.links.new(size.outputs["Vector"], noise.inputs["Vector"])
+    t.links.new(noise.outputs[0], ramp.inputs["Fac"])
+    t.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
+    t.links.new(noise.outputs[0], bump.inputs["Height"])
+    t.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    b.inputs["Roughness"].default_value = {"wood": 0.7, "stone": 0.9, "metal": 0.3, "grass": 0.95}[kind]
+    if kind == "metal":
+        b.inputs["Metallic"].default_value = 0.55
+
+
+EXTRAS = {}  # home things that only the scene shows
+SURFACES = {}  # colour -> surface, set by the drawings that want them
+
+
 def mat(color, glow=0.0, see=1.0, metal=0.0, rough=0.55):
-    key = (color, glow, see, metal, rough)
+    kind = SURFACES.get(color) if not glow and see == 1 else None
+    key = (color, glow, see, metal, rough, kind)
     if key not in MATS:
         m = bpy.data.materials.new("m")
         m.use_nodes = True
@@ -36,6 +69,8 @@ def mat(color, glow=0.0, see=1.0, metal=0.0, rough=0.55):
         if glow:
             b.inputs["Emission Color"].default_value = c
             b.inputs["Emission Strength"].default_value = glow
+        if kind:
+            surface(m, b, c, kind)
         if see < 1:
             b.inputs["Alpha"].default_value = see
             try:
@@ -290,8 +325,9 @@ def machines():
         person(k.sub((1.8, 1.1, 6.6), scale=0.85), pose=(160, 175))
 
     def tube(k):
+        SURFACES.update({"39435c": "metal", "566382": "metal", "ffc93d": "metal"})
         k.cyl((0, 0, 0.6), 3.4, 1.2, "39435c", bevel=0.2)
-        k.ring((0, 0, 1.2), 3.05, 0.16, "6dff8a", glow=4)
+        k.ring((0, 0, 1.2), 3.05, 0.16, "6dff8a", glow=1.6)
         k.cyl((0, 0, 4.6), 2.7, 6.6, "8dffb0", see=0.28, rough=0.05, bevel=0)
         k.cyl((0, 0, 8.4), 3.2, 1.1, "39435c", bevel=0.2)
         k.cyl((0, 0, 9.2), 1.6, 0.7, "566382", bevel=0.15)
@@ -301,8 +337,26 @@ def machines():
             k.ball((rng.uniform(-2, 2), rng.uniform(-1.6, 0.4), rng.uniform(1.6, 7.6)), rng.uniform(0.15, 0.4), "e6fff0", see=0.7)
         for s in (-1, 1):
             k.cyl((s * 4.2, 0.6, 2.2), 0.9, 4.4, "566382", bevel=0.2)
-            k.cyl((s * 4.2, 0.6, 2.3), 0.93, 2.4, "6dff8a", glow=1.5)
-            k.cyl((s * 3.4, 0.6, 4.9), 0.25, 2.2, "39435c", rot=(0, s * 60, 0))
+            k.cyl((s * 4.2, 0.6, 2.3), 0.93, 2.4, "3fe07a", glow=0.9)
+            for z in (0.35, 1.05, 3.55, 4.1):
+                k.ring((s * 4.2, 0.6, z), 0.92, 0.09, "ffc93d")
+            # a pipe that bends from the tank up into the cap
+            for x, z, turn, long in ((4.2, 5, 0, 1.4), (4.1, 6.1, -25, 1.1), (3.75, 6.95, -50, 1.1), (3.2, 7.6, -65, 1.1)):
+                k.cyl((s * x, 0.6, z), 0.3, long, "566382", rot=(0, s * turn, 0), bevel=0.05, sides=14)
+            k.ring((s * 4.2, 0.6, 4.6), 0.34, 0.1, "ffc93d")
+        k.cyl((0, 0, 0.18), 3.9, 0.36, "39435c", bevel=0.1)
+        for i in range(12):
+            a = R(i * 30 + 15)
+            k.ball((3.42 * math.cos(a), 3.42 * math.sin(a), 0.75), 0.34, "ffc93d")
+            k.ball((3.22 * math.cos(a), 3.22 * math.sin(a), 8.4), 0.3, "ffc93d")
+        k.ring((0, 0, 7.85), 2.95, 0.13, "6dff8a", glow=1.6)
+        for i in range(4):  # ribs that hold the glass
+            a = R(i * 90 + 45)
+            k.cyl((2.82 * math.cos(a), 2.82 * math.sin(a), 4.6), 0.13, 6.6, "ffc93d", bevel=0, sides=10)
+        k.ball((0, 0, 9.75), 0.9, "6dff8a", glow=1.4)
+        k.box((0, -3.75, 0.95), (2.2, 0.8, 1.3), "566382", rot=(-24, 0, 0), bevel=0.12)  # the controls
+        for x, c in ((-0.62, "ff5a5f"), (0, "ffd23f"), (0.62, "6dff8a")):
+            k.cyl((x, -4.12, 1.22), 0.2, 0.16, c, rot=(66, 0, 0), bevel=0, glow=1.5)
 
     def gumball(k):
         k.box((0, 0, 2.2), (5.4, 5.2, 4.4), "e8463e", bevel=0.4)
@@ -444,8 +498,13 @@ def pods():
 def home():
     """The things that stand in a home, at the sizes they have in the game. TEAM is the home's colour."""
     TEAM, WOOD, DARK, STONE, IRON, GOLD = "eb504a", "a8703f", "7a4c2a", "a9acb8", "566382", "ffc93d"
+    SURFACES.update({WOOD: "wood", DARK: "wood", STONE: "stone", "9a9eac": "stone", "b9bcc7": "stone", "8f93a1": "stone", "3a4056": "stone", IRON: "metal", "3f465c": "metal", GOLD: "metal"})
 
     def plinth(k, top=1.2):
+        for x in (-2.6, 2.6):
+            for y in (-2.6, 2.6):
+                k.box((x, y, 0.55), (0.75, 0.75, 1.15), IRON, bevel=0.1)
+                k.ball((x, y, 1.2), 0.42, GOLD)
         k.box((0, 0, 0.35), (5.6, 5.6, 0.7), "3a4056", bevel=0.14)
         k.box((0, 0, 0.7 + (top - 0.7) / 2), (5, 5, top - 0.7), "8f93a1", bevel=0.1)
         k.box((0, 0, 0.72), (5.72, 5.72, 0.2), TEAM, bevel=0.06)
@@ -515,7 +574,13 @@ def home():
 
     def bench(k):  # where a working clone makes coins
         k = k.sub(scale=2)
-        k.box((0, 0, 2.05), (3.2, 2, 0.3), WOOD, bevel=0.06)
+        for i in range(4):
+            k.box((0, -0.76 + i * 0.505, 2.05), (3.2 + (i % 2) * 0.1, 0.48, 0.28), WOOD, bevel=0.05)
+        for x in (-1.45, 1.45):
+            k.box((x, 0, 1.8), (0.2, 1.9, 0.22), DARK, bevel=0.04)
+        k.cyl((1.45, 0.75, 2.75), 0.05, 1.2, IRON, bevel=0, sides=8)
+        k.cyl((1.2, 0.6, 3.35), 0.34, 0.34, IRON, top=0.12, bevel=0, sides=16)
+        k.ball((1.2, 0.6, 3.16), 0.3, "ffc25a", glow=1.6)
         for x in (-1.3, 1.3):
             for y in (-0.7, 0.7):
                 k.box((x, y, 0.95), (0.34, 0.34, 1.9), DARK, bevel=0.05)
@@ -535,14 +600,20 @@ def home():
         k.box((0, 0, 0.6), (7.8, 7.8, 1.2), "8f93a1", bevel=0.2)
         k.box((0, 0, 6), (6.6, 6.6, 10), STONE, bevel=0.2)
         rng = random.Random(4)
-        for z in (2.2, 3.7, 5.2, 6.7, 8.2):
-            for x in (-2.1, 0, 2.1):
-                if rng.random() < 0.6 and not (x == 0 and 4 < z < 8):
-                    k.box((x + rng.uniform(-0.3, 0.3), -3.3, z), (1.6, 0.24, 0.95), rng.choice(("9a9eac", "b9bcc7")), bevel=0.07)
-                if rng.random() < 0.6:
-                    k.box((-3.3, x, z), (0.24, 1.6, 0.95), rng.choice(("9a9eac", "b9bcc7")), bevel=0.07)
-        k.box((0, -3.3, 6.2), (1.5, 0.3, 2.6), "2b3044", bevel=0.1)
-        k.box((0, -3.4, 4.75), (2.1, 0.5, 0.4), "8f93a1", bevel=0.07)
+        for turn in range(4):
+            f = k.sub((0, 0, 0), (0, 0, turn * 90))
+            for row, z in enumerate((1.9, 3.1, 4.3, 5.5, 6.7, 7.9, 9.1)):
+                for x in (-2.2, -0.75, 0.75, 2.2):
+                    if rng.random() < 0.72 and not (abs(x) < 1 and 4 < z < 8):
+                        f.box((x + (0.2 if row % 2 else -0.2), -3.3, z), (1.35, 0.26, 1.05), rng.choice(("9a9eac", "b9bcc7", STONE)), bevel=0.1)
+                f.box((-3.2, -3.2, z), (1.1 if row % 2 else 0.8, 0.8 if row % 2 else 1.1, 1.12), "8f93a1", bevel=0.1)
+            f.box((0, -3.35, 6.1), (1.7, 0.4, 2.9), DARK, bevel=0.1)
+            f.box((0, -3.5, 6.1), (1.15, 0.2, 2.3), "ffcf6b", bevel=0.05, glow=1.6)
+            f.box((0, -3.62, 6.1), (0.16, 0.1, 2.3), DARK, bevel=0)
+            f.box((0, -3.62, 6.3), (1.15, 0.1, 0.16), DARK, bevel=0)
+            f.box((0, -3.6, 4.55), (2.3, 0.8, 0.36), "8f93a1", bevel=0.08)
+            for x in (-2.6, 0, 2.6):
+                f.box((x, -3.55, 10.45), (0.6, 0.9, 0.8), DARK, bevel=0.08)
         k.box((0, 0, 11.3), (8, 8, 1), TEAM, bevel=0.15)
         for x in (-3, 0, 3):
             for y in (-3, 0, 3):
@@ -554,10 +625,15 @@ def home():
 
     def tree(k):
         k = k.sub(scale=0.72)
-        k.cyl((0, 0, 3), 1, 6, WOOD, top=0.62, sides=8, bevel=0)
-        for a in (20, 140, 260):
-            k.sub((0, 0, 0), (0, 0, a)).box((0.95, 0, 0.35), (1.3, 0.6, 0.7), WOOD, rot=(0, 28, 0), bevel=0.12)
-        for x, y, z, d, c in ((0, 0, 9, 7.2, "5e9c48"), (-2.6, -0.9, 7.4, 4.8, "6fb054"), (2.7, -0.4, 7.7, 4.6, "549040"), (0.4, -1.6, 11.4, 4.8, "7cc05e"), (0.4, 2, 7.6, 4.6, "549040")):
+        SURFACES.update({"5e9c48": "grass", "6fb054": "grass", "549040": "grass", "86c863": "grass", "467d38": "grass"})
+        k.cyl((0, 0, 3), 1.05, 6, WOOD, top=0.66, sides=10, bevel=0)
+        for x, y, turn, lean in ((-1.3, -0.4, 0, -38), (1.4, -0.2, 0, 40), (0.2, 1, 90, -35)):
+            k.cyl((x, y, 6), 0.42, 3.4, WOOD, rot=(0, lean, turn), top=0.26, sides=8, bevel=0)
+        for a in (20, 95, 160, 235, 310):
+            k.sub((0, 0, 0), (0, 0, a)).box((1.05, 0, 0.3), (1.6, 0.55, 0.6), WOOD, rot=(0, 26, 0), bevel=0.14)
+        leaves = [(0, 0, 9, 7, "549040"), (-2.9, -0.9, 7.5, 4.6, "5e9c48"), (3, -0.4, 7.8, 4.4, "467d38"), (0.4, -1.4, 11.3, 4.9, "6fb054"), (0.4, 2.4, 7.8, 4.6, "467d38"),
+                  (-1.7, -2.4, 9.6, 3.4, "6fb054"), (2, -2.3, 9.9, 3.2, "5e9c48"), (-0.4, -0.6, 13, 3.2, "86c863"), (-3.2, 1.3, 9.4, 3.2, "5e9c48"), (3, 1.4, 10, 3, "6fb054"), (0.2, -3, 7.6, 3, "5e9c48")]
+        for x, y, z, d, c in leaves:
             bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.5)
             k._done((x, y, z), (x * 20, y * 30, z * 10), (d, d, d * 0.86), mat(c), 0)
         for x, y, z in ((-1.5, -3.6, 8.6), (2.2, -2.9, 9.6), (-3.2, -2.9, 6.8)):
@@ -574,9 +650,63 @@ def home():
                 right = min(4.5, -4.5 + (i + 1) * 1.8 - (0.9 if row % 2 else 0))
                 k.box(((left + right) / 2, 0, z), (right - left - 0.04, 2 + rng.uniform(-0.08, 0.12), 1.16), rng.choice((STONE, "9a9eac", "b9bcc7")), bevel=0.1)
         k.box((0, 0, 5.9), (9.2, 2.7, 0.7), TEAM, bevel=0.12)
+        for x in (-4.3, 4.3):
+            k.box((x, 0, 3), (0.9, 2.7, 5.2), "8f93a1", bevel=0.12)
+        for _ in range(26):  # ivy hanging down from one side, thinner lower down
+            z = rng.uniform(1.2, 5.6)
+            k.box((2.6 + rng.uniform(-0.5, 0.5) * z / 2.4, -1.12, z), (0.62, 0.16, 0.62), rng.choice(("4f9440", "63a84c", "417f36")), rot=(rng.uniform(-20, 20), 45 + rng.uniform(-15, 15), 0), bevel=0.05)
         for x in (-3.4, 0, 3.4):
             k.box((x, 0, 6.8), (1.7, 2, 1.2), STONE, bevel=0.12)
 
+    def lantern(k):  # 1 stud wide, 7 tall
+        k.cyl((0, 0, 0.3), 0.6, 0.6, "8f93a1", bevel=0.1, sides=8)
+        k.cyl((0, 0, 3.2), 0.17, 5.6, DARK, bevel=0, sides=8)
+        k.box((0, -0.55, 5.9), (0.16, 1.3, 0.16), DARK, bevel=0.03)
+        k.box((0, -1.05, 5.7), (0.8, 0.8, 0.14), IRON, bevel=0.04)
+        k.cyl((0, -1.05, 5.9), 0.62, 0.4, IRON, top=0.1, sides=4, rot=(0, 0, 45), bevel=0)
+        k.box((0, -1.05, 5.15), (0.52, 0.52, 0.9), "ffb84a", bevel=0.05, glow=1.5)
+        for x in (-0.32, 0.32):
+            for y in (-1.37, -0.73):
+                k.box((x, y, 5.15), (0.1, 0.1, 1), IRON, bevel=0)
+        k.box((0, -1.05, 4.62), (0.8, 0.8, 0.14), IRON, bevel=0.04)
+
+    def stores(k):  # crates, a barrel and a sack of coins
+        for x, y, z, w, t in ((0, 0, 1.1, 2.2, 8), (2.4, 0.3, 0.9, 1.8, -14), (0.3, 0.1, 2.95, 1.5, 25)):
+            c = k.sub((x, y, z), (0, 0, t))
+            c.box((0, 0, 0), (w * 0.92,) * 3, WOOD, bevel=0.03)
+            for side in (-1, 1):
+                for edge in (-1, 1):
+                    c.box((side * w * 0.42, edge * w * 0.47, 0), (w * 0.16, w * 0.1, w), DARK, bevel=0.03)
+                    c.box((0, edge * w * 0.47, side * w * 0.42), (w, w * 0.1, w * 0.16), DARK, bevel=0.03)
+            c.box((0, -w * 0.47, 0), (w * 1.05, w * 0.06, w * 0.14), DARK, rot=(0, 45, 0), bevel=0.02)
+        k.cyl((-2.2, 0.2, 1.2), 0.95, 2.4, WOOD, bevel=0.12, sides=14)
+        for z in (0.5, 1.2, 1.9):
+            k.ring((-2.2, 0.2, z), 0.95, 0.09, IRON)
+        k.ball((-0.9, -1.7, 0.55), (1.5, 1.3, 1.3), "d9b77c")
+        k.ring((-0.9, -1.7, 1.1), 0.32, 0.1, "b0642e")
+        for i in range(6):
+            k.cyl((-0.1 + i * 0.32, -2 + (i % 3) * 0.3, 0.08), 0.26, 0.1, GOLD, bevel=0.02)
+
+    def bush(k):
+        rng = random.Random(2)
+        for x, y, d, c in ((0, 0, 2.4, "549040"), (-1.2, -0.3, 1.8, "5e9c48"), (1.2, -0.2, 1.9, "6fb054"), (0.3, -0.9, 1.6, "86c863")):
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.5)
+            k._done((x, y, d * 0.32), (x * 30, 0, y * 50), (d, d, d * 0.85), mat(c), 0)
+        for _ in range(7):
+            a = rng.uniform(3.4, 6)
+            k.ball((1.5 * math.cos(a), -0.4 + 1.1 * math.sin(a), rng.uniform(0.7, 1.3)), 0.3, rng.choice(("ffffff", "ffd23f", "ff8fb8")))
+
+    def banner(k):  # hangs on the back wall
+        k.box((0, 0, 4.4), (3.2, 0.24, 0.24), DARK, bevel=0.05)
+        k.box((0, 0, 2.4), (2.6, 0.14, 3.8), TEAM, bevel=0.03)
+        k.box((0, -0.02, 0.35), (1.84, 0.14, 1.84), TEAM, rot=(0, 45, 0), bevel=0.03)
+        for x in (-1.15, 1.15):
+            k.box((x, -0.09, 2.4), (0.14, 0.06, 3.8), GOLD, bevel=0)
+        for s in (-1, 1):  # two heads: the clone mark
+            k.cyl((s * 0.42, -0.1 - s * 0.03, 3), 0.42, 0.1, "ffffff" if s > 0 else "ffd7d2", rot=(90, 0, 0), bevel=0)
+            k.box((s * 0.42, -0.1 - s * 0.03, 1.95), (0.95, 0.1, 1), "ffffff" if s > 0 else "ffd7d2", bevel=0.04)
+
+    EXTRAS.update(lantern=lantern, stores=stores, bush=bush, banner=banner)
     return [("BIGGER ARMY", army), ("MORE WORKERS", work), ("STRONGER CLONES", training), ("BETTER SWORD", swordsmith), ("WORKBENCH", bench), ("TOWER", tower), ("TREE", tree), ("WALL", wall)], 4, 11.5, 11.2
 
 
