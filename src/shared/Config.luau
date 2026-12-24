@@ -183,7 +183,8 @@ Config.Sounds = {
 	Coins = { { 9120288772, 0.4, 2, 0, 0.1 }, { 9120288772, 0.4, 2.67, 0.08, 0.35 } },
 	Upgraded = { { 9113157070, 0.7, 1, 0 }, { 9126073302, 0.7, 1, 0.2 } },
 	No = { { 9119198150, 0.4, 1.5, 0 } },
-} :: { [string]: { { number } } }
+	Click = { { "rbxasset://sounds/switch.wav", 0.3, 0.9, 0 } }, -- every button
+} :: { [string]: { { any } } }
 -- Measured with scripts/measure.luau: { where the recording is first heard in seconds, the volume
 -- that makes them all equally loud }.
 Config.SoundTrim = {

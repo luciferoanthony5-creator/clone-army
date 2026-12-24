@@ -36,6 +36,11 @@ for _, instance in workspace:GetDescendants() do
 	adopt(instance)
 end
 
+-- A number is an uploaded sound; a string is one that comes with Roblox.
+local function address(id: any): string
+	return if type(id) == "number" then "rbxassetid://" .. id else id
+end
+
 -- With a position the sound comes from there; `gap` keeps a crowd from stacking one sound.
 function Sounds.play(name: string, at: Vector3?, gap: number?)
 	local layers = Config.Sounds[name]
@@ -54,7 +59,7 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 				spot.WorldPosition = at
 				spot.Parent = workspace.Terrain
 				local sound = Instance.new("Sound")
-				sound.SoundId = "rbxassetid://" .. layer[1]
+				sound.SoundId = address(layer[1])
 				sound.Volume = layer[2] * trim[2]
 				sound.TimePosition = trim[1]
 				sound.PlaybackSpeed = pitch
@@ -71,7 +76,7 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 				sound = Instance.new("Sound")
 				sound.Name = key
 				sound.SoundGroup = groups.Effects
-				sound.SoundId = "rbxassetid://" .. layer[1]
+				sound.SoundId = address(layer[1])
 				sound.Parent = SoundService
 				pool[key] = sound
 			end
