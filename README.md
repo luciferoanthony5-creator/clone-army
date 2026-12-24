@@ -20,6 +20,7 @@ Studio that has it open.
     node scripts/upload-image.js art/ui/icons.png "UI icons"   upload the icons; the id goes in Theme.luau
     node scripts/import-models.js               upload the home models that art/export.py wrote
     node scripts/studio-sync.js --dress         put those models on the homes and trees
+    blender --background --factory-startup --python art/thumbnail.py -- thumbnail   (or icon) the store pictures, into options/
     node scripts/st.js lua Edit scripts/test.luau      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode
     node scripts/check.mjs                      format and lint

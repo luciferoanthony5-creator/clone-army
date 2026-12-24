@@ -121,7 +121,7 @@ function Theme.outline(on: Instance, thickness: number)
 end
 
 -- One white sheet, drawn by art/ui/icon-sheet.js: 8 cells a row, in this order.
-local ICON_SHEET = "rbxassetid://0"
+local ICON_SHEET = "rbxassetid://95030480593879"
 local CELL = 128
 local ICONS = {
 	"coins",

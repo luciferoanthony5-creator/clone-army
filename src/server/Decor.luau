@@ -146,6 +146,11 @@ local function dressHome(home: Model, seed: number)
 			hide(part)
 		end
 	end
+	local price = (machine:FindFirstChild("Tray") :: BasePart):FindFirstChildOfClass("BillboardGui")
+	if price then -- low enough to stay clear of the goal card at the top of the screen
+		price.StudsOffsetWorldSpace = Vector3.new(0, 11.5, 0)
+		price.Size = UDim2.fromScale(13, 2.6)
+	end
 	local at = CFrame.new(base.Position * Vector3.new(1, 0, 1)) + ground.Position * Vector3.yAxis
 	place(look, "Tube", at, 1.3)
 
