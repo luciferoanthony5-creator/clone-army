@@ -20,8 +20,8 @@ function run(tool, args) {
 // STUDIO_ID picks one Studio when several are open (a multiplayer test opens a server and a
 // Studio per client); `node scripts/st.js list` prints them.
 const studios = JSON.parse(run("list_roblox_studios", {})).studios;
-const studio_id = process.env.STUDIO_ID || studios.find((s) => s.mode).id;
 const [cmd, a, b, c] = process.argv.slice(2);
+const studio_id = process.env.STUDIO_ID || (cmd === "list" ? null : require("./studio-id.js")(run).id);
 // Input and capture only work while the Studio window is in front.
 if (["shot", "go", "key", "tool"].includes(cmd)) {
 	try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "focus-studio.ps1")], { stdio: "ignore" }); } catch {}

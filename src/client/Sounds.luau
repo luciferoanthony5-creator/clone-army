@@ -10,6 +10,32 @@ local Sounds = {}
 local pool: { [string]: Sound } = {}
 local lastAt: { [string]: number } = {}
 
+-- Every sound plays through one of these groups, so its own Volume stays its place in the mix and
+-- the player's slider scales the whole group.
+local groups: { [string]: SoundGroup } = {}
+for _, name in { "Music", "Effects" } do
+	local group = Instance.new("SoundGroup")
+	group.Name = name
+	group.Volume = 1
+	group.Parent = SoundService
+	groups[name] = group
+end
+
+function Sounds.setVolume(name: string, volume: number)
+	groups[name].Volume = volume
+end
+
+-- Sounds the game did not make itself, such as Roblox's footsteps, count as effects.
+local function adopt(instance: Instance)
+	if instance:IsA("Sound") and not instance.SoundGroup then
+		instance.SoundGroup = groups.Effects
+	end
+end
+workspace.DescendantAdded:Connect(adopt)
+for _, instance in workspace:GetDescendants() do
+	adopt(instance)
+end
+
 -- With a position the sound comes from there; `gap` keeps a crowd from stacking one sound.
 function Sounds.play(name: string, at: Vector3?, gap: number?)
 	local layers = Config.Sounds[name]
@@ -33,6 +59,7 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 				sound.TimePosition = trim[1]
 				sound.PlaybackSpeed = pitch
 				sound.RollOffMaxDistance = 140
+				sound.SoundGroup = groups.Effects
 				sound.Parent = spot
 				sound:Play()
 				task.delay(layer[5] or 5, spot.Destroy, spot)
@@ -43,6 +70,7 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 			if not sound then
 				sound = Instance.new("Sound")
 				sound.Name = key
+				sound.SoundGroup = groups.Effects
 				sound.SoundId = "rbxassetid://" .. layer[1]
 				sound.Parent = SoundService
 				pool[key] = sound
@@ -78,6 +106,7 @@ function Sounds.music(name: string)
 			local song = Instance.new("Sound")
 			song.Name = "Music" .. key
 			song.Volume = 0
+			song.SoundGroup = groups.Music
 			song.Parent = SoundService
 			local turn = 0
 			local function nextSong()

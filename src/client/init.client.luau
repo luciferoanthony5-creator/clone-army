@@ -90,6 +90,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		Hud.onOrder("retreat")
 	elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY then
 		Hud.toggle()
+	elseif input.KeyCode == Enum.KeyCode.DPadDown then
+		Hud.toggleSound()
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)

@@ -13,6 +13,9 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 
 ## Working on it
 
+The place is "Grow a Clone Army" on Roblox, place id 109896577977666. The scripts only talk to a
+Studio that has it open.
+
     node scripts/studio-sync.js                 send the code to the open place (Edit mode)
     node scripts/st.js lua Edit scripts/test.luau      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode

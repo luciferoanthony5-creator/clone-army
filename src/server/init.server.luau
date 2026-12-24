@@ -92,6 +92,7 @@ local function push(player: Player, session: Session)
 		goalText = text,
 		goalLevel = level,
 		home = session.home.Name,
+		volume = profile.volume,
 	})
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -299,6 +300,9 @@ local ACTIONS: { [string]: (Player, Session, any, any) -> () } = {
 		end
 	end,
 	Swing = swing,
+	Volume = function(_, session, name, value)
+		Rules.setVolume(session.profile, name, value)
+	end,
 	Drop = function(player)
 		Camps.drop(player)
 	end,

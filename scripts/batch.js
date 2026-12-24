@@ -11,7 +11,7 @@ const text = (r) => (r.result?.content || []).map((c) => c.text || "").join("") 
   await send("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "cli", version: "1" } });
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }) + "\n");
   let studio;
-  for (let i = 0; i < 30 && !studio; i++) { try { studio = JSON.parse(text(await send("tools/call", { name: "list_roblox_studios", arguments: {} }))).studios.find((s) => s.mode); } catch {} if (!studio) await new Promise((r) => setTimeout(r, 700)); }
+  for (let i = 0; i < 30 && !studio; i++) { try { studio = JSON.parse(text(await send("tools/call", { name: "list_roblox_studios", arguments: {} }))).studios.find((s) => s.mode && s.placeId === 109896577977666); } catch {} if (!studio) await new Promise((r) => setTimeout(r, 700)); }
   for (const c of JSON.parse(fs.readFileSync(process.argv[2], "utf8"))) console.log(JSON.stringify({ tag: c.tag, out: text(await send("tools/call", { name: c.tool, arguments: { studio_id: studio.id, ...c.args } })) }));
   child.kill(); process.exit(0);
 })();

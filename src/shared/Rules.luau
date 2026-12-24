@@ -10,6 +10,7 @@ export type Profile = {
 	levels: { [string]: number },
 	best: number, -- highest camp level cleared
 	pods: number, -- pods carried home
+	volume: { [string]: number }, -- the Music and Effects sliders, 0 to 1
 }
 
 local Rules = {}
@@ -22,6 +23,7 @@ function Rules.newProfile(): Profile
 		levels = { Army = 0, Work = 0, Training = 0, Sword = 0 },
 		best = 0,
 		pods = 0,
+		volume = { Music = 1, Effects = 1 },
 	}
 end
 
@@ -32,6 +34,13 @@ function Rules.repair(profile: Profile)
 	for name, upgrade in Config.Upgrades :: any do
 		profile.levels[name] = math.clamp(profile.levels[name] or 0, 0, upgrade.max)
 	end
+	local saved: any = profile.volume
+	profile.volume = Rules.newProfile().volume
+	if type(saved) == "table" then
+		for name in profile.volume do
+			Rules.setVolume(profile, name, saved[name])
+		end
+	end
 	for _, clone in profile.clones do
 		if not (Config.Kinds :: any)[clone.kind] then
 			clone.kind = "Brawler"
@@ -41,6 +50,17 @@ function Rules.repair(profile: Profile)
 		end
 		profile.nextId = math.max(profile.nextId, clone.id + 1)
 	end
+end
+
+-- Returns whether it was a known slider and a real number.
+function Rules.setVolume(profile: Profile, name: any, value: any): boolean
+	if type(name) ~= "string" or not profile.volume[name] then
+		return false
+	elseif type(value) ~= "number" or value ~= value then
+		return false
+	end
+	profile.volume[name] = math.clamp(value, 0, 1)
+	return true
 end
 
 function Rules.slots(profile: Profile, job: string): number

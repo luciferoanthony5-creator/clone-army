@@ -76,7 +76,8 @@ const run = (tool, args) => {
 };
 const studios = JSON.parse(run("list_roblox_studios", {})).studios;
 if (!studios.length) throw new Error("No Studio connected; open the place and retry");
-const studio_id = studios.find((s) => s.mode).id;
+if (fresh && studios.length > 1) throw new Error("Close the other Studios before --new-place");
+const studio_id = fresh ? studios[0].id : require("./studio-id.js")(run).id;
 for (const [i, code] of chunks.entries()) {
   const r = run("execute_luau", { studio_id, datamodel_type: "Edit", code });
   console.log(`chunk ${i + 1}/${chunks.length}: ${r}`);

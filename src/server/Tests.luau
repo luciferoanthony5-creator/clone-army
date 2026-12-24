@@ -97,6 +97,20 @@ local CASES: { [string]: () -> () } = {
 		check(profile.levels.Army == Config.Upgrades.Army.max and profile.levels.Sword == 0)
 		check(profile.coins == 0 and profile.nextId == 10)
 	end,
+	["volumes are kept in range, and older saves get them"] = function()
+		local profile = Rules.newProfile()
+		check(profile.volume.Music == 1 and profile.volume.Effects == 1)
+		check(Rules.setVolume(profile, "Music", 0.35) and profile.volume.Music == 0.35)
+		check(Rules.setVolume(profile, "Effects", 9) and profile.volume.Effects == 1)
+		check(not Rules.setVolume(profile, "Music", 0 / 0))
+		check(not Rules.setVolume(profile, "Music", "loud"))
+		check(not Rules.setVolume(profile, "Speech", 1) and not Rules.setVolume(profile, nil, 1))
+		Rules.repair(profile)
+		check(profile.volume.Music == 0.35, "a good save keeps its volume")
+		profile.volume = nil :: any
+		Rules.repair(profile)
+		check(profile.volume.Music == 1 and profile.volume.Effects == 1)
+	end,
 	["the goal walks through the loop"] = function()
 		local profile = Rules.newProfile()
 		check(Rules.goal(profile, false) == "machine")

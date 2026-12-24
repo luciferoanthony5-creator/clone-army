@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Wire = require(ReplicatedStorage.Shared.Wire)
+local Sounds = require(script.Parent.Sounds)
 
 local Hud = {}
 Hud.onAttack = function() end
@@ -91,7 +92,8 @@ local function button(
 	return made
 end
 
-local coins, income, goal, squad, panel, list, buys: any
+local coins, income, goal, squad, panel, list, buys, soundPanel: any
+local showVolume: { [string]: (number) -> () } = {}
 local orders: { [string]: TextButton } = {}
 local carryBar: any
 local messages: any
@@ -175,6 +177,114 @@ local function drawPanel()
 			else `{kind}  {price}`
 		each.BackgroundColor3 = if price >= 0 and state.coins >= price then GREEN else GREY
 	end
+end
+
+-- One slider of the sound panel. It is heard while it moves and saved when it is let go.
+local function volumeSlider(name: string, label: string, top: number)
+	text("TextLabel", soundPanel, label, {
+		Size = UDim2.new(0.6, 0, 0, 24),
+		Position = UDim2.fromOffset(16, top),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local percent = text("TextLabel", soundPanel, "", {
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(80, 24),
+		Position = UDim2.new(1, -16, 0, top),
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	-- the area is much taller than the track, so a thumb can grab it
+	local area = new("TextButton", soundPanel, {
+		Name = name .. "Slider",
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false, -- a gamepad uses the - and + buttons
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -168, 0, 44),
+		Position = UDim2.fromOffset(84, top + 28),
+	})
+	local track = new("Frame", area, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromScale(0, 0.5),
+		BackgroundColor3 = ROW,
+	})
+	round(track, 7)
+	local fill = new("Frame", track, { BackgroundColor3 = BLUE })
+	round(fill, 7)
+	local knob = new("Frame", track, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = WHITE,
+		ZIndex = 2,
+	})
+	round(knob, 14)
+
+	local volume = 1
+	local function show(value: number)
+		volume = math.clamp(math.round(value * 20) / 20, 0, 1)
+		fill.Size = UDim2.fromScale(volume, 1)
+		knob.Position = UDim2.fromScale(volume, 0.5)
+		percent.Text = `{math.round(volume * 100)}%`
+		Sounds.setVolume(name, volume)
+	end
+	local function save()
+		act:FireServer("Volume", name, volume)
+		if name == "Effects" then
+			Sounds.play("Coins") -- so the new loudness can be judged
+		end
+	end
+	showVolume[name] = show
+	show(1)
+	for _, step in { { "-", -0.1, 0, 16 }, { "+", 0.1, 1, -16 } } do
+		button(soundPanel, step[1] :: string, GREY, {
+			Name = name .. step[1],
+			AnchorPoint = Vector2.new(step[3] :: number, 0),
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.new(step[3] :: number, step[4] :: number, 0, top + 28),
+		}, function()
+			show(volume + (step[2] :: number))
+			save()
+		end)
+	end
+
+	local dragging: InputObject? = nil
+	local function drag(input: InputObject)
+		show((input.Position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1))
+	end
+	area.InputBegan:Connect(function(input)
+		if
+			not dragging
+			and (
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			)
+		then
+			dragging = input
+			drag(input)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if
+			dragging
+			and (
+				input == dragging
+				or dragging.UserInputType == Enum.UserInputType.MouseButton1
+					and input.UserInputType == Enum.UserInputType.MouseMovement
+			)
+		then
+			drag(input)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if
+			dragging
+			and input.UserInputType == dragging.UserInputType
+			and (input == dragging or input.UserInputType == Enum.UserInputType.MouseButton1)
+		then
+			dragging = nil
+			save()
+		end
+	end)
 end
 
 function Hud.say(value: string, color: Color3?, seconds: number?)
@@ -265,6 +375,11 @@ function Hud.update(now: any)
 	goal.Text = now.goalText
 	carryBar.Visible = now.carrying
 	paintOrders(now.order)
+	if not before then -- the saved volumes; from here on the sliders lead
+		for name, value in now.volume do
+			showVolume[name](value)
+		end
+	end
 	if before and now.coins > before.coins + 5 then
 		coins.TextColor3 = WHITE
 		TweenService:Create(coins, TweenInfo.new(0.4), { TextColor3 = YELLOW }):Play()
@@ -311,6 +426,16 @@ function Hud.start()
 		{ Size = UDim2.fromOffset(190, 46), Position = UDim2.new(0, 12, 0.36, 74) },
 		function()
 			Hud.toggle()
+		end
+	)
+
+	button(
+		gui,
+		"🔊",
+		BLUE,
+		{ Size = UDim2.fromOffset(46, 46), Position = UDim2.new(0, 210, 0.36, 74) },
+		function()
+			Hud.toggleSound()
 		end
 	)
 
@@ -455,9 +580,53 @@ function Hud.start()
 			act:FireServer("Clone", kind)
 		end)
 	end
+
+	soundPanel = new("Frame", gui, {
+		Name = "SoundPanel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(400, 232),
+		BackgroundColor3 = PANEL,
+		Active = true, -- a press beside a slider does not swing the sword
+		Visible = false,
+		ZIndex = 6,
+	})
+	round(soundPanel, 16)
+	new("UIScale", soundPanel, {})
+	text("TextLabel", soundPanel, "SOUND", {
+		Size = UDim2.new(0.6, 0, 0, 32),
+		Position = UDim2.fromOffset(16, 12),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	button(
+		soundPanel,
+		"X",
+		RED,
+		{ Size = UDim2.fromOffset(44, 40), Position = UDim2.new(1, -54, 0, 8) },
+		function()
+			Hud.toggleSound()
+		end
+	)
+	volumeSlider("Music", "Music", 60)
+	volumeSlider("Effects", "Sound effects", 144)
+end
+
+function Hud.toggleSound()
+	soundPanel.Visible = not soundPanel.Visible
+	panel.Visible = false
+	if soundPanel.Visible and not GuiService.ReducedMotionEnabled then
+		soundPanel.UIScale.Scale = 0.9
+		TweenService:Create(soundPanel.UIScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
+	end
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = if soundPanel.Visible
+			then soundPanel:FindFirstChild("Music-")
+			else nil
+	end
 end
 
 function Hud.toggle()
+	soundPanel.Visible = false
 	panel.Visible = not panel.Visible
 	drawPanel()
 	if panel.Visible and UserInputService.GamepadEnabled then
