@@ -1,7 +1,7 @@
 # Clone Army
 
 Clone yourself, march your copies into an enemy camp, and carry the frozen clone inside it home
-while the guards chase you. A Roblox game, separate from the scrap rocket game in `C:\dev\roblox-dev`.
+while the guards chase you. A Roblox game, separate from the scrap rocket game in `C:\dev\roblox-dev\scrap`.
 
 | Folder | What is in it |
 | --- | --- |
