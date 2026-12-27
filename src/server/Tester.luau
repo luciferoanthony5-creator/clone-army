@@ -178,7 +178,7 @@ local COMMANDS: { [string]: Command } = {
 			end
 			session.profile.ults[name] = true
 			session.profile.ult = name
-			session.fight.power = 100
+			session.profile.power = 100
 			return Powers.Ults[name].name .. " is ready"
 		end,
 	},
@@ -186,7 +186,7 @@ local COMMANDS: { [string]: Command } = {
 		use = "/power",
 		help = "fills the finishing move",
 		run = function(_, session)
-			session.fight.power = 100
+			session.profile.power = 100
 			return "Power is full"
 		end,
 	},
@@ -313,7 +313,7 @@ local COMMANDS: { [string]: Command } = {
 			end
 			session.profile.volume = volume
 			game_.dress(player, session)
-			session.fight.power, session.fight.quick, session.fight.safe = 0, false, false
+			session.fight.quick, session.fight.safe = false, false
 			player:SetAttribute("NoWait", nil)
 			player:SetAttribute("God", nil)
 			refreshClones(player, session)

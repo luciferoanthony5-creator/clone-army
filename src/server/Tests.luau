@@ -153,10 +153,12 @@ local CASES: { [string]: () -> () } = {
 		profile.style, profile.ult = "Wizard", "BlackSun"
 		Rules.repair(profile)
 		check(profile.style == "Sword" and profile.ult == "SkyCut")
+		check(profile.power == 0)
+		profile.power = 500 -- a full finishing move is the most a save can hold
 		profile.best, profile.ults = 3, { BlackSun = true }
 		profile.style, profile.ult = "Wizard", "BlackSun"
 		Rules.repair(profile)
-		check(profile.style == "Wizard" and profile.ult == "BlackSun")
+		check(profile.style == "Wizard" and profile.ult == "BlackSun" and profile.power == 100)
 		check(Rules.hasUlt(profile, "GiantYou") and Rules.hasUlt(profile, "StarFall"))
 		for name, style in Powers.Styles do
 			check(#style.moves == 2 and Powers.Moves[style.moves[1]], name)

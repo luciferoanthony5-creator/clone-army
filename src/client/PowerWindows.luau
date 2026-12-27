@@ -1,6 +1,8 @@
 --!strict
--- Two windows: "Moves", where a player picks a fighting style and a finishing move, and "Loot
--- boxes", where finishing moves come from. Boxes cost coins only and show their odds.
+-- Two windows. "Moves": three hero cards for the fighting styles, and a medal for every finishing
+-- move. "Loot boxes": a gift with everything that can be inside floating over it, each with its
+-- odds. Boxes cost coins only.
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -17,40 +19,82 @@ local Color = Theme.Color
 local new = Theme.new
 local act = Wire.get("Act")
 local WHITE = Color3.new(1, 1, 1)
+local MID = Vector2.new(0.5, 0.5)
 local moves: Theme.Window
 local boxes: Theme.Window
 local state: any = nil
 local spinning: { { image: any, kind: string } } = {} -- patterns that move while a window is open
 
-local function middle(parent: Instance, value: string, size: number, props: any): any
-	local made = Theme.text(parent, value, size, { TextXAlignment = Enum.TextXAlignment.Center })
-	for key, prop in props do
-		made[key] = prop
-	end
-	return made
+-- A moving pattern, cut to the corners of what it lies on.
+local function patterned(
+	parent: Instance,
+	pair: Theme.Pair,
+	kind: string,
+	see: number,
+	radius: UDim
+): any
+	local group = new("CanvasGroup", parent, {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 0,
+	})
+	new("UICorner", group, { CornerRadius = radius })
+	local colors = Theme.backdrop(group, pair, 90)
+	local entry = { image = Theme.pattern(group, kind, see), kind = kind }
+	table.insert(spinning, entry)
+	return {
+		group = group,
+		set = function(now: Theme.Pair, pattern: string)
+			colors.Color = ColorSequence.new(now[1], now[2])
+			entry.kind = pattern
+			entry.image.Position, entry.image.Rotation = UDim2.fromScale(0.5, 0.5), 0
+			Theme.setPattern(entry.image, pattern)
+		end,
+	}
 end
 
--- A tile in the colours and pattern of its rarity.
-local function rarityTile(parent: Instance, props: any): (any, any, any)
-	local face = new("CanvasGroup", parent, { BackgroundColor3 = WHITE })
-	for key, value in props do
-		face[key] = value
-	end
-	Theme.round(face, 12)
-	local colors = Theme.backdrop(face, Theme.Pair.Grey, 90)
-	local pattern = Theme.pattern(face, "dots", 0.75)
-	local entry = { image = pattern, kind = "dots" }
-	table.insert(spinning, entry)
-	return face,
-		function(rarity: string, grey: boolean?)
-			local info = Powers.Rarity[rarity]
-			colors.Color = ColorSequence.new(info.colors[1], info.colors[2])
-			face.GroupColor3 = if grey then Color3.fromRGB(112, 114, 128) else WHITE
-			entry.kind = info.pattern
-			pattern.Position, pattern.Rotation = UDim2.fromScale(0.5, 0.5), 0
-			Theme.setPattern(pattern, info.pattern)
+-- A round medal in the colours and pattern of a rarity.
+local function medal(parent: Instance, ult: any): any
+	local frame =
+		new("Frame", parent, { BackgroundColor3 = Color.Outline, Size = UDim2.fromScale(1, 1) })
+	local half = UDim.new(0.5, 0)
+	new("UICorner", frame, { CornerRadius = half })
+	local rarity = Powers.Rarity[ult.rarity]
+	local rim = new("Frame", frame, { -- the raised edge of the medal
+		AnchorPoint = MID,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -6, 1, -6),
+	})
+	new("UICorner", rim, { CornerRadius = half })
+	local inner = new("Frame", rim, {
+		AnchorPoint = MID,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.86, 0.86),
+	})
+	local art = patterned(inner, rarity.colors, rarity.pattern, 0.72, half)
+	local icon = Theme.icon(inner, ult.icon, 10)
+	icon.Size = UDim2.fromScale(0.66, 0.66)
+	local shine = new("Frame", inner, { -- light on the glass
+		AnchorPoint = MID,
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.45,
+		Position = UDim2.fromScale(0.27, 0.2),
+		Rotation = -38,
+		Size = UDim2.fromScale(0.26, 0.11),
+	})
+	new("UICorner", shine, { CornerRadius = half })
+	return {
+		frame = frame,
+		icon = icon,
+		show = function(open: boolean)
+			art.set(if open then rarity.colors else Theme.Pair.Grey, rarity.pattern)
+			rim.BackgroundColor3 = if open
+				then rarity.colors[1]:Lerp(WHITE, 0.45)
+				else Color3.fromRGB(176, 180, 196)
+			icon.ImageTransparency = if open then 0 else 0.35
 		end,
-		entry
+	}
 end
 
 -- Moves ---------------------------------------------------------------------------------------
@@ -58,277 +102,330 @@ end
 local styleCards: { [string]: any } = {}
 local ultCards: { [string]: any } = {}
 
-local function chosenEdge(on: any): any
-	return new("UIStroke", on, {
+local function ring(on: any, radius: number): any
+	local stroke = new("UIStroke", on, {
 		Color = Color.Accent,
-		Thickness = 4,
+		Thickness = 5,
 		Enabled = false,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		BorderStrokePosition = Enum.BorderStrokePosition.Inner,
 	})
+	on:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, radius)
+	return stroke
 end
 
 local function makeMoves()
-	moves = Theme.window("Moves", "slashes", "Moves", Theme.Pair.Red, 660, 452, "StyleSword")
+	moves = Theme.window("Moves", "Moves", Theme.Pair.Red, 680, 460, "StyleSword")
 	local body = moves.body
-	Theme.text(body, "Fighting style", 16, {})
+	local cards = new("Frame", body, { BackgroundTransparency = 1 })
+	local medals = new("Frame", body, {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+	})
 	for name, style in Powers.Styles do
-		local card = Theme.button(body, Color.Row, {
+		local pair = { style.glow:Lerp(WHITE, 0.12), style.glow:Lerp(Color.Outline, 0.36) }
+		local card, plate = Theme.candy(cards, pair, 24, {
 			Name = "Style" .. name,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new((style.order - 0.5) / 3, 0, 0, 24),
-			Size = UDim2.new(1 / 3, -8, 0.29, 0),
+			AnchorPoint = MID,
 		}, function()
 			act:FireServer("Style", name)
 		end)
-		local tile, image, tint = Theme.tile(card, style.icon, 48)
-		tile.Position = UDim2.new(0, 10, 0.5, 0)
-		tint({ style.glow, style.glow:Lerp(Color3.new(), 0.35) })
+		local art = patterned(plate.face, pair, "burst", 0.86, UDim.new(0, 21))
+		local icon = Theme.icon(plate.face, style.icon, 88)
+		local title = Theme.label(plate.face, style.name, 24, {})
+		-- 24 outside, 3 of outline and a gap of 8 leave 13 for the strip inside
+		local strip = new(
+			"Frame",
+			plate.face,
+			{ BackgroundColor3 = Color.Outline, BackgroundTransparency = 0.55 }
+		)
+		Theme.round(strip, 13)
+		local line = Theme.text(strip, style.line, 14, {
+			Font = Theme.Body,
+			AnchorPoint = MID,
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -14, 1, 0),
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
 		styleCards[name] = {
 			card = card,
-			edge = chosenEdge(card),
-			tile = tile,
-			image = image,
-			name = Theme.text(card, style.name, 17, {
-				Position = UDim2.new(0, 68, 0.5, -28),
-				Size = UDim2.new(1, -72, 0, 20),
-			}),
-			line = Theme.text(card, style.line, 13, {
-				Font = Theme.Body,
-				TextColor3 = Color.Muted,
-				TextWrapped = true,
-				TextYAlignment = Enum.TextYAlignment.Top,
-				Position = UDim2.new(0, 68, 0.5, -6),
-				Size = UDim2.new(1, -74, 0, 32),
-			}),
+			plate = plate,
+			art = art,
+			pair = pair,
+			icon = icon,
+			line = line,
+			edge = ring(card, 24),
 		}
+		Theme.onScreen(function(_, compact)
+			card.Position = UDim2.fromScale((style.order - 0.5) / 3, 0.5)
+			card.Size = UDim2.new(1 / 3, -14, 1, -14)
+			if compact then
+				icon.Position, icon.Size = UDim2.new(0, 34, 0.32, 0), UDim2.fromOffset(46, 46)
+				title.Position, title.Size, title.TextSize =
+					UDim2.fromOffset(58, 0), UDim2.new(1, -62, 0.64, 0), 17
+				strip.Position, strip.Size = UDim2.new(0, 8, 1, -42), UDim2.new(1, -16, 0, 34)
+				line.TextSize = 12
+			else
+				icon.Position, icon.Size = UDim2.fromScale(0.5, 0.29), UDim2.fromOffset(88, 88)
+				title.Position, title.Size, title.TextSize =
+					UDim2.new(0, 0, 1, -84), UDim2.new(1, 0, 0, 28), 24
+				strip.Position, strip.Size = UDim2.new(0, 8, 1, -48), UDim2.new(1, -16, 0, 40)
+				line.TextSize = 14
+			end
+		end)
 	end
-	Theme.text(body, "Finishing move", 16, { Position = UDim2.new(0, 0, 0.29, 36) })
-	local grid = new("Frame", body, {
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 0, 0.29, 60),
-		Size = UDim2.new(1, 0, 0.71, -60),
-	})
+	local heading = Theme.label(medals, "Finishing move", 20, { Size = UDim2.new(1, 0, 0, 22) })
 	for name, ult in Powers.Ults do
-		local column, row = (ult.order - 1) % 4, (ult.order - 1) // 4
-		local card = Theme.button(grid, Color.Row, {
+		local button = Theme.button(medals, Color.Outline, {
 			Name = "Ult" .. name,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale((column + 0.5) / 4, (row + 0.5) / 2),
-			Size = UDim2.new(1 / 4, -8, 1 / 2, -6),
+			AnchorPoint = MID,
+			BackgroundTransparency = 1,
 		}, function()
 			act:FireServer("PickUlt", name)
 		end)
-		local _, tint = rarityTile(card, { Size = UDim2.fromScale(1, 1) })
-		local icon = Theme.icon(card, ult.icon, 46)
-		icon.Position = UDim2.fromScale(0.5, 0.38)
-		local label = middle(
-			card,
-			ult.name,
-			15,
-			{ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -20) }
-		)
-		Theme.outline(label, 1.5)
-		local note = middle(
-			card,
-			"",
-			12,
-			{ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -5) }
-		)
-		Theme.outline(note, 1.2)
-		Theme.onScreen(function(_, compact) -- on a phone the picture stands beside the words
-			icon.Position = if compact then UDim2.new(0, 22, 0.5, 0) else UDim2.fromScale(0.5, 0.38)
-			icon.Size = UDim2.fromOffset(if compact then 30 else 46, if compact then 30 else 46)
-			for line, each in { label, note } do
-				each.AnchorPoint = Vector2.new(0, if compact then 0 else 1)
-				each.Position = if compact
-					then UDim2.new(0, 42, 0.5, if line == 1 then -16 else 1)
-					else UDim2.new(0, 0, 1, if line == 1 then -20 else -5)
-				each.Size =
-					UDim2.new(1, if compact then -42 else 0, 0, if line == 1 then 17 else 13)
-				each.TextXAlignment = if compact
-					then Enum.TextXAlignment.Left
-					else Enum.TextXAlignment.Center
-			end
-			label.TextSize = if compact then 13 else 15
-			note.TextSize = if compact then 11 else 12
-		end)
+		local made = medal(button, ult)
+		local lock = Theme.icon(button, "locked", 30)
+		lock.Position, lock.ZIndex = UDim2.fromScale(0.82, 0.84), 3
+		local label = Theme.label(medals, ult.name, 14, { AnchorPoint = Vector2.new(0.5, 0) })
+		local note = Theme.label(medals, "", 12, { AnchorPoint = Vector2.new(0.5, 0) })
 		ultCards[name] =
-			{ edge = chosenEdge(card), icon = icon, note = note, tint = tint, was = "" }
+			{ edge = ring(button, 999), medal = made, lock = lock, note = note, was = "" }
+		Theme.onScreen(function(_, compact)
+			local size = if compact then 52 else 70
+			local x = (ult.order - 0.5) / 8
+			local top = if compact then 22 else 34
+			button.Size = UDim2.fromOffset(size, size)
+			button.Position = UDim2.new(x, 0, 0, top + size / 2)
+			lock.Size = UDim2.fromOffset(size * 0.42, size * 0.42)
+			label.Position = UDim2.new(x, 0, 0, top + size + 5)
+			label.Size = UDim2.new(1 / 8, 0, 0, 15)
+			label.TextSize = if compact then 11 else 13
+			note.Position = UDim2.new(x, 0, 0, top + size + (if compact then 19 else 22))
+			note.Size = UDim2.new(1 / 8, 0, 0, 13)
+			note.TextSize = if compact then 10 else 12
+		end)
 	end
+	Theme.onScreen(function(_, compact)
+		local low = if compact then 110 else 146
+		medals.Size = UDim2.new(1, 0, 0, low)
+		cards.Size = UDim2.new(1, 0, 1, -low - (if compact then 2 else 10))
+		heading.TextSize = if compact then 15 else 20
+		heading.Position = UDim2.fromOffset(0, if compact then -4 else 0)
+	end)
 end
 
 local function drawMoves()
 	for name, card in styleCards do
 		local style = Powers.Styles[name]
-		local open = Rules.hasStyle(state, name)
-		card.edge.Enabled = state.style == name
-		card.name.TextColor3 = if open then Color.Text else Color.Muted
-		card.line.Text = if open then style.line else `Beat a level {style.unlock} camp`
-		Theme.setIcon(card.image, if open then style.icon else "locked")
-		card.tile.BackgroundTransparency = if open then 0 else 0.7
+		local open, on = Rules.hasStyle(state, name), state.style == name
+		card.edge.Enabled = on
+		card.art.set(if open then card.pair else Theme.Pair.Slate, "burst")
+		card.plate.tint(if open then card.pair else Theme.Pair.Slate)
+		card.line.Text = if on
+			then "You use this one"
+			elseif open then style.line
+			else `Beat a level {style.unlock} camp`
+		Theme.setIcon(card.icon, if open then style.icon else "locked")
 	end
 	for name, card in ultCards do
 		local ult = Powers.Ults[name]
 		local open, on = Rules.hasUlt(state, name), state.ult == name
 		card.edge.Enabled = on
-		local now = `{open}`
-		if card.was ~= now then
-			card.was = now
-			card.tint(ult.rarity, not open)
-			Theme.setIcon(card.icon, if open then ult.icon else "locked")
+		card.lock.Visible = not open
+		if card.was ~= tostring(open) then
+			card.was = tostring(open)
+			card.medal.show(open)
 		end
+		card.note.TextColor3 = if on
+			then Color.Accent
+			elseif open then Powers.Rarity[ult.rarity].colors[1]
+			else Color.Muted
 		card.note.Text = if on
 			then "In use"
 			elseif open then ult.rarity
-			elseif ult.style then `{Powers.Styles[ult.style].name} style`
-			else "In loot boxes"
+			elseif ult.style then Powers.Styles[ult.style].name
+			else "Loot box"
 	end
 end
 
 -- Loot boxes ------------------------------------------------------------------------------------
 
-local openButton: any
+local openPlate: Theme.Plate
 local sureLine: any
-local ticks: { [string]: any } = {}
+local stage: any -- the shelf view: prizes and the gift
+local prizes: { [string]: any } = {}
 local reveal: any
 local queue: { any } = {}
 local busy = false
 
-local function makeBoxes()
-	boxes = Theme.window("Boxes", "box", "Loot boxes", Theme.Pair.Gold, 640, 400, "OpenBox")
-	local body = boxes.body
-	local left =
-		new("CanvasGroup", body, { BackgroundColor3 = WHITE, Size = UDim2.new(0.42, -8, 1, -64) })
-	Theme.round(left, 14)
-	Theme.backdrop(left, { Color3.fromRGB(255, 120, 190), Color3.fromRGB(122, 60, 235) }, 70)
-	table.insert(spinning, { image = Theme.pattern(left, "burst", 0.8), kind = "burst" })
-	local gift = Theme.icon(left, "box", 130)
-	gift.Position = UDim2.fromScale(0.5, 0.45)
-	RunService.PreRender:Connect(function()
-		if boxes.shown() then
-			gift.Rotation = math.sin(os.clock() * 5) * 6 * math.max(0, math.sin(os.clock() * 1.3))
-		end
-	end)
-	local line = middle(
-		left,
-		"A new finishing move!",
-		16,
-		{ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -12) }
+-- A gift: a box with a ribbon round it, and a lid with a bow. `lid` can fly off.
+local function gift(parent: Instance, wide: number, tall: number): (any, any)
+	local PINK, GOLD =
+		{ Color3.fromRGB(255, 122, 190), Color3.fromRGB(196, 58, 214) }, Theme.Pair.Gold
+	local whole = new("Frame", parent, {
+		Name = "Gift",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(wide, tall),
+	})
+	local cap = math.floor(tall * 0.27)
+	local base = Theme.plate(whole, PINK, 16, {
+		Position = UDim2.fromOffset(wide * 0.05, cap - 8),
+		Size = UDim2.new(0.9, 0, 1, 8 - cap),
+	})
+	patterned(base.face, PINK, "stripes", 0.82, UDim.new(0, 13))
+	new("Frame", base.face, { -- the ribbon round the box
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = GOLD[1],
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromScale(0.13, 1),
+	})
+	local lid = new(
+		"Frame",
+		whole,
+		{ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, cap), ZIndex = 2 }
 	)
-	Theme.outline(line, 1.5)
-	openButton = Theme.button(body, Color.Accent, {
+	local top = Theme.plate(
+		lid,
+		{ PINK[1]:Lerp(WHITE, 0.2), PINK[1] },
+		12,
+		{ Size = UDim2.fromScale(1, 1) }
+	)
+	new("Frame", top.face, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = GOLD[1],
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromScale(0.13, 1),
+	})
+	local bow = Theme.shape(lid, "bow", tall * 0.5)
+	bow.Position, bow.ZIndex = UDim2.new(0.5, 0, 0, -tall * 0.12), 3
+	return whole, lid
+end
+
+local function makeBoxes()
+	boxes = Theme.window("Boxes", "Loot boxes", Theme.Pair.Gold, 680, 460, "OpenBox")
+	stage = new(
+		"Frame",
+		boxes.body,
+		{ Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }
+	)
+	local glow = Theme.shape(stage, "glow", 10, Color3.fromRGB(255, 236, 150))
+	glow.ZIndex = 0
+	local compactNow = workspace.CurrentCamera.ViewportSize.Y < 500
+	local tall = if compactNow then 100 else 178
+	local wide = if compactNow then 184 else 330
+	local whole = gift(stage, wide, tall)
+	whole.Position = UDim2.new(0.5, 0, 1, if compactNow then -30 else -40)
+	glow.Position = UDim2.new(0.5, 0, 1, -tall)
+	glow.Size = UDim2.fromOffset(wide * 2.2, wide * 1.7)
+	-- the price is the label on the gift
+	local _, made = Theme.candy(whole, Theme.Pair.Gold, 999, {
 		Name = "OpenBox",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.21, -4, 1, -28),
-		Size = UDim2.new(0.42, -8, 0, 54),
+		AnchorPoint = MID,
+		Position = UDim2.fromScale(0.5, 0.66),
+		Size = UDim2.fromOffset(if compactNow then 150 else 190, if compactNow then 46 else 58),
+		ZIndex = 5,
 	}, function()
 		if not busy then
 			act:FireServer("Box")
 		end
 	end)
-	middle(
-		openButton,
-		"Open",
-		21,
-		{ Name = "Word", Position = UDim2.new(0, -40, 0.5, -11), TextColor3 = Color.Ink }
-	)
-	Theme.icon(openButton, "coins", 24, Color.Ink).Position = UDim2.new(0.5, 24, 0.5, 0)
-	Theme.text(openButton, tostring(Powers.Box.price), 21, {
-		Name = "Price",
-		Position = UDim2.new(0.5, 42, 0.5, -11),
-		Size = UDim2.fromOffset(70, 22),
-		TextColor3 = Color.Ink,
+	openPlate = made
+	Theme.label(openPlate.face, "Open", if compactNow then 19 else 23, {
+		AnchorPoint = MID,
+		Position = UDim2.new(0.5, if compactNow then -38 else -46, 0.5, 0),
 	})
-	local right = new("Frame", body, {
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0.42, 8, 0, 0),
-		Size = UDim2.new(0.58, -8, 1, 0),
+	Theme.shape(openPlate.face, "coin", if compactNow then 26 else 32).Position =
+		UDim2.new(0.5, 10, 0.5, 0)
+	Theme.label(openPlate.face, tostring(Powers.Box.price), if compactNow then 19 else 23, {
+		AnchorPoint = MID,
+		Position = UDim2.new(0.5, if compactNow then 46 else 54, 0.5, 0),
 	})
+
 	local odds = Rules.boxOdds()
 	for index, each in odds do
 		local ult = Powers.Ults[each.name]
-		local row = new("Frame", right, {
-			BackgroundColor3 = Color.Row,
-			Position = UDim2.new(0, 0, (index - 1) / #odds, -46 * (index - 1) / #odds),
-			Size = UDim2.new(1, 0, 1 / #odds, -46 / #odds - 6),
+		local size = if compactNow then 66 else 112
+		local side = (index - (#odds + 1) / 2) / ((#odds - 1) / 2) -- -1 at the left, 1 at the right
+		-- they stand on an arc over the gift
+		local x = 0.5 + side * 0.41
+		local y = if compactNow then 36 + side * side * 88 else 50 + side * side * 130
+		local holder = new("Frame", stage, {
+			Name = each.name,
+			AnchorPoint = MID,
+			BackgroundTransparency = 1,
+			Position = UDim2.new(x, 0, 0, y),
+			Size = UDim2.fromOffset(size, size),
 		})
-		Theme.round(row, 10)
-		local tile, tint = rarityTile(row, { Size = UDim2.new(0, 62, 1, 0) })
-		tint(ult.rarity)
-		Theme.icon(tile, ult.icon, 32)
-		local name = Theme.text(
-			row,
-			ult.name,
-			17,
-			{ Position = UDim2.new(0, 74, 0.5, -19), Size = UDim2.new(1, -150, 0, 19) }
+		medal(holder, ult).show(true)
+		local tag = Theme.plate(holder, { WHITE, Color3.fromRGB(226, 232, 246) }, 999, {
+			AnchorPoint = MID,
+			Position = UDim2.new(0.5, 0, 1, -2),
+			Size = UDim2.fromOffset(if compactNow then 60 else 80, if compactNow then 25 else 32),
+			ZIndex = 3,
+		})
+		Theme.text(
+			tag.face,
+			`{math.floor(each.chance * 10 + 0.5) / 10}%`,
+			if compactNow then 13 else 16,
+			{
+				Size = UDim2.fromScale(1, 1),
+				TextColor3 = Color.Outline,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}
 		)
-		local note = Theme.text(row, ult.rarity, 13, {
-			Font = Theme.Body,
-			TextColor3 = Color.Muted,
-			Position = UDim2.new(0, 74, 0.5, 2),
-			Size = UDim2.new(1, -150, 0, 15),
+		local label = Theme.label(holder, ult.name, if compactNow then 13 else 17, {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 1, if compactNow then 11 else 15),
+			Size = UDim2.new(1, 60, 0, 18),
 		})
-		ticks[each.name] = note
-		Theme.onScreen(function(_, compact) -- a phone has room for one line a row
-			row.Size = UDim2.new(1, 0, 1 / #odds, -46 / #odds - (if compact then 3 else 6))
-			name.Position = UDim2.new(0, 74, 0.5, if compact then -9 else -19)
-			name.TextSize = if compact then 14 else 17
-			name.Size = UDim2.new(1, -150, 0, if compact then 18 else 19)
-			note.Position = if compact
-				then UDim2.new(1, -140, 0.5, -7)
-				else UDim2.new(0, 74, 0.5, 2)
-			note.Size = if compact then UDim2.fromOffset(80, 15) else UDim2.new(1, -150, 0, 15)
-			note.TextSize = if compact then 12 else 13
-		end)
-		Theme.text(row, `{math.floor(each.chance * 10 + 0.5) / 10}%`, 19, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -12, 0.5, 0),
-			Size = UDim2.fromOffset(80, 20),
-			TextXAlignment = Enum.TextXAlignment.Right,
-		})
+		local star = Theme.shape(holder, "star", size * 0.42, Color.Accent) -- it is yours
+		star.Position, star.ZIndex = UDim2.fromScale(0.88, 0.14), 3
+		prizes[each.name] = { holder = holder, star = star, label = label, y = y, x = x }
 	end
-	sureLine = Theme.text(right, "", 13, {
-		Font = Theme.Body,
-		TextColor3 = Color.Muted,
-		TextWrapped = true,
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 2, 1, 0),
-		Size = UDim2.new(1, -4, 0, 34),
+	local sure = Theme.plate(stage, Theme.Pair.Blue, 999, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromOffset(if compactNow then 400 else 460, if compactNow then 28 else 34),
 	})
+	sureLine = Theme.label(sure.face, "", if compactNow then 12 else 14)
+	RunService.PreRender:Connect(function()
+		if not boxes.shown() or GuiService.ReducedMotionEnabled then
+			return
+		end
+		local now = os.clock()
+		whole.Rotation = math.sin(now * 9) * 2.4 * math.max(0, math.sin(now * 1.6)) ^ 2
+		glow.ImageTransparency = 0.45 + math.sin(now * 2) * 0.12
+		for _, prize in prizes do
+			prize.holder.Position =
+				UDim2.new(prize.x, 0, 0, prize.y + math.sin(now * 2 + prize.x * 9) * 4)
+		end
+	end)
 
-	-- the opening plays over the whole window
-	reveal = new("TextButton", boxes.panel, {
+	-- the opening takes the place of the shelf
+	reveal = new("Frame", boxes.panel, {
 		Name = "Reveal",
-		Text = "",
-		AutoButtonColor = false,
-		BackgroundColor3 = Color.Panel,
+		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Visible = false,
 		ZIndex = 6,
 	})
-	Theme.round(reveal, 12)
 end
 
 local function drawBoxes()
-	local price = Powers.Box.price
-	local can = state.coins >= price
-	openButton.BackgroundColor3 = if can then Color.Accent else Color.Raised
-	for _, each in { openButton.Word, openButton.Price } do
-		each.TextColor3 = if can then Color.Ink else Color.Muted
-	end
-	openButton.Icon.ImageColor3 = openButton.Word.TextColor3
+	openPlate.tint(if state.coins >= Powers.Box.price then Theme.Pair.Gold else Theme.Pair.Slate)
 	local left = 0
-	for name, note in ticks do
-		local have = state.ults[name]
+	for name, prize in prizes do
+		local have = state.ults[name] == true
 		left += if have then 0 else 1
-		note.Text = if have then "You have it" else Powers.Ults[name].rarity
-		note.TextColor3 = if have then Color.Good else Color.Muted
+		prize.star.Visible = have
+		prize.label.TextColor3 = if have then Color.Accent else WHITE
 	end
 	sureLine.Text = if left == 0
-		then `You have them all! Each box gives {Powers.Box.back} coins back.`
+		then `You have them all! Each box gives {Powers.Box.back} coins back`
 		elseif state.sure <= 1 then "The next box holds a new one for sure!"
-		else `A new one for sure within {state.sure} boxes. One you have gives {Powers.Box.back} coins back.`
+		else `A new one for sure within {state.sure} boxes`
 end
 
 local function bounce(on: any, from: number, seconds: number)
@@ -337,19 +434,20 @@ local function bounce(on: any, from: number, seconds: number)
 	TweenService:Create(scale, TweenInfo.new(seconds, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 end
 
-local function confetti(colors: { Color3 })
+local function confetti(colors: { Color3 }, middle: UDim2)
 	for index = 1, 26 do
 		local angle, far = math.random() * 6.3, 120 + math.random() * 200
 		local bit = new("Frame", reveal, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = if index % 3 == 0 then WHITE else colors[index % 2 + 1],
-			Position = UDim2.fromScale(0.5, 0.42),
+			Position = middle,
 			Rotation = math.random(0, 180),
 			Size = UDim2.fromOffset(12, 7),
 			ZIndex = 1,
 		})
 		TweenService:Create(bit, TweenInfo.new(0.9, Enum.EasingStyle.Quart), {
-			Position = UDim2.new(0.5, math.cos(angle) * far, 0.42, math.sin(angle) * far * 0.8),
+			Position = middle
+				+ UDim2.fromOffset(math.cos(angle) * far, math.sin(angle) * far * 0.8),
 			Rotation = math.random(200, 600),
 			BackgroundTransparency = 1,
 		}):Play()
@@ -358,89 +456,88 @@ end
 
 local function playNext()
 	local found = table.remove(queue, 1)
+	reveal:ClearAllChildren()
+	busy = found ~= nil
+	reveal.Visible, stage.Visible = busy, not busy
 	if not found then
-		busy = false
-		reveal.Visible = false
 		return
 	end
-	busy = true
-	reveal:ClearAllChildren()
-	Theme.round(reveal, 12)
-	reveal.Visible = true
 	local ult = Powers.Ults[found.ult]
 	local rarity = Powers.Rarity[ult.rarity]
-	-- the box shakes harder and harder
-	local gift = Theme.icon(reveal, "box", 150, Color3.fromRGB(255, 210, 62))
-	gift.Position = UDim2.fromScale(0.5, 0.45)
-	bounce(gift, 0.3, 0.25)
+	local phone = workspace.CurrentCamera.ViewportSize.Y < 500
+	local middle = UDim2.fromScale(if phone then 0.27 else 0.5, if phone then 0.56 else 0.42)
+	-- the gift shakes harder and harder, then its lid flies off
+	local whole, lid = gift(reveal, 230, 170)
+	whole.AnchorPoint, whole.Position = MID, UDim2.fromScale(0.5, 0.55)
+	bounce(whole, 0.3, 0.25)
 	for beat = 1, 9 do
 		task.wait(0.11)
-		gift.Rotation = (if beat % 2 == 0 then 1 else -1) * beat * 2.4
-		gift.ImageColor3 = Color3.fromRGB(255, 210, 62):Lerp(rarity.colors[1], beat / 9)
+		whole.Rotation = (if beat % 2 == 0 then 1 else -1) * beat * 1.6
 		if beat % 3 == 1 then
 			Sounds.play("Click")
 		end
 	end
-	gift:Destroy()
 	Sounds.play("Opened")
-	confetti(rarity.colors)
-	-- on a phone the words and buttons stand beside the card, not under it
-	local phone = workspace.CurrentCamera.ViewportSize.Y < 500
-	local function line(y: number): UDim2
-		return if phone then UDim2.new(0.44, 0, 0.5, y - 172) else UDim2.new(0, 0, 0.36, y)
-	end
-	local card, tint = rarityTile(reveal, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = if phone then UDim2.fromScale(0.24, 0.5) else UDim2.fromScale(0.5, 0.36),
-		Size = UDim2.fromOffset(190, 150),
+	TweenService
+		:Create(lid, TweenInfo.new(0.25), { Position = UDim2.fromOffset(60, -260), Rotation = 70 })
+		:Play()
+	task.wait(0.16)
+	whole:Destroy()
+
+	-- rays in the colour of the rarity turn behind the medal
+	local rays = Theme.pattern(reveal, "burst", 0.35)
+	rays.SizeConstraint = Enum.SizeConstraint.RelativeXY
+	rays.Size, rays.Position, rays.ImageColor3 =
+		UDim2.fromOffset(430, 430), middle, rarity.colors[1]
+	new("UICorner", rays, { CornerRadius = UDim.new(0.5, 0) })
+	table.insert(spinning, { image = rays, kind = "burst" })
+	local glow = Theme.shape(reveal, "glow", 380, rarity.colors[1]:Lerp(WHITE, 0.5))
+	glow.Position = middle
+	confetti(rarity.colors, middle)
+	local size = if phone then 150 else 176
+	local holder = new("Frame", reveal, {
+		AnchorPoint = MID,
+		BackgroundTransparency = 1,
+		Position = middle,
+		Size = UDim2.fromOffset(size, size),
 		ZIndex = 2,
 	})
-	tint(ult.rarity)
-	Theme.icon(card, ult.icon, 96)
-	bounce(card, 0.1, 0.4)
-	local name = middle(
-		reveal,
-		ult.name,
-		30,
-		{ AnchorPoint = Vector2.new(0, 0.5), Position = line(100), ZIndex = 2 }
-	)
-	bounce(name, 0.4, 0.4)
-	local got = middle(
-		reveal,
-		if found.new then `NEW!  {ult.rarity}` else `You had it: +{found.back} coins`,
-		18,
-		{
-			Position = line(120),
-			TextColor3 = if found.new then rarity.colors[1] else Color.Coin,
-			ZIndex = 2,
-		}
-	)
-	local about = middle(reveal, ult.line, 14, {
-		Font = Theme.Body,
-		TextColor3 = Color.Muted,
-		Position = line(144),
-		ZIndex = 2,
-	})
-	if phone then
-		for _, each in { name, got, about } do
-			each.Size = UDim2.new(0.56, 0, 0, each.Size.Y.Offset)
-		end
+	medal(holder, ult).show(true)
+	bounce(holder, 0.1, 0.4)
+
+	-- on a phone the words and buttons stand beside the medal, not under it
+	local x = if phone then 0.74 else 0.5
+	local function at(tall: number): UDim2
+		return if phone then UDim2.new(x, 0, 0.56, tall - 72) else UDim2.new(x, 0, 0.42, 122 + tall)
 	end
-	local function choice(word: string, color: Color3, ink: Color3, x: number, run: () -> ())
-		local button = Theme.button(reveal, color, {
+	local ribbon = Theme.ribbon(reveal, ult.name, rarity.colors, if phone then 44 else 52)
+	ribbon.AnchorPoint, ribbon.Position, ribbon.ZIndex = MID, at(0), 3
+	bounce(ribbon, 0.4, 0.4)
+	local words = if found.new then `NEW!  {ult.rarity}` else `You had it: +{found.back} coins`
+	for line, each in { words, ult.line } do
+		Theme.label(reveal, each, if line == 1 then 20 else 15, {
+			AnchorPoint = MID,
+			Position = at(if line == 1 then 44 else 67),
+			Size = UDim2.new(0.5, 0, 0, 22),
+			TextColor3 = if line == 2 then WHITE elseif found.new then Color.Good else Color.Coin,
+			ZIndex = 3,
+		})
+	end
+	local function choice(word: string, pair: Theme.Pair, side: number, run: () -> ())
+		local _, plate = Theme.candy(reveal, pair, 999, {
 			Name = word,
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = if phone then UDim2.new(0.72, x, 0.5, 66) else UDim2.new(0.5, x, 1, -18),
-			Size = UDim2.fromOffset(150, 48),
+			AnchorPoint = MID,
+			Position = at(112) + UDim2.fromOffset(side * 76, 0),
+			Size = UDim2.fromOffset(142, 52),
 			ZIndex = 3,
 		}, run)
-		middle(button, word, 19, { Size = UDim2.fromScale(1, 1), TextColor3 = ink })
+		Theme.label(plate.face, word, 20)
 	end
-	choice("Use it", Color.Accent, Color.Ink, -82, function()
+	choice("Use it", Theme.Pair.Green, -1, function()
 		act:FireServer("PickUlt", found.ult)
 		playNext()
 	end)
-	choice(if #queue > 0 then `Next ({#queue})` else "OK", Color.Raised, Color.Text, 82, playNext)
+	choice(if #queue > 0 then `Next ({#queue})` else "OK", Theme.Pair.Blue, 1, playNext)
 end
 
 -- A box was opened: `found` as Rules.openBox gives it.

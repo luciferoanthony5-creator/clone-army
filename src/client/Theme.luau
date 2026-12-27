@@ -1,7 +1,8 @@
 --!strict
--- The look of the screens: dark panels, white icons, few words. Each window owns a two-colour
--- pair that shows in its slanted title tab, its edge and the HUD button that opens it. Yellow
--- marks the one thing to do next. The pictures the owner picked are options/ui-*.png.
+-- The look of the screens, a cartoon toy box. No window has a box round it: its pieces float over
+-- the blurred game, each in the shape of what it is (a gift, medals, a clipboard, ribbons, pills).
+-- Every piece is made the same way: one dark outline, a bright two-colour face, a thin light rim and
+-- a darker lip below. Arcs are concentric: an inner corner is the outer one minus the gap (Theme.plate).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TextService = game:GetService("TextService")
@@ -26,8 +27,10 @@ Theme.Color = {
 	Good = Color3.fromRGB(88, 200, 110),
 	Chosen = Color3.fromRGB(44, 92, 196),
 	Danger = Color3.fromRGB(232, 50, 63),
-	Outline = Color3.fromRGB(10, 10, 16),
+	Outline = Color3.fromRGB(12, 10, 24),
 }
+Theme.Line = 3 -- the dark outline of every piece
+Theme.Lip = 5
 
 export type Pair = { Color3 }
 local rgb = Color3.fromRGB
@@ -38,7 +41,11 @@ Theme.Pair = {
 	Ice = { rgb(200, 244, 255), rgb(84, 172, 226) },
 	Red = { rgb(255, 150, 90), rgb(214, 48, 42) },
 	Violet = { rgb(208, 139, 255), rgb(122, 77, 255) },
-	Grey = { rgb(112, 114, 128), rgb(74, 76, 92) },
+	Grey = { rgb(150, 154, 172), rgb(98, 102, 124) },
+	Slate = { rgb(92, 106, 158), rgb(58, 66, 112) }, -- not chosen, or not enough coins
+	Blue = { rgb(96, 150, 255), rgb(62, 80, 222) },
+	Paper = { rgb(255, 250, 232), rgb(250, 236, 204) },
+	Wood = { rgb(206, 140, 84), rgb(158, 96, 52) },
 }
 
 Theme.Heavy = Enum.Font.FredokaOne
@@ -69,28 +76,61 @@ function Theme.gradient(on: Instance, pair: Pair, rotation: number): UIGradient
 	)
 end
 
--- The thin two-colour edge of a window and of the button that opens it.
-function Theme.edge(on: GuiObject, pair: Pair)
-	local stroke = new("UIStroke", on, {
-		Color = Color3.new(1, 1, 1),
-		Thickness = 2.5,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		BorderStrokePosition = Enum.BorderStrokePosition.Inner,
-	})
-	Theme.gradient(stroke, pair, 55)
-end
+export type Plate = { frame: any, face: any, tint: (Pair) -> (), corner: (number) -> () }
 
-function Theme.panel(parent: Instance?, props: { [string]: any }): any
-	local made = new(
-		"Frame",
-		parent,
-		{ BackgroundColor3 = Theme.Color.Panel, BackgroundTransparency = 0.09 }
-	)
+-- One piece of the screen, with everything on it parented to `face`. `radius` is the outer corner;
+-- 999 makes a pill or a circle.
+function Theme.plate(parent: Instance?, pair: Pair, radius: number, props: { [string]: any }): Plate
+	local line, lipSize = Theme.Line, Theme.Lip
+	local frame = new("Frame", nil, { BackgroundColor3 = Theme.Color.Outline })
 	for key, value in props do
-		made[key] = value
+		frame[key] = value
 	end
-	Theme.round(made, 12)
-	return made
+	local lip = new("Frame", frame, {
+		Name = "Lip",
+		Position = UDim2.fromOffset(line, line),
+		Size = UDim2.new(1, -line * 2, 1, -line * 2),
+	})
+	local face = new("Frame", frame, {
+		Name = "Face",
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Position = UDim2.fromOffset(line, line),
+		Size = UDim2.new(1, -line * 2, 1, -line * 2 - lipSize),
+	})
+	local colors = Theme.gradient(face, pair, 90)
+	new(
+		"UIStroke",
+		new("Frame", face, { -- the light rim
+			Name = "Rim",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+		}),
+		{
+			Color = Color3.new(1, 1, 1),
+			Transparency = 0.55,
+			Thickness = 2,
+			BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+		}
+	)
+	local corners = {}
+	for index, each in { frame, lip, face, face.Rim } do
+		corners[index] = new("UICorner", each, {})
+	end
+	local plate = {} :: Plate
+	plate.frame, plate.face = frame, face
+	plate.tint = function(now)
+		colors.Color = ColorSequence.new(now[1], now[2])
+		lip.BackgroundColor3 = now[2]:Lerp(Theme.Color.Outline, 0.42)
+	end
+	plate.corner = function(size)
+		for index, each in corners do
+			each.CornerRadius = UDim.new(0, if index == 1 then size else math.max(size - line, 0))
+		end
+	end
+	plate.tint(pair)
+	plate.corner(radius)
+	frame.Parent = parent
+	return plate
 end
 
 -- One line of text at a fixed size.
@@ -175,6 +215,59 @@ function Theme.icon(parent: Instance?, name: string, size: number, color: Color3
 	return image
 end
 
+-- Coloured shapes, drawn by art/ui/shapes.js. Centred on its position.
+local SHAPES = { "bow", "coin", "tail", "clip", "glow", "pointer", "star" }
+
+function Theme.shape(parent: Instance?, name: string, size: number, color: Color3?): any
+	local index = (table.find(SHAPES, name) :: number) - 1
+	return new("ImageLabel", parent, {
+		Name = name,
+		Image = "rbxassetid://77968778886626",
+		ImageRectSize = Vector2.one * 256,
+		ImageRectOffset = Vector2.new(index % 4, index // 4) * 256,
+		ImageColor3 = color or Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size),
+	})
+end
+
+-- A ribbon with its two tails folded behind it. Its frame is as wide as its words; `fit` measures
+-- them again.
+function Theme.ribbon(
+	parent: Instance?,
+	words: string,
+	pair: Pair,
+	height: number
+): (any, any, () -> ())
+	local frame = new("Frame", parent, { Name = "Ribbon", BackgroundTransparency = 1 })
+	local tails = {}
+	for side = 0, 1 do
+		tails[side] = Theme.shape(frame, "tail", 10, pair[2]:Lerp(Theme.Color.Outline, 0.25))
+		tails[side].Rotation = side * 180
+		tails[side].ZIndex = 0
+	end
+	local band = Theme.plate(frame, pair, 10, { Size = UDim2.fromScale(1, 1) })
+	local label = Theme.text(band.face, words, 24, {
+		Name = "Words",
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	Theme.outline(label, 2)
+	local function fit()
+		local tall = if frame.Size.Y.Offset > 0 then frame.Size.Y.Offset else height
+		label.TextSize = math.floor(tall * 0.52)
+		frame.Size = UDim2.fromOffset(Theme.width(label) + tall, tall)
+		for side, tail in tails do
+			tail.Size = UDim2.fromOffset(tall, tall)
+			tail.Position = UDim2.new(side, (side * 2 - 1) * tall * 0.2, 0.5, tall * 0.18)
+		end
+	end
+	fit()
+	return frame, label, fit
+end
+
 -- The colour of a CanvasGroup: a gradient on the group itself would tint everything inside it too.
 function Theme.backdrop(group: Instance, pair: Pair, rotation: number): UIGradient
 	local back = new("Frame", group, {
@@ -249,31 +342,59 @@ function Theme.button(
 	return made
 end
 
--- A square HUD button for a list: an icon with a short word under it. Returns the button and
--- the slot it sits in, which has the size and place, so a press never moves the neighbours.
+-- A button in the shape and colours of a plate. Put what it shows on the plate's face.
+function Theme.candy(
+	parent: Instance?,
+	pair: Pair,
+	radius: number,
+	props: { [string]: any },
+	run: () -> ()
+): (any, Plate)
+	local made = Theme.button(parent, Theme.Color.Outline, props, run)
+	made.BackgroundTransparency = 1
+	made:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, radius)
+	return made, Theme.plate(made, pair, radius, { Size = UDim2.fromScale(1, 1) })
+end
+
+-- Outlined words in the middle of a plate.
+function Theme.label(parent: Instance, value: string, size: number, props: { [string]: any }?): any
+	local made = Theme.text(parent, value, size, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromScale(1, 1),
+	})
+	for key, prop in props or {} do
+		made[key] = prop
+	end
+	Theme.outline(made, if size > 20 then 2.5 else 2)
+	return made
+end
+
+-- A HUD button for a list: an icon with a short word under it. Returns the button, the slot it sits
+-- in, which has the size and place, so a press never moves the neighbours, and its plate.
 function Theme.hudButton(
 	parent: Instance?,
 	icon: string,
 	word: string,
 	order: number,
+	pair: Pair,
 	run: () -> ()
-): (any, any)
+): (any, any, Plate)
 	local slot = new("Frame", parent, { BackgroundTransparency = 1, LayoutOrder = order })
-	local made = Theme.button(slot, Theme.Color.Panel, {
+	local made, plate = Theme.candy(slot, pair, 16, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
 	}, run)
-	made.BackgroundTransparency = 0.09
-	Theme.icon(made, icon, 30).Position = UDim2.fromScale(0.5, 0.39)
-	Theme.text(made, word, 13, {
+	Theme.icon(plate.face, icon, 10).Position = UDim2.fromScale(0.5, 0.4)
+	plate.face.Icon.Size = UDim2.fromScale(0.58, 0.58)
+	plate.face.Icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	Theme.label(plate.face, word, 13, {
 		Name = "Word",
-		Size = UDim2.new(1, 0, 0, 14),
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, -6),
-		TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.new(0, -6, 1, -1),
+		Size = UDim2.new(1, 12, 0, 15),
 	})
-	return made, slot
+	return made, slot, plate
 end
 
 -- Screen size -----------------------------------------------------------------------------
@@ -300,47 +421,21 @@ end
 -- Windows ---------------------------------------------------------------------------------
 
 export type Window = { panel: any, body: any, toggle: (boolean?) -> (), shown: () -> boolean }
-local TAB, SLANT, TOP = 42, 18, 36
+local TOP = 52 -- the title ribbon
 local open: Window? = nil
+Theme.onWindow = function(_open: boolean) end
 
-local function titleTab(panel: Frame, icon: string, title: string, pair: Pair)
-	local tab = new("Frame", panel, {
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		Position = UDim2.fromOffset(-10, -18),
-		ZIndex = 3,
-	})
-	Theme.gradient(tab, pair, 0)
-	Theme.icon(tab, icon, 28).Position = UDim2.new(0, 28, 0.5, 0)
-	local words = Theme.text(tab, title, 24, {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 50, 0.5, 0),
-		Size = UDim2.new(1, 0, 0, 26),
-	})
-	Theme.outline(words, 1.5)
-	tab.Size = UDim2.fromOffset(62 + Theme.width(words), TAB)
-	-- the slanted end: a piece whose colour turns clear along its diagonal
-	local tip = new("Frame", tab, {
-		BackgroundColor3 = pair[2],
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.new(0, SLANT, 1, 0),
-	})
-	new("UIGradient", tip, {
-		Rotation = math.deg(math.atan(SLANT / TAB)),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.48, 0),
-			NumberSequenceKeypoint.new(0.52, 1),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-	})
+function Theme.anyOpen(): boolean
+	return open ~= nil
 end
 
--- A window in the middle over a dark shade. Only one is open at a time. It is `width` by
+local blur = new("BlurEffect", game:GetService("Lighting"), { Name = "WindowBlur", Size = 0 })
+
+-- A window: a title ribbon and a clear space for its pieces over the blurred game. Only one is open at a time. It is `width` by
 -- `height` where the screen has room, and smaller where it has not. `first` names the button a
 -- gamepad starts on.
 function Theme.window(
 	name: string,
-	icon: string,
 	title: string,
 	pair: Pair,
 	width: number,
@@ -358,38 +453,42 @@ function Theme.window(
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		BackgroundColor3 = Color3.fromRGB(6, 6, 10),
-		BackgroundTransparency = 0.5,
+		BackgroundColor3 = Color3.fromRGB(24, 20, 66),
+		BackgroundTransparency = 0.55,
 		Position = UDim2.fromOffset(0, -100), -- the bar at the top is shaded too
 		Size = UDim2.new(1, 0, 1, 200),
 	})
-	local panel = Theme.panel(gui, {
+	local panel = new("Frame", gui, {
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, 8), -- a little low: the tab stands out above
-		BackgroundTransparency = 0,
+		Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
 		Active = true,
 		SelectionGroup = true,
 	})
 	for _, side in { "Up", "Down", "Left", "Right" } do
 		panel["SelectionBehavior" .. side] = Enum.SelectionBehavior.Stop
 	end
-	Theme.edge(panel, pair)
-	titleTab(panel, icon, title, pair)
+	local ribbon = Theme.ribbon(panel, title, pair, 44)
+	ribbon.AnchorPoint = Vector2.new(0.5, 0)
+	ribbon.Position = UDim2.fromScale(0.5, 0)
+	ribbon.ZIndex = 3
 	local body = new("Frame", panel, {
 		Name = "Body",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, TOP),
-		Size = UDim2.new(1, -36, 1, -TOP - 16),
+		Position = UDim2.fromOffset(0, TOP),
+		Size = UDim2.new(1, 0, 1, -TOP),
 	})
 	local grow = new("UIScale", panel, {})
 	local full = 1
-	Theme.onScreen(function(scale, _, view)
+	Theme.onScreen(function(_, _, view)
+		-- a window has the screen to itself, so it may grow more than the buttons do
+		local scale = math.clamp(math.min(view.Y / 540, view.X / 800), 1, 2.4)
 		full = scale
 		grow.Scale = scale
 		panel.Size = UDim2.fromOffset(
-			math.min(width, view.X / scale - 60),
-			math.min(height, (view.Y - GuiService:GetGuiInset().Y) / scale - 44)
+			math.min(width, view.X / scale - 48),
+			math.min(height, (view.Y - GuiService:GetGuiInset().Y) / scale - 14)
 		)
 	end)
 
@@ -408,6 +507,8 @@ function Theme.window(
 		end
 		gui.Enabled = show
 		open = if show then window else nil
+		Theme.onWindow(show)
+		TweenService:Create(blur, TweenInfo.new(0.2), { Size = if show then 16 else 0 }):Play()
 		if show and not GuiService.ReducedMotionEnabled then
 			grow.Scale = full * 0.9
 			local info = TweenInfo.new(0.16, Enum.EasingStyle.Back)
@@ -422,60 +523,18 @@ function Theme.window(
 	shade.Activated:Connect(function()
 		window.toggle(false)
 	end)
-	local close = Theme.button(panel, Theme.Color.Danger, {
+	local close, plate = Theme.candy(panel, { rgb(255, 110, 110), rgb(222, 36, 52) }, 999, {
 		Name = "Close",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -6, 0, 4),
-		Size = UDim2.fromOffset(44, 44),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(46, 46),
 		ZIndex = 4,
 	}, function()
 		window.toggle(false)
 	end)
-	close:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
-	new("UIStroke", close, {
-		Color = Color3.new(1, 1, 1),
-		Thickness = 2.5,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	})
-	Theme.icon(close, "close", 20)
+	close.Modal = false
+	Theme.icon(plate.face, "close", 20)
 	return window
-end
-
--- A row with a bar in the colours of `pair` at its left. Returns the row and a function that
--- changes the colours.
-function Theme.row(parent: Instance, height: number): (any, any, (Pair) -> ())
-	local back = new("Frame", parent, {
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		Size = UDim2.new(1, -10, 0, height), -- 10 for the scroll bar
-	})
-	Theme.round(back, 10)
-	local colors = Theme.gradient(back, Theme.Pair.Cyan, 90)
-	local front = new("Frame", back, {
-		BackgroundColor3 = Theme.Color.Row,
-		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(1, -6, 1, 0),
-	})
-	Theme.round(front, 8)
-	return back, front, function(pair)
-		colors.Color = ColorSequence.new(pair[1], pair[2])
-	end
-end
-
--- An icon on a tile filled with a pair's colours.
-function Theme.tile(parent: Instance, icon: string, size: number): (any, any, (Pair) -> ())
-	local tile = new("Frame", parent, {
-		Name = "Tile",
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(size, size),
-	})
-	Theme.round(tile, 10)
-	local colors = Theme.gradient(tile, Theme.Pair.Cyan, 90)
-	local image = Theme.icon(tile, icon, size * 0.64)
-	return tile, image, function(pair)
-		colors.Color = ColorSequence.new(pair[1], pair[2])
-	end
 end
 
 return Theme

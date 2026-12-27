@@ -132,8 +132,16 @@ Powers.Dash = {
 	pattern = "stripes",
 }
 
--- Power fills the finishing move, 0 to 100.
-Powers.Gain = { attack = 5, move = 20 }
+-- Power fills the finishing move, 0 to 100, and never by waiting. Playing one camp through (fight,
+-- beat it, carry its cage home) gives about half; a boss fight about a quarter.
+Powers.Gain = {
+	attack = 0.7, -- for each second of hitting, so slow and fast styles charge alike
+	move = 1.5,
+	guard = 0.4, -- beaten by the player or their clones
+	boss = 8,
+	camp = 10,
+	cage = 12,
+}
 Powers.Grow = { hit = 0.12, fade = 0.06, hold = 4, size = 0.6, damage = 0.5 } -- the Giant's growing
 
 -- Finishing moves all hit equally hard and wide: a rarer one is a better show, not a stronger one.

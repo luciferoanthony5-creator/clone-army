@@ -145,7 +145,7 @@ local function press(slot: string)
 	local quick = player:GetAttribute("NoWait") == true -- a tester
 	if slot == "ult" then
 		if not Battle.full() then
-			Hud.say("Fight to fill it up!")
+			Hud.say("Fight, beat camps and bring cages home to charge it!")
 			return
 		end
 		local way = aimAt(root, 60)

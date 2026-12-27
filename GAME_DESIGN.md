@@ -22,7 +22,7 @@ Long goals: five camp levels, Archer and Tank unlocks, five mutations, the beast
 
 ## Left out of this first version
 
-Raiding other players, trading, gems, barracks buffs, loot boxes, anything for Robux. Stealing from
+Raiding other players, trading, gems, barracks buffs, anything for Robux. Stealing from
 players is the strongest next step, once the loop is fun against camps.
 
 ## Looks (picked by the owner, 2026-12-22)
@@ -62,12 +62,35 @@ is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets
 
 ## The island
 
-The owner picked "One island, danger in the middle" on 2026-12-27 (options/plan/index.html), with a
-roomy outer ring. Like Rise of Kingdoms: homes and camps are scattered, not in lanes, and the land
-gets harder toward the middle. A level 1 camp stands 110 to 200 studs from every home; levels 2 and 3
-share the second ring (woods and canyon), level 4 is the snow, the boss sits in the crater. Mountain
-rings are too steep to climb, so the passes matter, and the arrow always leads through one
-(`Paths.guide`). The look is bright and storybook, not realistic. Every number is in `Config`.
+The owner picked "One island, danger in the middle", then asked for it to be bigger, like an open
+world: irregular loops that do not share a centre instead of rings, and scattered camps (2026-12-27).
+Eight homes stand on the outer meadow; woods and canyon, then snow, then the crater with the boss lie
+further in. Mountain loops are too steep to climb, so the passes matter, and the arrow always leads
+through one. Players run faster on open roads. `scripts/layout.py` draws the plan into
+`src/shared/Island.luau`. The look is bright and storybook, not realistic.
+
+## Fighting (built 2026-12-27)
+
+- Three styles: Sword Hero (from the start), Giant (level 2 camp; every hit makes you grow), Star
+  Wizard (level 3 camp; fights from far). Each has two moves; everybody has a dash.
+- Finishing moves: one comes with each style, five more come out of loot boxes. All hit equally hard;
+  a rarer one is a better show, not a stronger one. Each has its own short film.
+- **A finishing move is charged slowly by playing, never by waiting** (owner, 2026-12-27): hits, moves,
+  beaten guards, beaten camps and cages carried home. One camp gives a quarter to a half. The charge
+  is saved. Numbers: `Powers.Gain`.
+- Loot boxes cost coins, never Robux (owner). The odds are shown, and a new one is certain within five.
+- Attack buttons use the "VIP" look (owner's pick).
+
+## Screens (owner, 2026-12-27)
+
+No large black rectangles: a window has no box, its pieces float over the blurred game, each shaped
+like what it is. Loot boxes is a gift with its prizes over it, moves are hero cards and medals, the
+army is clone badges, the test tools are a clipboard. Arcs are concentric (`Theme.plate`).
+
+## Test version
+
+Studio, and every place other than the live one, has a Test window (T) and chat commands (/commands)
+that reach every fight, move, box, cage and boss. It keeps its own saves. The live game has none of it.
 
 ## Decided for the next steps
 
@@ -77,14 +100,3 @@ rings are too steep to climb, so the passes matter, and the arrow always leads t
   2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
   clones) and Wind-Up Rex (a tin toy dinosaur) take turns. Built: stomp, breath and falling things,
   each marked on the ground before it lands (`Config.BeastMoves`).
-- Ultimate attacks, each with its own cutscene, that players can swap. They are unlocked from loot
-  boxes in the shop (owner, 2026-12-27). Not decided: coins or Robux. (Suggested: coins only, with the
-  odds shown; Roblox requires shown odds for paid boxes and forbids those in some countries.)
-  Feel to aim for, from the owner's sword reel: long glowing trails, ground cracks, one freeze
-  frame on the hit, rock debris, a sky that changes colour.
-- Fighting styles (picked 2026-12-27; pictures in options/plan): Giant (slow and huge, every hit makes
-  you grow; Stomp, Big fist; finisher: as tall as a castle, one stomp) and Star Wizard (fights from
-  far, draws circles where stars land; Star drop, Magic ring; finisher: the sky falls).
-- Every finishing move gets a short camera scene.
-- Attack buttons use the "VIP" look: sunburst tiles that pulse, each with its own colour and movement,
-  never overlapping. The exact battle button set is not picked yet.

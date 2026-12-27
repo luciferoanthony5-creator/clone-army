@@ -16,6 +16,7 @@ export type Profile = {
 	ult: string, -- the chosen finishing move
 	ults: { [string]: boolean }, -- finishing moves out of boxes
 	boxes: number, -- opened
+	power: number, -- how full the finishing move is, 0 to 100
 	dry: number, -- boxes in a row without anything new
 }
 
@@ -35,6 +36,7 @@ function Rules.newProfile(): Profile
 		ults = {},
 		boxes = 0,
 		dry = 0,
+		power = 0,
 	}
 end
 
@@ -55,6 +57,7 @@ function Rules.repair(profile: Profile)
 	profile.ults = if type(profile.ults) == "table" then profile.ults else {}
 	profile.boxes = math.max(0, tonumber(profile.boxes) or 0)
 	profile.dry = math.max(0, tonumber(profile.dry) or 0)
+	profile.power = math.clamp(tonumber(profile.power) or 0, 0, 100)
 	if not Rules.hasStyle(profile, profile.style) then
 		profile.style = "Sword"
 	end

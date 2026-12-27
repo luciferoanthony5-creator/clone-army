@@ -11,7 +11,15 @@ local Theme = require(script.Parent.Theme)
 
 local TestMenu = {}
 
-local Color = Theme.Color
+local INK = Color3.fromRGB(74, 44, 26)
+local COLORS = { -- one for each group below
+	Theme.Pair.Blue,
+	Theme.Pair.Red,
+	Theme.Pair.Violet,
+	Theme.Pair.Cyan,
+	Theme.Pair.Green,
+	{ Color3.fromRGB(255, 130, 190), Color3.fromRGB(214, 58, 150) },
+}
 local new = Theme.new
 local window: Theme.Window
 local help: any
@@ -72,18 +80,39 @@ function TestMenu.start()
 	for name, ult in Powers.Ults do
 		GROUPS[3][1 + ult.order] = { ult.name, "ult " .. name, true }
 	end
-	window = Theme.window("Test", "flask", "Test tools", Theme.Pair.Green, 680, 460)
-	local list = new("ScrollingFrame", window.body, {
-		Size = UDim2.fromScale(1, 1),
+	window = Theme.window("Test", "Test tools", Theme.Pair.Green, 680, 500)
+	-- a clipboard: 26 outside, 3 of outline and a gap of 11 leave 12 for the paper
+	local board = Theme.plate(window.body, Theme.Pair.Wood, 26, {
+		Position = UDim2.fromOffset(0, 16),
+		Size = UDim2.new(1, 0, 1, -16),
+	})
+	local paper = new("Frame", board.face, {
+		BackgroundColor3 = Color3.fromRGB(255, 249, 230),
+		Position = UDim2.fromOffset(11, 24),
+		Size = UDim2.new(1, -22, 1, -35),
+	})
+	Theme.round(paper, 12)
+	local clip = Theme.shape(window.body, "clip", 92)
+	clip.Position, clip.ZIndex = UDim2.fromOffset(74, 12), 3
+	local list = new("ScrollingFrame", paper, {
+		Position = UDim2.fromOffset(12, 6),
+		Size = UDim2.new(1, -18, 1, -12),
 		BackgroundTransparency = 1,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarImageColor3 = Color3.fromRGB(170, 110, 62),
 		ScrollBarThickness = 6,
 	})
-	new("UIListLayout", list, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+	new("UIListLayout", list, { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
 	for order, group in GROUPS do
-		Theme.text(list, group[1], 16, { LayoutOrder = order * 2 - 1 })
+		local pair = COLORS[order]
+		Theme.text(
+			list,
+			group[1],
+			17,
+			{ LayoutOrder = order * 2 - 1, TextColor3 = INK, Size = UDim2.new(1, 0, 0, 24) }
+		)
 		local grid = new("Frame", list, {
 			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.Y,
@@ -92,14 +121,14 @@ function TestMenu.start()
 		})
 		new("UIGridLayout", grid, {
 			CellPadding = UDim2.fromOffset(8, 8),
-			CellSize = UDim2.new(0.25, -6, 0, 46),
+			CellSize = UDim2.new(0.25, -6, 0, 48),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		})
 		for index = 2, #group do
 			local each = group[index]
-			local first = order == 1 and index == 2
 			local slot = new("Frame", grid, { BackgroundTransparency = 1, LayoutOrder = index })
-			local button = Theme.button(slot, if first then Color.Accent else Color.Raised, {
+			local usual = if order == 1 and index == 2 then Theme.Pair.Gold else pair
+			local _, plate = Theme.candy(slot, usual, 14, {
 				Name = each[2],
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
@@ -110,27 +139,27 @@ function TestMenu.start()
 					window.toggle(false)
 				end
 			end)
-			Theme.text(button, each[1], 15, {
-				Position = UDim2.fromOffset(4, 0),
-				Size = UDim2.new(1, -8, 1, 0),
-				TextColor3 = if first then Color.Ink else Color.Text,
-				TextWrapped = true,
-				TextXAlignment = Enum.TextXAlignment.Center,
-			})
-			if each[4] then -- green while it is on
+			Theme.label(plate.face, each[1], 14, { TextWrapped = true })
+			if each[4] then -- bright while it is on
+				plate.tint(Theme.Pair.Slate)
 				local player = Players.LocalPlayer
 				player:GetAttributeChangedSignal(each[4]):Connect(function()
-					button.BackgroundColor3 = if player:GetAttribute(each[4])
-						then Color3.fromRGB(38, 130, 62)
-						else Color.Raised
+					plate.tint(
+						if player:GetAttribute(each[4]) then Theme.Pair.Green else Theme.Pair.Slate
+					)
 				end)
 			end
 		end
 	end
-	Theme.text(list, "The same as chat commands", 16, { LayoutOrder = 90 })
+	Theme.text(
+		list,
+		"The same as chat commands",
+		17,
+		{ LayoutOrder = 90, TextColor3 = INK, Size = UDim2.new(1, 0, 0, 24) }
+	)
 	help = Theme.text(list, "Type /commands in the chat to list them here.", 14, {
 		Font = Theme.Body,
-		TextColor3 = Color.Muted,
+		TextColor3 = INK,
 		LayoutOrder = 91,
 		AutomaticSize = Enum.AutomaticSize.Y,
 		TextWrapped = true,

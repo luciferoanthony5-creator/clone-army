@@ -11,7 +11,7 @@ local Army = require(script.Parent.Army)
 local Camps = require(script.Parent.Camps)
 
 export type State = {
-	power: number, -- 0 to 100
+	noGainUntil: number, -- a finishing move does not charge the next one
 	sent: number, -- the power the player was last told
 	grow: number, -- the Giant's size, 0 to 1
 	grewAt: number,
@@ -26,7 +26,7 @@ local Fight = {}
 
 function Fight.new(): State
 	return {
-		power = 0,
+		noGainUntil = 0,
 		sent = -1,
 		grow = 0,
 		grewAt = 0,
@@ -95,8 +95,15 @@ local function strike(player: Player, units: { Army.Unit }, damage: number, push
 	return #hits > 0
 end
 
+-- Fills the finishing move a little.
+function Fight.charge(profile: Rules.Profile, fight: State, power: number)
+	if os.clock() > fight.noGainUntil then
+		profile.power = math.min(100, profile.power + power)
+	end
+end
+
 local function gain(profile: Rules.Profile, fight: State, power: number)
-	fight.power = math.min(100, fight.power + power)
+	Fight.charge(profile, fight, power)
 	if profile.style == "Giant" then
 		fight.grow = math.min(1, fight.grow + Powers.Grow.hit)
 		fight.grewAt = os.clock()
@@ -124,7 +131,7 @@ function Fight.swing(player: Player, profile: Rules.Profile, fight: State, direc
 		units = { units[1] }
 	end
 	if strike(player, units, damageOf(profile, fight, attack.mult), way * 2) then
-		gain(profile, fight, Powers.Gain.attack)
+		gain(profile, fight, Powers.Gain.attack * attack.cooldown)
 	end
 end
 
@@ -202,13 +209,14 @@ end
 
 function Fight.ult(player: Player, profile: Rules.Profile, fight: State, direction: any)
 	local way = flat(direction)
-	if not way or not mayFight(player, fight) or (fight.power < 100 and not fight.quick) then
+	if not way or not mayFight(player, fight) or (profile.power < 100 and not fight.quick) then
 		return
 	end
 	local ult = Powers.Ult
 	local leader = Army.leaders[player]
 	local at = Vector3.new(leader.x, 0, leader.z) + way * ult.ahead
-	fight.power = 0
+	profile.power = 0
+	fight.noGainUntil = os.clock() + Powers.Ult.length + 0.5
 	fight.safeUntil = os.clock() + ult.length
 	local function caught()
 		return Army.inside(function(x, z, extra)
@@ -242,11 +250,11 @@ end
 -- Every tick: tells the player their power and lets a Giant shrink again.
 function Fight.step(player: Player, profile: Rules.Profile, fight: State, dt: number)
 	if fight.quick then
-		fight.power = 100
+		profile.power = 100
 	end
-	if fight.power ~= fight.sent then
-		fight.sent = fight.power
-		Wire.get("Fx"):FireClient(player, "Power", fight.power)
+	if profile.power ~= fight.sent then
+		fight.sent = profile.power
+		Wire.get("Fx"):FireClient(player, "Power", profile.power)
 	end
 	if profile.style ~= "Giant" then
 		fight.grow = 0

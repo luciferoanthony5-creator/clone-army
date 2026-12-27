@@ -89,8 +89,8 @@ local function makeTile(slot: string, key: string?): Tile
 		Size = UDim2.fromScale(0.22, 2),
 	})
 	local cover = new("Frame", face, {
-		BackgroundColor3 = Color3.fromRGB(8, 10, 18),
-		BackgroundTransparency = 0.34,
+		BackgroundColor3 = if big then Color3.fromRGB(74, 44, 150) else Color3.fromRGB(8, 10, 18),
+		BackgroundTransparency = if big then 0.12 else 0.34,
 		Size = UDim2.fromScale(1, 0),
 	})
 	local icon = Theme.icon(button, "coins", 10)
@@ -174,6 +174,9 @@ end
 
 function Battle.setPower(value: number)
 	if value >= 100 and power < 100 then
+		tiles.ult.popAt = os.clock()
+	end
+	if value > power + 5 then -- a big piece: the button jumps
 		tiles.ult.popAt = os.clock()
 	end
 	power = value
@@ -260,7 +263,9 @@ local function animate()
 			end
 		end
 		tile.icon.ImageTransparency = if ready then 0 else 0.55
-		tile.face.GroupColor3 = if ready then Color3.new(1, 1, 1) else Color3.fromRGB(150, 150, 165)
+		tile.face.GroupColor3 = if ready or tile.big
+			then Color3.new(1, 1, 1)
+			else Color3.fromRGB(150, 150, 165)
 		local since = now - tile.popAt
 		local pop = if since < 0.4
 			then math.sin(since / 0.4 * math.pi * 2) * (0.4 - since) * -0.5

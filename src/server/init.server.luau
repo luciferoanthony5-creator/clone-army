@@ -290,7 +290,6 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 			return
 		elseif Rules.hasStyle(session.profile, name) then
 			session.profile.style = name
-			session.fight.power = 0 -- no filling up with one style to finish with another
 			dressStyle(player, session)
 			session.dirty = true
 			tell(player, "Picked", Powers.Styles[name].name)
@@ -358,6 +357,11 @@ Army.onKnockedOut = function(unit, by)
 	if by and session then
 		local coins = (Config.Camps :: any)[unit.level].kill * (if unit.boss then 10 else 1)
 		session.profile.coins += coins
+		Fight.charge(
+			session.profile,
+			session.fight,
+			if unit.boss then Powers.Gain.boss else Powers.Gain.guard
+		)
 		session.dirty = true
 		tell(by, "Kill", { x = unit.x, z = unit.z, coins = coins, boss = unit.boss })
 	end
@@ -379,6 +383,7 @@ Camps.onCleared = function(camp, player)
 	if session then
 		local coins = (Config.Camps :: any)[camp.level].clear
 		session.profile.coins += coins
+		Fight.charge(session.profile, session.fight, Powers.Gain.camp)
 		local first = camp.level > session.profile.best
 		session.profile.best = math.max(session.profile.best, camp.level)
 		session.dirty = true
@@ -447,6 +452,7 @@ end
 local function deliver(player: Player, session: Session, camp: Camps.Camp)
 	local kind, mut = Camps.finish(camp)
 	session.profile.pods += 1
+	Fight.charge(session.profile, session.fight, Powers.Gain.cage)
 	openCage(player, session, kind, mut)
 end
 
