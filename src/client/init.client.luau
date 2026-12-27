@@ -261,6 +261,23 @@ local FX: { [string]: (any) -> () } = {
 			)
 		end
 	end,
+	Beast = function(data)
+		local me = rootPart()
+		local mark = data.marks[1]
+		if data.name and me and mark then
+			local far = (me.Position - Ground.point(mark.x, mark.z)).Magnitude
+			if far < 90 then
+				Hud.banner(string.upper(data.name) .. "!", "Run out of the red marks!", RED)
+			end
+		end
+		Units.beastMove(data, function(at)
+			local root = rootPart()
+			local far = if root then (root.Position - at).Magnitude else math.huge
+			shake = math.max(shake, math.clamp(1.6 - far / 80, 0, 1.3))
+			Sounds.play("KnockedOut", at)
+			Sounds.play("Hit", at)
+		end)
+	end,
 	Kill = function(data)
 		Hud.pop("+" .. data.coins, Ground.point(data.x, data.z, 7), YELLOW)
 		Sounds.play("Coins", nil, 0.15)

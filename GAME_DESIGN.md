@@ -10,7 +10,7 @@
 4. **Carry.** Grab the frozen pod. You are slow and cannot fight, chasers come, your clones cover you.
 5. **Grow.** At home the pod opens and that clone joins you. Spend coins, try a harder camp.
 
-Long goals: five camp levels, Archer and Tank unlocks, five mutations, the boss (The First Copy).
+Long goals: five camp levels, Archer and Tank unlocks, five mutations, the beasts of the crater.
 
 ## Kept from the old folder's ideas
 
@@ -73,7 +73,15 @@ rings are too steep to climb, so the passes matter, and the arrow always leads t
 
 - Players can fight each other everywhere except at home. (Suggested, not decided by the owner: new
   players are protected at first, and the game pays the winner, so nobody loses coins.)
-- Beast bosses in the style of the owner's reel: heavy stomps, breath attacks, marks on the ground.
+- The crater bosses are our own designs; the owner's reels are for feel only, never to be copied (owner,
+  2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
+  clones) and Wind-Up Rex (a tin toy dinosaur) take turns. Built: stomp, breath and falling things,
+  each marked on the ground before it lands (`Config.BeastMoves`).
+- Ultimate attacks, each with its own cutscene, that players can swap. They are unlocked from loot
+  boxes in the shop (owner, 2026-12-27). Not decided: coins or Robux. (Suggested: coins only, with the
+  odds shown; Roblox requires shown odds for paid boxes and forbids those in some countries.)
+  Feel to aim for, from the owner's sword reel: long glowing trails, ground cracks, one freeze
+  frame on the hit, rock debris, a sky that changes colour.
 - Fighting styles (picked 2026-12-27; pictures in options/plan): Giant (slow and huge, every hit makes
   you grow; Stomp, Big fist; finisher: as tall as a castle, one stomp) and Star Wizard (fights from
   far, draws circles where stars land; Star drop, Magic ring; finisher: the sky falls).

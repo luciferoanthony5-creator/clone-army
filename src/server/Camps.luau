@@ -23,6 +23,7 @@ export type Camp = {
 	carrier: Player?,
 	hitsLeft: number,
 	safeUntil: number,
+	beast: number?, -- which of Config.Beasts lives here now
 	at: number, -- when the state times out
 }
 
@@ -153,10 +154,9 @@ local function setSign(camp: Camp, note: string?)
 	local sign = camp.model:FindFirstChild("Sign")
 	local label = sign and sign:FindFirstChild("Text", true) :: TextLabel?
 	if label then
-		label.Text =
-			`LEVEL {camp.level}: {(Config.Camps :: any)[camp.level].name}\n{note or "Inside: " .. Camps.podName(
-				camp
-			)}`
+		label.Text = `LEVEL {camp.level}: {if camp.beast
+			then Config.Beasts[camp.beast]
+			else (Config.Camps :: any)[camp.level].name}\n{note or "Inside: " .. Camps.podName(camp)}`
 		label.TextColor3 = (Config.Mutations :: any)[camp.mut].color
 	end
 end
@@ -200,6 +200,9 @@ function Camps.fill(camp: Camp)
 	camp.mut = pick(info.pods)
 	camp.pod = makePod(camp)
 	stand(camp)
+	if info.boss then
+		camp.beast = (camp.beast or 0) % #Config.Beasts + 1
+	end
 	setSign(camp)
 	camp.guards = 0
 	for index = 1, info.guards do
@@ -216,6 +219,7 @@ function Camps.fill(camp: Camp)
 		guard(camp, at.X, at.Z, {
 			kind = "Brawler",
 			boss = true,
+			beast = Config.Beasts[camp.beast :: number],
 			scale = info.boss.scale,
 			hp = info.boss.hp,
 			damage = info.boss.damage,

@@ -99,7 +99,7 @@ Config.Camps = {
 		kinds = { "Brawler", "Archer", "Tank" },
 	},
 	{
-		name = "The First Copy",
+		name = "Beast Crater",
 		style = "CopyFactory",
 		guards = 8,
 		hp = 500,
@@ -110,6 +110,16 @@ Config.Camps = {
 		kinds = { "Tank" },
 		boss = { hp = 6500, damage = 60, scale = 2.6 },
 	},
+}
+
+-- The beasts of the crater take turns. Big moves are marked on the ground before they land.
+Config.Beasts = { "Old Kaboom", "King Gloop", "Wind-Up Rex" }
+Config.BeastOrder = { "stomp", "breath", "stars" }
+Config.BeastRest = 3.5 -- seconds of ordinary biting between big moves
+Config.BeastMoves = {
+	stomp = { windup = 1.3, radius = 24, damage = 70, toPlayer = 35 },
+	breath = { windup = 1.4, radius = 50, wide = 0.5, damage = 90, toPlayer = 45 }, -- wide: half its angle
+	stars = { windup = 1.7, radius = 8, count = 6, damage = 90, toPlayer = 45 },
 }
 
 Config.CampReset = 45 -- seconds after its pod is taken home, or after the clear if left behind

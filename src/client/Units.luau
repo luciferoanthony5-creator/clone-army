@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Wire = require(ReplicatedStorage.Shared.Wire)
+local Beasts = require(script.Parent.Beasts)
 local Sounds = require(script.Parent.Sounds)
 
 type View = {
@@ -29,6 +30,7 @@ type View = {
 	pace: number,
 	bar: Frame?,
 	flash: number,
+	beast: Beasts.Beast?,
 }
 
 local Units = {}
@@ -238,6 +240,13 @@ end
 
 local function dress(view: View)
 	local info = view.info
+	if info.beast then
+		if not view.beast then
+			view.beast = Beasts.build(info.beast)
+			view.model = (view.beast :: Beasts.Beast).model
+		end
+		return
+	end
 	local from = template(info.owner)
 	if view.model then
 		view.model:Destroy()
@@ -430,6 +439,19 @@ local function shoot(view: View, target: View)
 	tween:Play()
 end
 
+-- A beast's big move, as the server sends it. `landed` gets where it hit.
+function Units.beastMove(data: any, landed: (Vector3) -> ())
+	local view = views[data.id]
+	if view and view.beast then
+		view.angle = math.atan2(-(data.x - view.x), -(data.z - view.z))
+		local at = CFrame.new(Ground.point(view.x, view.z)) * CFrame.Angles(0, view.angle, 0)
+		local eye = workspace.CurrentCamera.CFrame.Position
+		Beasts.act(view.beast, at, data, (eye - at.Position).Magnitude < 130, function()
+			landed(at.Position)
+		end)
+	end
+end
+
 local function add(list: { any })
 	for _, info in list do
 		local old = views[info.id]
@@ -453,6 +475,7 @@ local function add(list: { any })
 			pace = 0,
 			bar = nil,
 			flash = 0,
+			beast = nil,
 		}
 		views[info.id] = view
 		dress(view)
@@ -525,7 +548,7 @@ local function step(dt: number)
 		view.x += dx * blend
 		view.z += dz * blend
 		local root, model = view.root, view.model
-		if root and model then
+		if model and (root or view.beast) then
 			local near = (Vector3.new(view.x, eye.Y, view.z) - eye).Magnitude < VIEW_DISTANCE
 			if near ~= (model.Parent == folder) then
 				model.Parent = if near then folder else nil
@@ -543,11 +566,24 @@ local function step(dt: number)
 				view.phase += dt * math.max(view.pace * 0.62, if view.info.working then 7 else 0)
 				view.swing = math.max(0, view.swing - dt * 3.4)
 				view.flash = math.max(0, view.flash - dt * 6)
+				if view.beast then
+					Beasts.pose(
+						view.beast,
+						CFrame.new(Ground.point(view.x, view.z)) * CFrame.Angles(0, view.angle, 0),
+						view.phase * 0.45,
+						math.min(1, view.pace / 10),
+						view.swing,
+						view.flash,
+						parts,
+						frames
+					)
+					continue
+				end
 				local scale = view.info.scale
 				local stride = math.min(1, view.pace / 14) * 0.85
 				local bob = math.abs(math.sin(view.phase)) * 0.25 * stride
 				local squash = view.flash * 0.35 -- jolts back when hit
-				table.insert(parts, root)
+				table.insert(parts, root :: BasePart)
 				table.insert(
 					frames,
 					CFrame.new(Ground.point(view.x, view.z, (3 + bob) * scale))

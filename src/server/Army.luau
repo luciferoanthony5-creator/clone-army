@@ -16,6 +16,10 @@ export type Unit = {
 	mut: string,
 	level: number, -- camp level of a guard, 0 for clones
 	boss: boolean,
+	beast: string?, -- which of Config.Beasts
+	busy: number?, -- a beast stands still for its big move until then
+	nextMove: number?,
+	moves: number?,
 	scale: number,
 	hp: number,
 	maxHp: number,
@@ -57,6 +61,10 @@ Army.leaders = {} :: { [Player]: Leader }
 -- Set by the game: called when a unit is knocked out, and when a guard hits a player.
 Army.onKnockedOut = function(_unit: Unit, _by: Player?) end
 Army.onPlayerHit = function(_player: Player, _damage: number) end
+-- A beast has someone to fight: returns whether it starts a big move.
+Army.onBeastTurn = function(_unit: Unit, _x: number, _z: number): boolean
+	return false
+end
 Army.onDamage = function(_unit: Unit, _by: Player?) end
 
 local nextId = 0
@@ -74,6 +82,7 @@ local function describe(unit: Unit): any
 		mut = unit.mut,
 		level = unit.level,
 		boss = unit.boss,
+		beast = unit.beast,
 		scale = unit.scale,
 		x = unit.x,
 		z = unit.z,
@@ -269,6 +278,9 @@ end
 
 local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 	unit.cool -= dt
+	if unit.busy and os.clock() < unit.busy then
+		return
+	end
 	local campX, campZ = unit.camp.x, unit.camp.z
 	local target: Unit? = nil
 	local prey: Leader? = nil
@@ -311,6 +323,10 @@ local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 		end
 	end
 	unit.target = target
+	local foe: any = target or prey
+	if unit.beast and foe and Army.onBeastTurn(unit, foe.x, foe.z) then
+		return
+	end
 	if target then
 		fight(unit, target, dt)
 	elseif prey then

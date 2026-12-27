@@ -126,6 +126,17 @@ local CASES: { [string]: () -> () } = {
 		profile.best = 5
 		check(select(3, Rules.goal(profile, false)) == 5)
 	end,
+	["danger marks cover what they show"] = function()
+		local circle = { x = 10, z = 0, r = 8 }
+		check(Rules.inMark(circle, 17, 0) and not Rules.inMark(circle, 19, 0))
+		local fan = { x = 0, z = 0, r = 50, dx = 0, dz = 1, wide = 0.5 }
+		check(Rules.inMark(fan, 0, 45) and Rules.inMark(fan, 10, 30))
+		check(not Rules.inMark(fan, 30, 30) and not Rules.inMark(fan, 0, -20))
+		check(not Rules.inMark(fan, 0, 51))
+		for _, name in Config.BeastOrder do
+			check((Config.BeastMoves :: any)[name], name)
+		end
+	end,
 	["the arrow uses the front gate"] = function()
 		local gate, pod = Vector3.new(0, 0, 37), Vector3.new(0, 0, -13)
 		local home, field = Vector3.new(-270, 0, 360), Vector3.new(-100, 0, 90)

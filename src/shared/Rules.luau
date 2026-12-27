@@ -245,6 +245,27 @@ function Rules.placeAt(place: any): Vector3
 	return Vector3.new(at.X, Config.Lands[place.level].y, at.Z) -- a land for each level
 end
 
+-- A danger mark on the ground: a circle, or with `wide` a fan (half its angle, in radians).
+export type Mark = {
+	x: number,
+	z: number,
+	r: number,
+	dx: number?,
+	dz: number?,
+	wide: number?,
+}
+
+function Rules.inMark(mark: Mark, x: number, z: number): boolean
+	local ox, oz = x - mark.x, z - mark.z
+	local far = math.sqrt(ox * ox + oz * oz)
+	if far > mark.r then
+		return false
+	elseif not mark.wide or far < 4 then
+		return true
+	end
+	return (ox * mark.dx :: number + oz * mark.dz :: number) / far >= math.cos(mark.wide)
+end
+
 -- The single thing to do next, shown on the goal card and by the floor arrow.
 function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
 	if carrying then
