@@ -13,7 +13,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng = random.Random(4)
-SIZE, N = 1500, 420
+SIZE, N = (1900, 530) if NAME == "rings" else (1500, 420)
 axis = np.linspace(-SIZE / 2, SIZE / 2, N)
 X, Y = np.meshgrid(axis, axis, indexing="ij")  # +Y is away from the camera
 
@@ -67,9 +67,9 @@ if NAME == "rings":
             wall *= smooth(16, 44, off)
         h += wall
     h = np.where(r < 128, 14, h)
-    edge = smooth(630, 700, R + noise(200, 6) * 60)
-    homes = [(-560, -190), (-300, -520), (110, -575), (500, -330), (590, 90), (-520, 260)]
-    camps = [(1, -430, -350), (1, -90, -520), (1, 330, -480), (1, 580, -120), (1, -600, 40), (1, 400, 400), (1, -330, 500), (1, 60, 560),
+    edge = smooth(810, 885, R + noise(200, 6) * 60)  # a wide outer meadow: homes need room
+    homes = [(-690, -190), (-400, -590), (130, -700), (600, -400), (710, 130), (-620, 330)]
+    camps = [(1, -530, -370), (1, -130, -600), (1, 370, -540), (1, 640, -130), (1, -700, 70), (1, 500, 480), (1, -400, 580), (1, 70, 660),
              (2, -330, -170), (2, 100, -370), (2, 380, -60), (2, -360, 130), (3, -110, -350), (3, 290, -240), (3, 220, 300), (3, -160, 350),
              (4, -190, -60), (4, 170, 110), (4, 60, -215)]
     boss = (0, 0)
@@ -291,9 +291,9 @@ TREES = [
 TREES = [[b.done("tree") for b in group] for group in TREES]
 wood = noise(120, 40)
 placed = tries = 0
-while placed < 950 and tries < 9000:
+while placed < (1250 if NAME == "rings" else 950) and tries < 12000:
     tries += 1
-    x, y = rng.uniform(-690, 690), rng.uniform(-690, 690)
+    x, y = rng.uniform(-SIZE * 0.46, SIZE * 0.46), rng.uniform(-SIZE * 0.46, SIZE * 0.46)
     i, j = at(x, y)
     if h[i, j] > 5 and used[i, j] < 0.1 and path[i, j] < 0.05 and slope[i, j] < 0.7 and wood[i, j] > rng.uniform(-0.5, 0.35):
         placed += 1
@@ -322,7 +322,7 @@ scene = bpy.context.scene
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.lens, cam.data.clip_end = {"rings": 36, "steps": 33.5, "islands": 35}[NAME], 6000
-cam.location = (0, -1330, 1130) if NAME != "steps" else (0, -1500, 1000)
+cam.location = {"rings": (0, -1640, 1400), "steps": (0, -1500, 1000), "islands": (0, -1330, 1130)}[NAME]
 aim = {"rings": Vector((0, -95, 0)), "steps": Vector((0, 0, 100)), "islands": Vector((0, -90, 0))}[NAME]
 cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
 scene.camera = cam

@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Sounds = require(script.Parent.Sounds)
 
@@ -404,8 +405,8 @@ function Units.nearestFoe(x: number, z: number, within: number, mine: boolean): 
 end
 
 local function shoot(view: View, target: View)
-	local from = Vector3.new(view.x, 3.6, view.z)
-	local to = Vector3.new(target.x, 3 * target.info.scale, target.z)
+	local from = Ground.point(view.x, view.z, 3.6)
+	local to = Ground.point(target.x, target.z, 3 * target.info.scale)
 	if (to - from).Magnitude < 1 then
 		return
 	end
@@ -471,9 +472,9 @@ local function moved(packed: buffer)
 					view.angle = math.atan2(-(foe.x - view.x), -(foe.z - view.z))
 					if view.info.kind == "Archer" then
 						shoot(view, foe)
-						Sounds.play("Arrow", Vector3.new(view.x, 3, view.z), 0.12)
+						Sounds.play("Arrow", Ground.point(view.x, view.z, 3), 0.12)
 					else
-						Sounds.play("Hit", Vector3.new(view.x, 3, view.z), 0.09)
+						Sounds.play("Hit", Ground.point(view.x, view.z, 3), 0.09)
 					end
 				end
 			end
@@ -499,14 +500,14 @@ local function gone(id: number, why: string)
 			then Color3.fromRGB(150, 110, 190)
 			else Color3.new(1, 1, 1)
 		puff(
-			Vector3.new(view.x, 3, view.z),
+			Ground.point(view.x, view.z, 3),
 			color,
 			if view.info.boss then 30 else 7,
 			1.5 * view.info.scale
 		)
 	end
 	if why == "ko" then
-		Sounds.play("KnockedOut", Vector3.new(view.x, 3, view.z), 0.05)
+		Sounds.play("KnockedOut", Ground.point(view.x, view.z, 3), 0.05)
 	end
 	if view.model then
 		view.model:Destroy()
@@ -525,7 +526,7 @@ local function step(dt: number)
 		view.z += dz * blend
 		local root, model = view.root, view.model
 		if root and model then
-			local near = (Vector3.new(view.x, 0, view.z) - eye).Magnitude < VIEW_DISTANCE
+			local near = (Vector3.new(view.x, eye.Y, view.z) - eye).Magnitude < VIEW_DISTANCE
 			if near ~= (model.Parent == folder) then
 				model.Parent = if near then folder else nil
 			end
@@ -537,7 +538,7 @@ local function step(dt: number)
 					local turn = (want - view.angle + math.pi) % (math.pi * 2) - math.pi
 					view.angle += turn * math.min(1, dt * 10)
 				elseif view.info.working then
-					view.angle = -math.pi / 2
+					view.angle = (view.info.turn or 0) - math.pi / 2
 				end
 				view.phase += dt * math.max(view.pace * 0.62, if view.info.working then 7 else 0)
 				view.swing = math.max(0, view.swing - dt * 3.4)
@@ -549,7 +550,7 @@ local function step(dt: number)
 				table.insert(parts, root)
 				table.insert(
 					frames,
-					CFrame.new(view.x, (3 + bob) * scale, view.z)
+					CFrame.new(Ground.point(view.x, view.z, (3 + bob) * scale))
 						* CFrame.Angles(0, view.angle, 0)
 						* CFrame.new(0, 0, squash)
 						* CFrame.Angles(squash * 0.6, 0, 0)

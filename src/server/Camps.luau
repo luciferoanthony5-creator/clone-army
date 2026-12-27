@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Army = require(script.Parent.Army)
 local Valley = require(script.Parent.Valley)
 
@@ -12,6 +13,7 @@ export type Camp = {
 	level: number,
 	x: number,
 	z: number,
+	frame: CFrame, -- its middle; +Z is the open front
 	state: string, -- "guarded" | "open" | "carried" | "dropped" | "empty"
 	guards: number,
 	fighters: { [Player]: boolean },
@@ -143,7 +145,7 @@ end
 local function stand(camp: Camp)
 	local under = camp.model:FindFirstChild("Pod") :: BasePart
 	if camp.pod then
-		camp.pod:PivotTo(CFrame.new(under.Position + Vector3.new(0, under.Size.Y / 2 + 0.4, 0)))
+		camp.pod:PivotTo(under.CFrame * CFrame.new(0, under.Size.Y / 2 + 0.4, 0))
 	end
 end
 
@@ -210,7 +212,8 @@ function Camps.fill(camp: Camp)
 		camp.guards += 1
 	end
 	if info.boss then
-		guard(camp, camp.x, camp.z + 6, {
+		local at = camp.frame * CFrame.new(0, 0, 6)
+		guard(camp, at.X, at.Z, {
 			kind = "Brawler",
 			boss = true,
 			scale = info.boss.scale,
@@ -225,12 +228,14 @@ end
 
 function Camps.start()
 	for _, model in (Valley.get():FindFirstChild("Camps") :: Instance):GetChildren() do
-		local at = (model :: Model):GetPivot().Position
+		local at = (model :: Model):GetPivot()
+		model:SetAttribute("At", at) -- clients need it before the parts stream in
 		local camp: Camp = {
 			model = model :: Model,
 			level = model:GetAttribute("Level") :: number,
 			x = at.X,
 			z = at.Z,
+			frame = at,
 			state = "empty",
 			guards = 0,
 			fighters = {},
@@ -320,10 +325,11 @@ function Camps.grab(camp: Camp, player: Player)
 	setSign(camp, "CAGE TAKEN!")
 	if first then
 		for index = 1, Config.Chasers do
+			local at = camp.frame * CFrame.new((index - 2) * 6, 0, -46)
 			guard(
 				camp,
-				camp.x + (index - 2) * 6,
-				camp.z - 46,
+				at.X,
+				at.Z,
 				{ kind = "Brawler", chase = player, speed = Config.ChaserSpeed } -- never archers: nobody could outrun those
 			)
 		end
@@ -346,7 +352,7 @@ function Camps.drop(player: Player)
 		end
 	end
 	camp.pod:ScaleTo(1)
-	camp.pod:PivotTo(CFrame.new(at.X, 0.4, at.Z))
+	camp.pod:PivotTo(CFrame.new(Ground.point(at.X, at.Z, 0.4)))
 	Camps.setState(camp, "dropped", Config.DropSeconds)
 	setPrompt(camp, true)
 	callOff(player)

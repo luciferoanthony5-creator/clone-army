@@ -7,6 +7,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Hud = require(script.Hud)
@@ -143,10 +144,11 @@ local function goalAt(root: BasePart): Vector3?
 	end
 	local home = map:FindFirstChild("Homes") and (map :: any).Homes:FindFirstChild(state.home)
 	if state.goal == "machine" then
-		local tray = home and home:FindFirstChild("Tray", true)
-		return tray and tray.Position
+		local at = home and home:GetAttribute("At") :: CFrame?
+		return at and (at * CFrame.new(0, 1, 7)).Position -- the machine's step
 	elseif state.goal == "home" then
-		return home and home:GetPivot().Position
+		local at = home and home:GetAttribute("At") :: CFrame?
+		return at and at.Position
 	end
 	for _, pod in workspace:GetChildren() do -- a pod to grab right here comes first
 		local grab = pod.Name == "FrozenPod"
@@ -161,7 +163,11 @@ local function goalAt(root: BasePart): Vector3?
 	end
 	local best, bestFar = nil, math.huge
 	for _, camp in (map :: any).Camps:GetChildren() do
-		local at = camp:GetPivot().Position
+		local frame = camp:GetAttribute("At") :: CFrame?
+		if not frame then
+			continue
+		end
+		local at = frame.Position
 		local far = (at - root.Position).Magnitude
 		local status = camp:GetAttribute("State")
 		if
@@ -175,21 +181,49 @@ local function goalAt(root: BasePart): Vector3?
 	return best
 end
 
+local walled: { Rules.Walled } = {}
 local function guideTo(root: BasePart): Vector3?
 	local target = goalAt(root)
-	local camps = target and workspace:FindFirstChild("Camps", true)
-	if target and camps then
-		for _, camp in camps:GetChildren() do
-			local middle = (camp :: Model):GetPivot().Position
-			local radius = Rules.campRadius(camp:GetAttribute("Level") :: number)
-			local from, to = root.Position - middle, target - middle
-			local way = Rules.throughGate(from, to, radius)
-			if way ~= to then
-				return middle + way
+	local map = workspace:FindFirstChild("Map") :: any
+	if not target or not map then
+		return target
+	end
+	if #walled < #Config.Homes + #Config.Places then
+		table.clear(walled)
+		for _, each in map.Homes:GetChildren() do
+			local at = each:GetAttribute("At") :: CFrame?
+			if at then
+				local frame = at * CFrame.Angles(0, math.pi, 0) -- a home's open front is -Z
+				table.insert(walled, { frame = frame, radius = Config.HomeSize / 2 })
+			end
+		end
+		for _, each in map.Camps:GetChildren() do
+			local at = each:GetAttribute("At") :: CFrame?
+			if at then
+				local radius = Rules.campRadius(each:GetAttribute("Level") :: number)
+				table.insert(walled, { frame = at, radius = radius })
 			end
 		end
 	end
-	return target
+	return Rules.guide(root.Position, target, walled)
+end
+
+-- The arrow stays close enough to be seen and stands on the ground.
+local ARROW_REACH = 110
+local function onGround(root: BasePart, target: Vector3): Vector3
+	local way = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
+	if way.Magnitude > ARROW_REACH then
+		target = root.Position + way.Unit * ARROW_REACH
+		return Ground.point(target.X, target.Z)
+	end
+	return Vector3.new(target.X, math.max(target.Y, Ground.at(target.X, target.Z)), target.Z)
+end
+
+local function homeDistance(root: BasePart): number
+	local map = workspace:FindFirstChild("Map")
+	local home = map and state and (map :: any).Homes:FindFirstChild(state.home)
+	local at = home and home:GetAttribute("At") :: CFrame?
+	return if at then (at.Position - root.Position).Magnitude else 0
 end
 
 -- Reactions -------------------------------------------------------------------------------
@@ -220,13 +254,13 @@ local FX: { [string]: (any) -> () } = {
 		for _, hit in hits do
 			Hud.pop(
 				tostring(hit.damage),
-				Vector3.new(hit.x, if hit.big then 12 else 6, hit.z),
+				Ground.point(hit.x, hit.z, if hit.big then 12 else 6),
 				Color3.new(1, 1, 1)
 			)
 		end
 	end,
 	Kill = function(data)
-		Hud.pop("+" .. data.coins, Vector3.new(data.x, 7, data.z), YELLOW)
+		Hud.pop("+" .. data.coins, Ground.point(data.x, data.z, 7), YELLOW)
 		Sounds.play("Coins", nil, 0.15)
 		if data.boss then
 			shake = 1.2
@@ -260,7 +294,7 @@ local FX: { [string]: (any) -> () } = {
 		Hud.say("You dropped the cage! Grab it again", RED, 4)
 	end,
 	Opened = function(data)
-		local at = Vector3.new(data.x, 4, data.z)
+		local at = Ground.point(data.x, data.z, 4)
 		local color = (Config.Mutations :: any)[data.mut].color
 		Units.puff(at, Color3.fromRGB(190, 235, 255), 18, 1.6)
 		Units.puff(at, color, 18, 2)
@@ -312,7 +346,8 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 		if os.clock() > thinkAt then
 			thinkAt = os.clock() + 0.25
 			target = guideTo(root)
-			Sounds.music(if root.Position.Z < -62 then "Battle" else "Home")
+			target = target and onGround(root, target)
+			Sounds.music(if homeDistance(root) > 75 then "Battle" else "Home")
 		end
 		beam.Attachment0 = root:FindFirstChild("RootAttachment") :: Attachment?
 			or root:FindFirstChildOfClass("Attachment")

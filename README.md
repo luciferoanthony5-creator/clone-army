@@ -5,8 +5,8 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 
 | Folder | What is in it |
 | --- | --- |
-| `src/shared` | `Config` (every number and sound), `Rules` (prices, slots, goals), `Wire` (network) |
-| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Valley` (map), `Data` (saves), `Tests` |
+| `src/shared` | `Config` (every number and sound), `Rules` (prices, slots, goals, the way through the mountains), `Ground` (how high the ground is), `Wire` (network) |
+| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Valley` (homes, camps, signs, scenery), `Land` (the shape of the island),  `Data` (saves), `Tests` |
 | `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Hud`, `Sounds`, `SoundBoard` |
 | `art` | Blender scripts for the design sheets and home scene, and the UI mockups (`ui/shots.js`); all draw into `options/` |
 | `scripts` | Studio tools |
@@ -23,9 +23,13 @@ Studio that has it open.
     blender --background --factory-startup --python art/thumbnail.py -- thumbnail   (or icon) the store pictures, into options/
     node scripts/st.js lua Edit scripts/test.luau      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode
+    blender --background --factory-startup --python art/maps.py -- rings       map ideas (also steps, islands), into options/.map
+    blender --background --factory-startup --python art/styles.py -- sword     fighting style ideas, into options/.map
     node scripts/check.mjs                      format and lint
+    powershell scripts/publish.ps1              publish to live players (stop Play and save the place first; not tried in this game yet)
 
 `studio-sync.js` refuses any place that is not marked as Clone Army. `--new-place` sets up an empty
-place; `--rebuild-map` replaces the map, including edits made in Studio.
+place; `--rebuild-map` replaces the map and the terrain, including edits made in Studio;
+follow it with `--dress`.
 
 In Play mode in Studio, **B** opens the sound board.

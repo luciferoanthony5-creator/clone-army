@@ -142,6 +142,7 @@ Config.IncomePerWorker = 1 -- coins each second, times the mutation
 
 Config.WalkSpeed = 22
 Config.CarrySpeed = 14
+Config.SteepestWalk = 58 -- degrees; mountain sides are steeper, so the passes matter
 Config.CarryHits = 3 -- hits before the pod is dropped
 Config.DropSeconds = 15 -- a dropped pod can be grabbed again this long
 Config.RecoverSeconds = 10 -- a knocked-out clone is back this soon
@@ -152,17 +153,118 @@ Config.ChargeRange = 85
 
 Config.Tick = 0.1
 
--- Layout of the valley, in studs. Homes face -Z; every row of camps is one level further out.
-Config.Homes = 6
-Config.HomeSpacing = 84
+-- The island, in studs, seen from above with -Z up. Homes and easy camps are scattered over the
+-- wide meadow outside; three rings of mountains, each with a few passes, guard harder land the
+-- further in you go. Angles are degrees clockwise from -Z.
 Config.HomeSize = 66
-Config.Rows = {
-	{ z = -120, camps = 6 },
-	{ z = -240, camps = 5 },
-	{ z = -365, camps = 4 },
-	{ z = -500, camps = 2 },
-	{ z = -650, camps = 1 },
+Config.IslandRadius = 850
+Config.Homes = { -- each looks at the middle of the island
+	{ x = -690, z = 60 },
+	{ x = -480, z = 540 },
+	{ x = 130, z = 690 },
+	{ x = 600, z = 400 },
+	{ x = 500, z = -500 },
+	{ x = -360, z = -580 },
 }
+Config.Lands = {
+	{ name = "Sunny Meadow", y = 8 },
+	{ name = "Autumn Woods", y = 24 },
+	{ name = "Red Canyon", y = 26 },
+	{ name = "Frozen Peaks", y = 60 },
+	{ name = "The Crater", y = 34 },
+}
+Config.Canyons = { { 332, 398 }, { 105, 168 }, { 220, 272 } } -- the rest of that ring is woods
+Config.Walls = { -- outside in; passes are the angles where one can be crossed
+	{ radius = 455, tall = 62, passes = { 5, 70, 140, 195, 245, 300 } },
+	{ radius = 285, tall = 72, passes = { 35, 160, 272 } },
+	{ radius = 148, tall = 60, passes = { 30, 140, 265 } },
+}
+Config.Places = { -- every camp
+	{ level = 1, x = -560, z = -60 },
+	{ level = 1, x = -360, z = 430 },
+	{ level = 1, x = 230, z = 540 },
+	{ level = 1, x = 500, z = 255 },
+	{ level = 1, x = 560, z = -340 },
+	{ level = 1, x = -230, z = -500 },
+	{ level = 1, x = -640, z = 310 },
+	{ level = 1, x = 370, z = 640 },
+	{ level = 1, x = 705, z = -60 },
+	{ level = 1, x = 90, z = -630 },
+	{ level = 1, x = -600, z = -330 },
+	{ level = 2, angle = 92, far = 372 },
+	{ level = 2, angle = 50, far = 368 },
+	{ level = 2, angle = 320, far = 372 },
+	{ level = 2, angle = 288, far = 368 },
+	{ level = 2, angle = 209, far = 370 },
+	{ level = 2, angle = 180, far = 372 },
+	{ level = 3, angle = 347, far = 370 },
+	{ level = 3, angle = 20, far = 372 },
+	{ level = 3, angle = 232, far = 370 },
+	{ level = 3, angle = 120, far = 370 },
+	{ level = 4, angle = 0, far = 216 },
+	{ level = 4, angle = 240, far = 216 },
+	{ level = 4, angle = 115, far = 216 },
+	{ level = 5, angle = 0, far = 0, face = 140 },
+} :: { any }
+-- Between homes ("H1"), passes ("P" .. wall .. "-" .. pass) and camps (their number above).
+Config.Roads = {
+	{ "H1", 1 },
+	{ "H1", 7 },
+	{ "H2", 2 },
+	{ "H2", 7 },
+	{ "H3", 3 },
+	{ "H3", 8 },
+	{ "H4", 4 },
+	{ "H4", 8 },
+	{ "H4", 9 },
+	{ "H5", 5 },
+	{ "H5", 10 },
+	{ "H6", 6 },
+	{ "H6", 11 },
+	{ 1, 11 },
+	{ 6, 10 },
+	{ 5, 9 },
+	{ 1, "P1-6" },
+	{ 1, "P1-5" },
+	{ 2, "P1-5" },
+	{ 2, "P1-4" },
+	{ 3, "P1-4" },
+	{ 3, "P1-3" },
+	{ 4, "P1-3" },
+	{ 9, "P1-2" },
+	{ 5, "P1-2" },
+	{ 6, "P1-1" },
+	{ 10, "P1-1" },
+	{ "P1-2", 12 },
+	{ "P1-2", 13 },
+	{ "P1-1", 18 },
+	{ "P1-1", 19 },
+	{ "P1-6", 14 },
+	{ "P1-6", 15 },
+	{ "P1-5", 20 },
+	{ "P1-4", 16 },
+	{ "P1-4", 17 },
+	{ "P1-3", 21 },
+	{ 13, 19 },
+	{ 14, 18 },
+	{ 12, 21 },
+	{ 16, 20 },
+	{ "P2-1", 13 },
+	{ "P2-1", 19 },
+	{ "P2-2", 17 },
+	{ "P2-2", 21 },
+	{ "P2-3", 15 },
+	{ "P2-3", 20 },
+	{ "P2-1", 22 },
+	{ "P2-2", 24 },
+	{ "P2-3", 23 },
+	{ "P3-1", 22 },
+	{ "P3-2", 24 },
+	{ "P3-3", 23 },
+	{ "P3-1", 25 },
+	{ "P3-2", 25 },
+	{ "P3-3", 25 },
+} :: { { any } }
 
 -- Picked by the owner on the sound board, except Swing, Hurt, Upgraded and No, which were never on it.
 -- Each layer: { asset id, loudness (1 = normal), speed, delay, seconds to play or nil for all }.

@@ -1,7 +1,7 @@
 --!strict
 -- Every clone and guard as plain data, moved ten times a second. There are no Humanoids on the
--- server: clients draw the units from the packets sent here (see shared/Wire). The valley floor
--- is flat, so units live in x/z and cannot fall or get stuck.
+-- server: clients draw the units from the packets sent here (see shared/Wire). Units live in x/z
+-- only, so they cannot fall or get stuck; clients put them on the ground (see shared/Ground).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -29,6 +29,7 @@ export type Unit = {
 	cool: number,
 	hits: number,
 	working: boolean,
+	turn: number?, -- the way the owner's home faces, for workers
 	target: Unit?,
 	camp: any,
 	postX: number,
@@ -77,6 +78,7 @@ local function describe(unit: Unit): any
 		x = unit.x,
 		z = unit.z,
 		working = unit.working,
+		turn = unit.turn,
 		chase = unit.chase ~= nil,
 	}
 end

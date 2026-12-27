@@ -26,21 +26,31 @@ task.spawn(function()
 				repeat
 					local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 					if root then
-						local middle = camp:GetPivot().Position
+						local frame = camp:GetAttribute("At")
+						local middle = frame.Position
 						if (root.Position - middle).Magnitude > 75 then
-							player.Character:PivotTo(CFrame.new(middle + Vector3.new(0, 4, 56)))
+							-- a jump this far outruns streaming: hold still until the ground is there
+							root.Anchored = true
+							player.Character:PivotTo(frame * CFrame.new(0, 5, 56))
+							pcall(player.RequestStreamAroundAsync, player, root.Position, 10)
+							local ground = require(game.ReplicatedStorage.Shared.Ground)
+							local waited = os.clock()
+							repeat
+								task.wait(0.2)
+							until camp:FindFirstChild("Ground") and math.abs(ground.at(root.Position.X, root.Position.Z) - middle.Y) < 12 or os.clock() - waited > 12
+							root.Anchored = false
 							act:FireServer("Order", "follow")
 							task.wait(5) -- gather outside the camp; the army sprints after its leader
 						end
 						act:FireServer("Order", "charge")
-						act:FireServer("Swing", Vector3.new(0, 0, -1))
+						act:FireServer("Swing", (middle - root.Position) * Vector3.new(1, 0, 1))
 					end
 					task.wait(0.4)
 				until camp:GetAttribute("State") ~= "guarded" or os.clock() - begun > 45
 				note(`level {level} {camp:GetAttribute("State")} after {math.floor(os.clock() - begun)}s, {state.goalText}`)
 				-- carry the cage home by following the floor arrow, as a new player would
 				local arrow = workspace:FindFirstChild("GuideArrow")
-				local till, grabbed = os.clock() + 38, false
+				local till, grabbed = os.clock() + 80, false
 				while os.clock() < till and not (grabbed and state.goal ~= "home") do
 					local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 					local root = human and human.RootPart
@@ -58,7 +68,7 @@ task.spawn(function()
 					task.wait(0.4)
 				end
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				note(`stopped at {root and math.floor(root.Position.X)}, {root and math.floor(root.Position.Z)}, goal {state.goal}`)
+				note(`stopped at {root and math.floor(root.Position.X)}, {root and math.floor(root.Position.Z)}, goal {state.goal}, arrow at {arrow and arrow.Position}`)
 				break
 			end
 		end

@@ -6,6 +6,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 
+local Land = require(game:GetService("ServerScriptService").Server.Land)
+
 local Tests = {}
 
 local function check<T>(value: T, message: string?): T
@@ -131,6 +133,89 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.throughGate(field, pod, 29) == gate) -- on the way in
 		check(Rules.throughGate(gate, pod, 29) == pod) -- lined up with the opening
 		check(Rules.throughGate(field, home, 29) == home) -- nothing to do with this camp
+	end,
+	["the arrow leads every home to every camp and back without crossing a mountain"] = function()
+		local flat = Vector3.new(1, 0, 1)
+		local spots, places = {}, {}
+		local map = workspace:FindFirstChild("Map") :: any
+		for _, home in map.Homes:GetChildren() do
+			local at = home:GetPivot()
+			table.insert(spots, at.Position * flat)
+			local frame = at * CFrame.Angles(0, math.pi, 0)
+			table.insert(places, { frame = frame, radius = Config.HomeSize / 2 })
+		end
+		for _, camp in map.Camps:GetChildren() do
+			local radius = Rules.campRadius(camp:GetAttribute("Level"))
+			table.insert(places, { frame = camp:GetPivot(), radius = radius })
+		end
+		local steepest = math.tan(math.rad(Config.SteepestWalk - 6))
+		local function walk(from: Vector3, to: Vector3): number
+			local at, steps = from, 0
+			local height = Land.at(at.X, at.Z)
+			while (at - to).Magnitude > 12 do
+				steps += 1
+				check(steps < 700, `lost at {at} on the way from {from} to {to}`)
+				local way = Rules.guide(at, to, places) - at
+				local before = at
+				at += Vector3.new(way.X, 0, way.Z).Unit * 5
+				local now = Land.at(at.X, at.Z)
+				check((now - height) / 5 < steepest, `too steep at {at} from {from} to {to}`)
+				height = now
+				for _, place in places do
+					local a = place.frame:PointToObjectSpace(before)
+					local b = place.frame:PointToObjectSpace(at)
+					local r = place.radius
+					local was = math.max(math.abs(a.X), math.abs(a.Z)) < r
+					if was ~= (math.max(math.abs(b.X), math.abs(b.Z)) < r) then
+						local open = b.Z > 0 and math.abs(b.X) < r * 0.5
+						check(open, `through a wall at {at} from {from} to {to}`)
+					end
+				end
+				local far, angle = at.Magnitude, math.deg(math.atan2(at.X, -at.Z))
+				for _, wall in Config.Walls do
+					if math.abs(far - wall.radius) < 14 then
+						local open = false
+						for _, pass in wall.passes do
+							local off = math.abs((angle - pass + 180) % 360 - 180)
+							open = open or math.rad(off) * wall.radius < 24
+						end
+						check(open, `over the mountains at {at} from {from} to {to}`)
+					end
+				end
+			end
+			return steps
+		end
+		for _, place in Config.Places do
+			local at = Rules.placeAt(place) * Vector3.new(1, 0, 1)
+			for _, home in spots do
+				walk(home, at)
+				walk(at, home)
+			end
+		end
+	end,
+	["every home has an easy camp close by, and nothing overlaps"] = function()
+		local taken = {}
+		for _, home in Config.Homes do
+			local best = math.huge
+			for _, place in Config.Places do
+				if place.level == 1 then
+					local far = (Rules.placeAt(place) - Vector3.new(home.x, 8, home.z)).Magnitude
+					best = math.min(best, far)
+				end
+			end
+			check(best > 110 and best < 200, "easy camp at " .. best)
+			table.insert(taken, { at = Vector3.new(home.x, 0, home.z), r = 47 })
+		end
+		for _, place in Config.Places do
+			local at = Rules.placeAt(place) * Vector3.new(1, 0, 1)
+			table.insert(taken, { at = at, r = Rules.campRadius(place.level) })
+		end
+		for a, one in taken do
+			for b = a + 1, #taken do
+				local two = taken[b]
+				check((one.at - two.at).Magnitude > one.r + two.r + 20, `{one.at} and {two.at}`)
+			end
+		end
 	end,
 	["unit packets survive the trip"] = function()
 		local list = {

@@ -231,6 +231,175 @@ function Rules.throughGate(from: Vector3, to: Vector3, radius: number): Vector3
 	return Vector3.new(0, to.Y, radius + 8)
 end
 
+-- A spot on a circle round the middle of the island; angles go clockwise from -Z.
+function Rules.onRing(angle: number, radius: number): Vector3
+	local turn = math.rad(angle)
+	return Vector3.new(math.sin(turn) * radius, 0, -math.cos(turn) * radius)
+end
+
+-- The middle of one of Config.Places, at the height of its land.
+function Rules.placeAt(place: any): Vector3
+	local at = if place.angle
+		then Rules.onRing(place.angle, place.far)
+		else Vector3.new(place.x, 0, place.z)
+	return Vector3.new(at.X, Config.Lands[place.level].y, at.Z) -- a land for each level
+end
+
+local function flat(at: Vector3): number
+	return math.sqrt(at.X * at.X + at.Z * at.Z)
+end
+
+-- How many mountain rings lie outside a spot.
+local function depth(far: number): number
+	local count = 0
+	for _, wall in Config.Walls do
+		if far < wall.radius then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- The next spot to walk to on the way from one place to another: a mountain ring is crossed at one
+-- of its passes, and the way round a ring bends instead of going over the peaks.
+function Rules.route(from: Vector3, to: Vector3): Vector3
+	local here, there = flat(from), flat(to)
+	local inside, wanted = depth(here), depth(there)
+	local goal, crossing = to, nil
+	if inside ~= wanted then
+		local inward = wanted > inside
+		local wall = Config.Walls[if inward then inside + 1 else inside]
+		crossing = wall
+		local best = math.huge
+		for _, pass in wall.passes do
+			local middle = Rules.onRing(pass, wall.radius)
+			local cost = flat(middle - from) + flat(to - middle)
+			if cost < best then
+				best = cost
+				-- lined up with the opening: go through it, else walk up to it first
+				local side = if inward then 1 else -1
+				local near = flat(middle - from) < 62 and flat(Rules.onRing(pass, here) - from) < 14
+				goal = Rules.onRing(pass, wall.radius + side * (if near then -60 else 45))
+			end
+		end
+	end
+	for _, wall in Config.Walls do -- still in a pass that was just crossed: walk out of it first
+		if wall ~= crossing and math.abs(here - wall.radius) < 42 then
+			for _, pass in wall.passes do
+				if flat(Rules.onRing(pass, here) - from) < 40 then
+					local side = if here < wall.radius then -1 else 1
+					local out = Rules.onRing(pass, wall.radius + side * 55)
+					return Vector3.new(out.X, to.Y, out.Z)
+				end
+			end
+		end
+	end
+	local inner = Config.Walls[inside + 1]
+	if inner then -- keep clear of the mountains in the middle
+		local way = goal - from
+		local long = math.max(flat(way), 0.01)
+		local along = math.clamp(-(from.X * way.X + from.Z * way.Z) / (long * long), 0, 1)
+		if flat(from + way * along) < inner.radius + 28 then
+			local a, b = math.atan2(from.X, -from.Z), math.atan2(goal.X, -goal.Z)
+			local turn = (b - a + math.pi) % (math.pi * 2) - math.pi
+			if math.abs(turn) > 0.3 then
+				local outer = Config.Walls[inside]
+				local lane = if outer then (outer.radius + inner.radius) / 2 else inner.radius + 110
+				goal = Rules.onRing(math.deg(a + math.clamp(turn, -0.45, 0.45)), lane)
+			end
+		end
+	end
+	return Vector3.new(goal.X, to.Y, goal.Z)
+end
+
+-- A home or camp: walls round a square, open at the front (+Z of the frame).
+export type Walled = { frame: CFrame, radius: number }
+
+-- Whether a straight walk would touch a square of this half size round the middle.
+local function touches(from: Vector3, to: Vector3, half: number): boolean
+	local enter, leave = 0, 1
+	for _, axis in { "X", "Z" } do
+		local start, way = (from :: any)[axis], (to :: any)[axis] - (from :: any)[axis]
+		if math.abs(way) < 0.001 then
+			if math.abs(start) >= half then
+				return false
+			end
+		else
+			local a, b = (-half - start) / way, (half - start) / way
+			enter, leave = math.max(enter, math.min(a, b)), math.min(leave, math.max(a, b))
+		end
+	end
+	return enter < leave
+end
+
+-- Round the walls by their corners when they are in the way. Relative to the middle.
+local function around(from: Vector3, to: Vector3, radius: number): Vector3
+	-- someone already pressed against a wall must still be able to leave it
+	local half = math.min(radius + 4, math.max(math.abs(from.X), math.abs(from.Z)) - 0.5)
+	if not touches(from, to, half) then
+		return to
+	end
+	local corners = {}
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			table.insert(corners, Vector3.new(x * (radius + 9), to.Y, z * (radius + 9)))
+		end
+	end
+	-- The true length of the rest of the way: with a rough one the arrow flips between corners.
+	local function rest(corner: Vector3): number
+		if not touches(corner, to, radius + 4) then
+			return flat(to - corner)
+		end
+		local least = math.huge
+		for _, second in corners do
+			if not touches(corner, second, radius + 4) and not touches(second, to, radius + 4) then
+				least = math.min(least, flat(second - corner) + flat(to - second))
+			end
+		end
+		return least
+	end
+	local best, bestCost = to, math.huge
+	for _, corner in corners do
+		if flat(corner - from) > 3 and not touches(from, corner, half) then
+			local cost = flat(corner - from) + rest(corner)
+			if cost < bestCost then
+				best, bestCost = corner, cost
+			end
+		end
+	end
+	return best
+end
+
+-- The next spot to walk to: out of and into places by their open front, round every wall and
+-- through the mountains by their passes.
+function Rules.guide(from: Vector3, to: Vector3, places: { Walled }): Vector3
+	local goal = to
+	for _, place in places do
+		local a, b = place.frame:PointToObjectSpace(from), place.frame:PointToObjectSpace(to)
+		local way = Rules.throughGate(a, b, place.radius)
+		if way ~= b then
+			goal = place.frame:PointToWorldSpace(way)
+			if math.max(math.abs(a.X), math.abs(a.Z)) < place.radius then
+				return goal -- out of here first
+			end
+		end
+	end
+	local spot = Rules.route(from, goal)
+	for _, place in places do
+		if flat(place.frame.Position - from) < place.radius * 2 + 50 then
+			local a, b = place.frame:PointToObjectSpace(from), place.frame:PointToObjectSpace(spot)
+			local outside = math.max(math.abs(a.X), math.abs(a.Z)) >= place.radius
+			if outside and math.max(math.abs(b.X), math.abs(b.Z)) >= place.radius then
+				local way = around(a, b, place.radius)
+				if way ~= b then
+					return place.frame:PointToWorldSpace(way)
+				end
+			end
+		end
+	end
+	return spot
+end
+
 -- The single thing to do next, shown on the goal card and by the floor arrow.
 function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
 	if carrying then

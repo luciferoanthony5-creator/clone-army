@@ -20,7 +20,7 @@ act:FireServer("Ready")
 task.spawn(function()
 	repeat task.wait() until state
 	local lastGoal = ""
-	while os.clock() - started < 70 do
+	while os.clock() - started < 75 do
 		task.wait(0.15)
 		local character = player.Character
 		local human = character and character:FindFirstChildOfClass("Humanoid")
@@ -34,12 +34,16 @@ task.spawn(function()
 			lastGoal = state.goal .. state.goalText
 			note(`goal: {state.goalText} (coins {state.coins}, clones {#state.clones})`)
 		end
-		local inside = math.abs(root.Position.X - home:GetPivot().Position.X) < 33 and math.abs(root.Position.Z) < 33
+		local own = home:GetAttribute("At"):PointToObjectSpace(root.Position)
+		local inside = math.abs(own.X) < 33 and math.abs(own.Z) < 33
+		local arrow = workspace:FindFirstChild("GuideArrow") -- the way round walls and mountains
+		local function follow() if arrow then human:MoveTo(arrow.Position) end end
+		if root.AssemblyLinearVelocity.Magnitude < 1 and not inside then human.Jump = true end
 		if state.goal == "machine" and inside then
 			act:FireServer("Clone", "Brawler")
 			task.wait(0.8)
 		elseif state.goal == "home" then
-			human:MoveTo(home:GetPivot().Position)
+			if inside then human:MoveTo(home:GetAttribute("At").Position) else follow() end
 		elseif state.goal == "camp" then
 			if inside then -- spend first: army, training, sword, then clones
 				for _, name in { "Army", "Training", "Sword", "Work" } do
@@ -54,14 +58,14 @@ task.spawn(function()
 			end
 			local camp, far = nil, math.huge
 			for _, each in workspace.Map.Camps:GetChildren() do
-				local d = (each:GetPivot().Position - root.Position).Magnitude
+				local d = (each:GetAttribute("At").Position - root.Position).Magnitude
 				local status = each:GetAttribute("State")
 				if (status == "open" and d < 70) then camp, far = each, -1
 				elseif status == "guarded" and each:GetAttribute("Level") == state.goalLevel and d < far then camp, far = each, d end
 			end
 			if camp then
 				if state.coins > 1e5 and inside and #state.clones < 30 then continue end -- rich test player: fill up first
-				human:MoveTo((if far == -1 then camp.Pod.Position else camp:GetPivot().Position))
+				if far == -1 then human:MoveTo(camp.Pod.Position) elseif far < 60 then human:MoveTo(camp:GetAttribute("At").Position) else follow() end
 				if far == -1 and (camp.Pod.Position - root.Position).Magnitude < 9 then
 					for _, prompt in workspace:GetDescendants() do
 						if prompt:IsA("ProximityPrompt") and prompt.Name == "Grab" and prompt.Enabled and (prompt.Parent.Position - root.Position).Magnitude < 14 then

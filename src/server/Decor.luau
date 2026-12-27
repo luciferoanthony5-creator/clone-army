@@ -8,6 +8,7 @@
 local Lighting = game:GetService("Lighting")
 local ServerStorage = game:GetService("ServerStorage")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Land = require(script.Parent.Land)
 
 local Decor = {}
 
@@ -89,7 +90,7 @@ local function dressHome(home: Model, seed: number)
 	local look = Instance.new("Model")
 	look.Name = "Look"
 	look.Parent = home
-	local ground = CFrame.new(floor.Position + Vector3.new(0, floor.Size.Y / 2, 0))
+	local ground = floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0) -- the home's own frame
 
 	for _, part in home:GetChildren() do
 		if not part:IsA("BasePart") then
@@ -122,14 +123,14 @@ local function dressHome(home: Model, seed: number)
 			local along = part.Size.X > part.Size.Z
 			local long = math.max(part.Size.X, part.Size.Z)
 			local count = math.round(long / 9.5)
-			local inward = (ground.Position - part.Position) * Vector3.new(1, 0, 1)
+			local inward = part.CFrame:PointToObjectSpace(ground.Position)
 			inward = if along
 				then Vector3.new(0, 0, math.sign(inward.Z))
 				else Vector3.new(math.sign(inward.X), 0, 0)
 			for each = 1, count do
 				local offset = (each - 0.5) * long / count - long / 2
-				local at = foot.Position + (if along then Vector3.xAxis else Vector3.zAxis) * offset
-				place(look, "Wall", CFrame.lookAlong(at, inward), long / count / 8.46, color)
+				local at = (if along then Vector3.xAxis else Vector3.zAxis) * offset
+				place(look, "Wall", foot * CFrame.lookAlong(at, inward), long / count / 8.46, color)
 			end
 		elseif table.find(HIDDEN, part.Name) then
 			hide(part)
@@ -151,14 +152,14 @@ local function dressHome(home: Model, seed: number)
 		price.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
 		price.Size = UDim2.fromScale(11, 2.3)
 	end
-	local at = CFrame.new(base.Position * Vector3.new(1, 0, 1)) + ground.Position * Vector3.yAxis
-	place(look, "Tube", at, 1.3)
+	local under = ground:PointToObjectSpace(base.Position)
+	place(look, "Tube", ground * CFrame.new(under.X, 0, under.Z), 1.3)
 
 	-- a carpet from the gate to the machine's step
 	local tray = machine:FindFirstChild("Tray") :: BasePart
-	local from = ground.Position.Z - floor.Size.Z / 2 + 3
-	local to = tray.Position.Z - tray.Size.Z / 2
-	local middle = CFrame.new(ground.Position.X, ground.Position.Y + 0.05, (from + to) / 2)
+	local from = -floor.Size.Z / 2 + 3
+	local to = ground:PointToObjectSpace(tray.Position).Z - tray.Size.Z / 2
+	local middle = ground * CFrame.new(0, 0.05, (from + to) / 2)
 	slab(look, "CarpetEdge", Vector3.new(9.4, 0.12, to - from), middle, GOLD)
 	slab(
 		look,
@@ -190,14 +191,13 @@ local function dressHome(home: Model, seed: number)
 		end
 	end
 	for each = -2, 2 do -- a wood behind the back wall
+		local spot = ground
+			* CFrame.new(each * 15 + random:NextNumber(-3, 3), 0, back + random:NextNumber(12, 30))
+		local y = Land.at(spot.X, spot.Z)
 		place(
 			look,
 			"Tree",
-			CFrame.new(
-				ground.Position.X + each * 15 + random:NextNumber(-3, 3),
-				-0.3,
-				ground.Position.Z + back + random:NextNumber(12, 32)
-			) * CFrame.Angles(0, random:NextNumber(0, 6), 0),
+			CFrame.new(spot.X, y - 0.4, spot.Z) * CFrame.Angles(0, random:NextNumber(0, 6), 0),
 			random:NextNumber(1.4, 1.9)
 		)
 	end
@@ -220,7 +220,7 @@ function Decor.dress(map: Instance): boolean
 	for _, name in { "Army", "Work", "Training", "Sword", "Bench", "Tower", "Wall", "Tube" } do
 		assert((models :: Instance):FindFirstChild(name), "HomeModels lacks " .. name)
 	end
-	for index = 1, Config.Homes do
+	for index = 1, #Config.Homes do
 		dressHome((map :: any).Homes["Home" .. index], index)
 	end
 	-- the trees among the camps: a trunk keeps its collision, the model replaces what is seen
@@ -243,7 +243,7 @@ function Decor.dress(map: Instance): boolean
 				part.Size.X / 1.6 * 1.25
 			)
 		elseif part.Name == "Leaves" then
-			hide(part)
+			part:Destroy() -- hundreds of parts nobody would see
 		end
 	end
 	effect("BloomEffect", { Intensity = 0.45, Size = 24, Threshold = 1.6 })

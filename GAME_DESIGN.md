@@ -59,3 +59,21 @@ is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets
   <https://www.youtube.com/watch?v=0X7fX29g6h8>
 - Hundreds of units: positions simulated on the server, drawn on each client.
   <https://devforum.roblox.com/t/how-we-are-developing-an-rts-game-with-good-performance-for-more-than-200-units/3281168>
+
+## The island
+
+The owner picked "One island, danger in the middle" on 2026-12-27 (options/plan/index.html), with a
+roomy outer ring. Like Rise of Kingdoms: homes and camps are scattered, not in lanes, and the land
+gets harder toward the middle. A level 1 camp stands 110 to 200 studs from every home; levels 2 and 3
+share the second ring (woods and canyon), level 4 is the snow, the boss sits in the crater. Mountain
+rings are too steep to climb, so the passes matter, and the arrow always leads through one
+(`Rules.route`). The look is bright and storybook, not realistic. Every number is in `Config`.
+
+## Decided for the next steps
+
+- Players can fight each other everywhere except at home. (Suggested, not decided by the owner: new
+  players are protected at first, and the game pays the winner, so nobody loses coins.)
+- Beast bosses in the style of the owner's reel: heavy stomps, breath attacks, marks on the ground.
+- Every finishing move gets a short camera scene.
+- Attack buttons use the "VIP" look: sunburst tiles that pulse, each with its own colour and movement,
+  never overlapping.

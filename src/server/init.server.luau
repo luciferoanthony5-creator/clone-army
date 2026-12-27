@@ -17,7 +17,7 @@ local Valley = require(script.Valley)
 type Session = {
 	profile: Rules.Profile,
 	home: Model,
-	homeAt: Vector3,
+	homeAt: CFrame, -- its middle; -Z is the open front
 	units: { [number]: Army.Unit }, -- by clone id
 	down: { [number]: number }, -- clone id -> when it is healed
 	dirty: boolean,
@@ -50,8 +50,8 @@ local function atHome(player: Player, session: Session, margin: number): boolean
 		return false
 	end
 	local half = Config.HomeSize / 2 + margin
-	return math.abs(leader.x - session.homeAt.X) < half
-		and math.abs(leader.z - session.homeAt.Z) < half
+	local at = session.homeAt:PointToObjectSpace(Vector3.new(leader.x, 0, leader.z))
+	return math.abs(at.X) < half and math.abs(at.Z) < half
 end
 
 local function push(player: Player, session: Session)
@@ -129,8 +129,8 @@ local function benchFor(session: Session, clone: Rules.Clone): (number, number)
 		end
 	end
 	local bench = session.home:FindFirstChild("Bench" .. index) :: BasePart?
-	local at = if bench then bench.Position else session.homeAt
-	return at.X - 2.4, at.Z
+	local at = if bench then bench.CFrame * CFrame.new(-2.4, 0, 0) else session.homeAt
+	return at.X, at.Z
 end
 
 -- Makes the units in the world match the profile: adds missing ones, moves workers to benches.
@@ -148,7 +148,7 @@ local function muster(player: Player, session: Session, from: Vector3?)
 			unit.x, unit.z = benchFor(session, clone)
 		elseif not unit and not session.down[clone.id] then
 			local hp, damage = Rules.cloneStats(session.profile, clone)
-			local out = from or (session.homeAt + Vector3.new(0, 0, 2))
+			local out = from or (session.homeAt * CFrame.new(0, 0, 2)).Position
 			local x, z = out.X + math.random(-3, 3), out.Z + math.random(-2, 2)
 			if working then
 				x, z = benchFor(session, clone)
@@ -163,6 +163,7 @@ local function muster(player: Player, session: Session, from: Vector3?)
 				x = x,
 				z = z,
 				working = working,
+				turn = select(2, session.homeAt:ToOrientation()),
 			})
 		end
 	end
@@ -461,11 +462,11 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	human.WalkSpeed = Config.WalkSpeed
+	human.MaxSlopeAngle = Config.SteepestWalk
 	task.wait()
 	local start = session.home:FindFirstChild("Start") :: BasePart
-	character:PivotTo(
-		CFrame.new(start.Position + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.pi, 0)
-	)
+	character:PivotTo(start.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.pi, 0))
+	task.spawn(pcall, player.RequestStreamAroundAsync, player, start.Position, 5) -- the home loads first
 	giveSword(character)
 	human.Died:Connect(function()
 		Camps.drop(player)
@@ -489,7 +490,7 @@ local function join(player: Player)
 	local session: Session = {
 		profile = profile,
 		home = home,
-		homeAt = home:GetPivot().Position,
+		homeAt = home:GetPivot(),
 		units = {},
 		down = {},
 		dirty = true,
@@ -500,8 +501,8 @@ local function join(player: Player)
 		player = player,
 		x = session.homeAt.X,
 		z = session.homeAt.Z,
-		dirX = 0,
-		dirZ = -1,
+		dirX = session.homeAt.LookVector.X,
+		dirZ = session.homeAt.LookVector.Z,
 		order = "follow",
 		alive = false,
 	}
@@ -561,10 +562,11 @@ PhysicsService:RegisterCollisionGroup("Units")
 PhysicsService:CollisionGroupSetCollidable("Units", "Default", false)
 PhysicsService:CollisionGroupSetCollidable("Units", "Units", false)
 Army.start()
-for index = 1, Config.Homes do
+for index = 1, #Config.Homes do
 	local home = (Valley.get():FindFirstChild("Homes") :: Instance):FindFirstChild(
 			"Home" .. index
 		) :: Model
+	home:SetAttribute("At", home:GetPivot()) -- clients need it before the parts stream in
 	table.insert(freeHomes, home)
 	local machine = home:FindFirstChild("Machine") :: Model
 	addPrompt(

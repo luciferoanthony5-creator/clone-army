@@ -1,13 +1,17 @@
 --!strict
--- Builds the valley: six homes in a row, five rows of camps beyond them. The result is saved in
--- the place as workspace.Map so it can be edited by hand in Studio; the game only builds it when
--- it is missing. Code finds things by the names and attributes below, never by position:
---   Map.Homes.Home1..6      Pivot = middle of the home.  Machine, Stand_<Upgrade>, Bench1.., Gate
---   Map.Camps.Camp1..18     Attribute Level.  Pod (part the pod stands on), Sign
+-- Builds the map: homes and camps scattered over one big island (the ground itself is Land.luau).
+-- The result is saved in the place as workspace.Map and Terrain so it can be edited by hand in
+-- Studio; the game only builds it when it is missing. Code finds things by the names and
+-- attributes below, never by position:
+--   Map.Homes.Home1..6      Pivot = middle of the home, open front toward -Z.  Machine, Stand_<Upgrade>, Bench1.., Gate
+--   Map.Camps.Camp1..25     Attribute Level. Pivot = middle, open front toward +Z.  Pod (part the pod stands on), Sign
+-- Parts tagged "Floor" are what units can stand on besides Terrain (shared/Ground).
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Rules = require(ReplicatedStorage.Shared.Rules)
+local Land = require(script.Parent.Land)
 
 local Valley = {}
 
@@ -93,12 +97,12 @@ function Valley.label(
 	return label
 end
 
-local function tree(parent: Instance, x: number, z: number, scale: number)
+local function tree(parent: Instance, x: number, y: number, z: number, scale: number)
 	part(
 		parent,
 		"Trunk",
 		Vector3.new(1.6, 7, 1.6) * scale,
-		CFrame.new(x, 3.5 * scale, z),
+		CFrame.new(x, y + 3.5 * scale, z),
 		WOOD,
 		nil
 	)
@@ -108,7 +112,7 @@ local function tree(parent: Instance, x: number, z: number, scale: number)
 			parent,
 			"Leaves",
 			Vector3.new(wide, 3 * scale, wide),
-			CFrame.new(x, (7 + level * 2.6) * scale, z) * CFrame.Angles(0, level * 0.5, 0),
+			CFrame.new(x, y + (7 + level * 2.6) * scale, z) * CFrame.Angles(0, level * 0.5, 0),
 			GRASS_DARK:Lerp(GRASS, level / 3),
 			DECOR
 		)
@@ -218,13 +222,14 @@ function Valley.machine(home: Model, at: CFrame, color: Color3)
 end
 
 local function placeMachine(home: Model, index: number)
-	local middle = CFrame.new((home.PrimaryPart :: BasePart).Position * Vector3.new(1, 0, 1))
+	local floor = home.PrimaryPart :: BasePart
+	local middle = floor.CFrame * CFrame.new(0, 0.3, 0)
 	Valley.machine(home, middle * CFrame.new(0, 0.2, 14), HOME_COLORS[index])
 end
 
 -- Swaps in the current machine design and leaves the rest of a hand-edited map alone.
 function Valley.renewMachines(map: Instance)
-	for index = 1, Config.Homes do
+	for index = 1, #Config.Homes do
 		local home = (map :: any).Homes["Home" .. index] :: Model
 		local old = home:FindFirstChild("Machine")
 		if old then
@@ -241,12 +246,11 @@ local STANDS = {
 	{ "Sword", "S" },
 }
 
-local function home(parent: Instance, index: number, x: number)
+local function home(parent: Instance, index: number, middle: CFrame)
 	local color = HOME_COLORS[index]
 	local size = Config.HomeSize
 	local model = Instance.new("Model")
 	model.Name = "Home" .. index
-	local middle = CFrame.new(x, 0, 0)
 	local floor = part(
 		model,
 		"Floor",
@@ -256,7 +260,16 @@ local function home(parent: Instance, index: number, x: number)
 		nil
 	)
 	model.PrimaryPart = floor
-	-- low wall on three sides, open to the valley
+	CollectionService:AddTag(floor, "Floor")
+	part(
+		model,
+		"Slab",
+		Vector3.new(size + 4, 5, size + 4),
+		middle * CFrame.new(0, -2.6, 0),
+		STONE,
+		nil
+	)
+	-- low wall on three sides, open to the plaza
 	for _, side in { -1, 1 } do
 		part(
 			model,
@@ -571,20 +584,12 @@ function STYLES.CopyFactory(
 	words.Parent = gui
 end
 
-local function camp(
-	parent: Instance,
-	index: number,
-	level: number,
-	x: number,
-	z: number,
-	random: Random
-)
+local function camp(parent: Instance, index: number, level: number, middle: CFrame, random: Random)
 	local info = Config.Camps[level]
 	local model = Instance.new("Model")
 	model.Name = "Camp" .. index
 	model:SetAttribute("Level", level)
 	local radius = Rules.campRadius(level)
-	local middle = CFrame.new(x, 0, z)
 	local tint = ROW_GROUND[level]:Lerp(PATH, 0.55)
 	local ground: Part
 	if info.style == "WarCamp" then
@@ -600,7 +605,15 @@ local function camp(
 			nil
 		)
 	end
+	ground.PivotOffset = ground.CFrame:ToObjectSpace(middle)
 	model.PrimaryPart = ground
+	CollectionService:AddTag(ground, "Floor")
+	if info.style == "WarCamp" then
+		drum(model, "Slab", middle * CFrame.new(0, -2.3, 0), radius * 2 + 2, 4.4, STONE)
+	else
+		local slab = Vector3.new(radius * 2 + 2, 4.4, radius * 2 + 2)
+		part(model, "Slab", slab, middle * CFrame.new(0, -2.3, 0), STONE, nil)
+	end
 	STYLES[info.style](model, middle, radius, level, random)
 	local stand = part(
 		model,
@@ -635,12 +648,276 @@ end
 function Valley.renewCamps(map: Instance)
 	local folder = (map :: any).Camps :: Instance
 	for index, old in folder:GetChildren() do
-		local at = (old :: Model):GetPivot().Position
+		local at = (old :: Model):GetPivot()
 		local number = tonumber(string.match(old.Name, "%d+")) or index
 		local level = old:GetAttribute("Level") :: number
 		old:Destroy()
-		camp(folder, number, level, at.X, at.Z, Random.new(number))
+		camp(folder, number, level, at, Random.new(number))
 	end
+end
+
+-- The lands --------------------------------------------------------------------------------
+
+local function rock(
+	parent: Instance,
+	at: Vector3,
+	size: number,
+	color: Color3,
+	random: Random,
+	material: Enum.Material?
+)
+	part(
+		parent,
+		"Rock",
+		Vector3.new(size, size * random:NextNumber(0.6, 1.1), size * random:NextNumber(0.7, 1.2)),
+		CFrame.new(at + Vector3.new(0, size * 0.2, 0))
+			* CFrame.Angles(
+				random:NextNumber(-0.4, 0.4),
+				random:NextNumber(0, 6),
+				random:NextNumber(-0.4, 0.4)
+			),
+		color,
+		{ Material = material or Enum.Material.Slate }
+	)
+end
+
+-- What grows in each land, in the order of Config.Lands.
+local GROWS: { (Instance, Vector3, number, Random) -> () } = {
+	function(parent, at, scale, random)
+		if random:NextNumber() < 0.7 then
+			tree(parent, at.X, at.Y, at.Z, scale)
+		else
+			for _ = 1, 5 do
+				local off = Vector3.new(random:NextNumber(-4, 4), 0.8, random:NextNumber(-4, 4))
+				part(
+					parent,
+					"Flower",
+					Vector3.new(0.9, 1.2, 0.9),
+					CFrame.new(at + off),
+					HOME_COLORS[random:NextInteger(1, 6)],
+					DECOR
+				)
+			end
+		end
+	end,
+	function(parent, at, scale, random)
+		local tint = Color3.fromRGB(236, 120, 40)
+			:Lerp(Color3.fromRGB(200, 50, 40), random:NextNumber())
+		part(
+			parent,
+			"Stem",
+			Vector3.new(1.8, 12, 1.8) * scale,
+			CFrame.new(at + Vector3.new(0, 6 * scale, 0)),
+			WOOD_DARK,
+			{ Material = Enum.Material.Wood }
+		)
+		for _, blob in { { 0, 14, 0, 11 }, { 4, 11, 2, 8 }, { -4, 12, -2, 8 } } do
+			local wide = blob[4] * scale
+			local leaf = part(
+				parent,
+				"Crown",
+				Vector3.new(wide, wide, wide),
+				CFrame.new(at + Vector3.new(blob[1], blob[2], blob[3]) * scale),
+				tint,
+				DECOR
+			)
+			leaf.Shape = Enum.PartType.Ball
+			leaf.Material = Enum.Material.LeafyGrass
+		end
+	end,
+	function(parent, at, scale, random)
+		if random:NextNumber() < 0.55 then
+			local green = Color3.fromRGB(86, 150, 84)
+			part(
+				parent,
+				"Cactus",
+				Vector3.new(2, 11, 2) * scale,
+				CFrame.new(at + Vector3.new(0, 5.5 * scale, 0)),
+				green,
+				nil
+			)
+			for _, side in { -1, 1 } do
+				part(
+					parent,
+					"Cactus",
+					Vector3.new(2.6, 1.6, 1.6) * scale,
+					CFrame.new(at + Vector3.new(side * 2, 5, 0) * scale),
+					green,
+					nil
+				)
+				part(
+					parent,
+					"Cactus",
+					Vector3.new(1.6, 4, 1.6) * scale,
+					CFrame.new(at + Vector3.new(side * 3, 7, 0) * scale),
+					green,
+					nil
+				)
+			end
+		else
+			rock(
+				parent,
+				at,
+				scale * 9,
+				Color3.fromRGB(206, 112, 70),
+				random,
+				Enum.Material.Sandstone
+			)
+		end
+	end,
+	function(parent, at, scale, random)
+		if random:NextNumber() < 0.75 then
+			part(
+				parent,
+				"Stem",
+				Vector3.new(1.5, 5, 1.5) * scale,
+				CFrame.new(at + Vector3.new(0, 2.5 * scale, 0)),
+				WOOD_DARK,
+				nil
+			)
+			for level = 0, 3 do
+				local wide = (10 - level * 2.4) * scale
+				local at2 = at + Vector3.new(0, (5 + level * 3.2) * scale, 0)
+				drum(
+					parent :: any,
+					"Pine",
+					CFrame.new(at2),
+					wide,
+					2.6 * scale,
+					Color3.fromRGB(52, 112, 104)
+				).CanCollide =
+					false
+				drum(
+					parent :: any,
+					"PineSnow",
+					CFrame.new(at2 + Vector3.new(0, 1.5 * scale, 0)),
+					wide * 0.86,
+					0.6 * scale,
+					WHITE
+				).CanCollide =
+					false
+			end
+		else
+			part(
+				parent,
+				"Ice",
+				Vector3.new(3, 12, 3) * scale,
+				CFrame.new(at)
+					* CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(0, 6), 0.2)
+					* CFrame.new(0, 4 * scale, 0),
+				Color3.fromRGB(150, 215, 255),
+				{ Material = Enum.Material.Ice, Transparency = 0.15 }
+			)
+		end
+	end,
+	function(parent, at, scale, random)
+		local lean = CFrame.Angles(
+			random:NextNumber(-0.35, 0.35),
+			random:NextNumber(0, 6),
+			random:NextNumber(-0.35, 0.35)
+		)
+		local tall = 14 * scale
+		part(
+			parent,
+			"Spire",
+			Vector3.new(3.4 * scale, tall, 3.4 * scale),
+			CFrame.new(at) * lean * CFrame.new(0, tall * 0.35, 0),
+			Color3.fromRGB(48, 42, 52),
+			{ Material = Enum.Material.Basalt }
+		)
+		part(
+			parent,
+			"Ember",
+			Vector3.new(3.6 * scale, 0.7, 3.6 * scale),
+			CFrame.new(at) * lean * CFrame.new(0, tall * random:NextNumber(0.2, 0.6), 0),
+			Color3.fromRGB(255, 100, 30),
+			{ Material = Enum.Material.Neon, CanCollide = false }
+		)
+	end,
+}
+
+-- A sign beside each pass, so players know what waits behind it.
+local function passSign(parent: Instance, wall: number, pass: number)
+	local at = Land.point(`P{wall}-{pass}`)
+	local out = Vector3.new(at.X, 0, at.Z).Unit
+	local spot = at + out * 44 + Vector3.new(-out.Z, 0, out.X) * 19
+	local y = Land.at(spot.X, spot.Z)
+	local behind = Land.which(at.X * 0.9, at.Z * 0.9)
+	local foot = CFrame.lookAlong(Vector3.new(spot.X, y, spot.Z), out)
+	local level = if wall == 1 then behind else wall + 2
+	for _, side in { -1, 1 } do
+		part(
+			parent,
+			"SignPost",
+			Vector3.new(1, 13, 1),
+			foot * CFrame.new(side * 6.5, 5.5, 0),
+			WOOD_DARK,
+			nil
+		)
+	end
+	local board =
+		part(parent, "PassSign", Vector3.new(16, 6, 0.8), foot * CFrame.new(0, 10, 0), WOOD, nil)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 20
+	gui.Parent = board
+	local words = Instance.new("TextLabel")
+	words.Size, words.Position = UDim2.fromScale(0.92, 0.84), UDim2.fromScale(0.04, 0.08)
+	words.BackgroundTransparency = 1
+	words.Font = Enum.Font.FredokaOne
+	words.TextScaled = true
+	words.TextColor3 = WHITE
+	words.Text = `LEVEL {level}\n{Config.Lands[behind].name}`
+	words.Parent = gui
+end
+
+-- Lava pools and smoke round the boss's floor.
+local function crater(parent: Instance)
+	for index = 0, 8 do
+		local angle = index * 40 + 5
+		local at = Rules.onRing(angle, 84)
+		local y, used = Land.at(at.X, at.Z)
+		if used < 0.1 then
+			local pool = drum(
+				parent :: any,
+				"Lava",
+				CFrame.new(at.X, y + 0.2, at.Z),
+				15 + index % 3 * 5,
+				2,
+				Color3.fromRGB(255, 96, 24)
+			)
+			pool.Material = Enum.Material.Neon
+			pool.CanCollide = false
+			local glow = Instance.new("PointLight")
+			glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(255, 120, 50), 34, 2
+			glow.Parent = pool
+			if index % 2 == 0 then
+				local smoke = Instance.new("Smoke")
+				smoke.Color, smoke.Size, smoke.RiseVelocity, smoke.Opacity =
+					Color3.fromRGB(80, 60, 70), 14, 9, 0.18
+				smoke.Parent = pool
+			end
+		end
+	end
+end
+
+-- Which way a camp's open front looks: easy camps toward the nearest home, others outward.
+local function campFrame(place: any): CFrame
+	local at = Rules.placeAt(place)
+	local toward = Vector3.new(at.X, 0, at.Z)
+	if place.face then
+		toward = Rules.onRing(place.face, 1)
+	elseif place.level == 1 then
+		local best = math.huge
+		for _, each in Config.Homes do
+			local way = Vector3.new(each.x - at.X, 0, each.z - at.Z)
+			if way.Magnitude < best then
+				best, toward = way.Magnitude, way
+			end
+		end
+	end
+	return CFrame.lookAlong(at, -toward.Unit) -- the front is +Z, and a frame looks along -Z
 end
 
 function Valley.build()
@@ -651,98 +928,57 @@ function Valley.build()
 	local random = Random.new(7)
 	local map = Instance.new("Folder")
 	map.Name = "Map"
-	local ground = Instance.new("Folder")
-	ground.Name = "Ground"
-	ground.Parent = map
-	local homes = Instance.new("Folder")
-	homes.Name = "Homes"
-	homes.Parent = map
-	local camps = Instance.new("Folder")
-	camps.Name = "Camps"
-	camps.Parent = map
-	local scenery = Instance.new("Folder")
-	scenery.Name = "Scenery"
-	scenery.Parent = map
-
-	local wide = Config.Homes * Config.HomeSpacing + 60
-	part(ground, "HomeGround", Vector3.new(wide, 8, 150), CFrame.new(0, -4.2, 10), GRASS, nil)
-	local from = -65
-	for level, row in Config.Rows do
-		local nextRow = Config.Rows[level + 1]
-		local to = if nextRow then (row.z + nextRow.z) / 2 else row.z - 75
-		part(
-			ground,
-			"Ground" .. level,
-			Vector3.new(wide, 8, from - to),
-			CFrame.new(0, -4.2, (from + to) / 2),
-			ROW_GROUND[level],
-			nil
+	local folders = {}
+	for _, name in { "Ground", "Homes", "Camps", "Scenery" } do
+		folders[name] = Instance.new("Folder")
+		folders[name].Name = name
+		folders[name].Parent = map
+	end
+	Land.build()
+	crater(folders.Ground)
+	for wall, info in Config.Walls do
+		for pass in info.passes do
+			passSign(folders.Ground, wall, pass)
+		end
+	end
+	for index in Config.Homes do
+		local at = Land.point("H" .. index)
+		home(folders.Homes, index, CFrame.lookAt(at, Vector3.new(0, at.Y, 0)))
+	end
+	for index, place in Config.Places do
+		camp(folders.Camps, index, place.level, campFrame(place), random)
+	end
+	local placed, tries = 0, 0
+	while placed < 1050 and tries < 12000 do
+		tries += 1
+		local x = random:NextNumber(-1, 1) * Config.IslandRadius
+		local z = random:NextNumber(-1, 1) * Config.IslandRadius
+		local y, used = Land.at(x, z)
+		local slope = math.abs(Land.at(x + 5, z) - y) + math.abs(Land.at(x, z + 5) - y)
+		-- woods and clearings rather than an even sprinkle
+		local wood = math.noise(x / 130, 7.5, z / 130) + random:NextNumber(-0.35, 0.35)
+		if used < 0.1 and y > 1.5 and slope < 6 and (wood > -0.05 or Land.which(x, z) > 1) then
+			placed += 1
+			GROWS[Land.which(x, z)](
+				folders.Scenery,
+				Vector3.new(x, y - 0.6, z),
+				random:NextNumber(1.1, 2.1),
+				random
+			)
+		end
+	end
+	-- nobody swims off the map
+	for piece = 0, 35 do
+		local at = Rules.onRing(piece * 10, Config.IslandRadius + 75)
+		local wall = part(
+			folders.Ground,
+			"Edge",
+			Vector3.new(164, 300, 6),
+			CFrame.lookAt(Vector3.new(at.X, 100, at.Z), Vector3.new(0, 100, 0)),
+			INK,
+			{ Transparency = 1, CanQuery = false }
 		)
-		from = to
-	end
-	local back = from
-	for _, side in { -1, 1 } do
-		part(
-			ground,
-			"Cliff",
-			Vector3.new(24, 60, 85 - back),
-			CFrame.new(side * (wide / 2 + 11), 20, (85 + back) / 2),
-			STONE,
-			nil
-		)
-	end
-	part(ground, "Cliff", Vector3.new(wide + 46, 60, 24), CFrame.new(0, 20, back - 11), STONE, nil)
-	part(ground, "Cliff", Vector3.new(wide + 46, 40, 24), CFrame.new(0, 12, 96), STONE, nil)
-	part(
-		ground,
-		"MainPath",
-		Vector3.new(18, 0.3, -back - 50),
-		CFrame.new(0, -0.1, (back - 50) / 2 + 20),
-		PATH,
-		nil
-	)
-
-	for index = 1, Config.Homes do
-		home(homes, index, (index - (Config.Homes + 1) / 2) * Config.HomeSpacing)
-	end
-	local index = 0
-	local used = {}
-	for level, row in Config.Rows do
-		for each = 1, row.camps do
-			index += 1
-			local x = (each - (row.camps + 1) / 2) * (wide - 60) / row.camps
-			local z = row.z + (if each % 2 == 0 then -10 else 6)
-			table.insert(used, Vector3.new(x, 0, z))
-			camp(camps, index, level, x, z, random)
-		end
-	end
-	local placed = 0
-	while placed < 90 do
-		local x, z =
-			random:NextNumber(-wide / 2 + 8, wide / 2 - 8), random:NextNumber(back + 10, -45)
-		local clear = math.abs(x) > 16
-		for _, at in used do
-			if (at - Vector3.new(x, 0, z)).Magnitude < 44 then
-				clear = false
-			end
-		end
-		placed += 1
-		if clear then
-			if z > -300 then
-				tree(scenery, x, z, random:NextNumber(0.8, 1.4))
-			else
-				local size = random:NextNumber(4, 11)
-				part(
-					scenery,
-					"Rock",
-					Vector3.new(size, size * 0.8, size),
-					CFrame.new(x, size * 0.25, z)
-						* CFrame.Angles(random:NextNumber(0, 1), random:NextNumber(0, 6), 0),
-					STONE:Lerp(INK, random:NextNumber(0, 0.4)),
-					nil
-				)
-			end
-		end
+		wall.CastShadow = false
 	end
 	map.Parent = workspace
 	local haze = Lighting:FindFirstChildOfClass("Atmosphere")
