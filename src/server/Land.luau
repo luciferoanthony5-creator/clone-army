@@ -144,8 +144,8 @@ function Land.at(x: number, z: number): (number, number)
 		local t =
 			math.clamp(((wx - road.ax) * dx + (wz - road.az) * dz) / (dx * dx + dz * dz), 0, 1)
 		local off = math.sqrt((wx - road.ax - dx * t) ^ 2 + (wz - road.az - dz * t) ^ 2)
-		if off < 34 then
-			local w = 1 - smooth(9, 34, off)
+		if off < 42 then
+			local w = 1 - smooth(9, 42, off)
 			h += (level - h) * w
 			used = math.max(used, w)
 		end

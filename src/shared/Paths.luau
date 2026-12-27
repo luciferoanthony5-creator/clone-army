@@ -1,0 +1,219 @@
+--!strict
+-- The way for the floor arrow. A coarse grid of the island holds, for each spot people walk to, the
+-- distance still to go from everywhere; walking down those distances always arrives, so the arrow
+-- can never send someone back and forth. Pure: no instances, no services.
+local Config = require(script.Parent.Config)
+local Rules = require(script.Parent.Rules)
+
+-- A home or camp: walls round a square, open at the front (+Z of the frame).
+export type Walled = { frame: CFrame, radius: number }
+type Field = { cost: { number }, next: { number } }
+type Grid = { count: number, room: { number }, fields: { [number]: Field }, held: number }
+
+local CELL = 14
+local SIDE = math.ceil(Config.IslandRadius * 2 / CELL)
+local REACH = 130 -- how far ahead the arrow looks
+local STEPS = { { 1, 0, 5 }, { -1, 0, 5 }, { 0, 1, 5 }, { 0, -1, 5 } }
+for _, x in { -1, 1 } do
+	for _, z in { -1, 1 } do
+		table.insert(STEPS, { x, z, 7 })
+	end
+end
+
+local Paths = {}
+
+local function flat(way: Vector3): number
+	return math.sqrt(way.X * way.X + way.Z * way.Z)
+end
+
+-- How far it is, at least, to the nearest mountain without a pass, wall of a place or the shore.
+-- Below zero inside one.
+local function gap(at: Vector3, places: { Walled }): number
+	local far = flat(at)
+	local least = Config.IslandRadius - 40 - far
+	for _, wall in Config.Walls do
+		local room = math.abs(far - wall.radius) - 25
+		if room < least then
+			for _, pass in wall.passes do -- inside a pass the mountains are at its sides
+				room = math.max(room, 19 - flat(Rules.onRing(pass, far) - at))
+			end
+			least = math.min(least, room)
+		end
+	end
+	for _, place in places do
+		if flat(place.frame.Position - at) - place.radius * 1.5 < least then
+			local spot = place.frame:PointToObjectSpace(at)
+			least = math.min(least, math.max(math.abs(spot.X), math.abs(spot.Z)) - place.radius)
+		end
+	end
+	return least
+end
+
+local function middle(cell: number): Vector3
+	local x, z = (cell - 1) % SIDE, (cell - 1) // SIDE
+	return Vector3.new((x + 0.5) * CELL, 0, (z + 0.5) * CELL)
+		- Vector3.new(Config.IslandRadius, 0, Config.IslandRadius)
+end
+
+-- Whether a straight walk is free: hops as far as the nearest wall allows, so none is missed.
+-- Someone pressed against a wall may step away from it.
+local function clear(from: Vector3, to: Vector3, places: { Walled }): boolean
+	local way = to - from
+	local long = flat(way)
+	local done, free = 0, false
+	while done < long do
+		local room = gap(from + way * (done / long), places) - 2
+		if room > 0 then
+			free = true
+		elseif free or done > 8 then
+			return false
+		end
+		done += math.max(room, 0.5)
+	end
+	return true
+end
+
+-- The open cell around a spot with the least still to go (or the nearest one, without a field).
+-- One that can be walked to in a straight line comes before any that cannot.
+local function nearest(grid: Grid, at: Vector3, near: { Walled }, field: Field?): number?
+	local cx = math.floor((at.X + Config.IslandRadius) / CELL)
+	local cz = math.floor((at.Z + Config.IslandRadius) / CELL)
+	for _, reach in { 1, 3, 8 } do
+		local best, least = nil, math.huge
+		for z = math.max(cz - reach, 0), math.min(cz + reach, SIDE - 1) do
+			for x = math.max(cx - reach, 0), math.min(cx + reach, SIDE - 1) do
+				local cell = z * SIDE + x + 1
+				if grid.room[cell] > 5 then
+					local cost = flat(middle(cell) - at)
+					if field then
+						cost += (field.cost[cell] or math.huge) * CELL / 5
+					end
+					if cost < least and not clear(at, middle(cell), near) then
+						cost += 1e5
+					end
+					if cost < least then
+						best, least = cell, cost
+					end
+				end
+			end
+		end
+		if best then
+			return best
+		end
+	end
+	return nil
+end
+
+local grids: { [any]: Grid } = setmetatable({}, { __mode = "k" }) :: any
+
+local function gridOf(places: { Walled }): Grid
+	local grid = grids[places]
+	if not grid or grid.count ~= #places then
+		local room = table.create(SIDE * SIDE, 0)
+		for cell = 1, SIDE * SIDE do
+			room[cell] = gap(middle(cell), places)
+		end
+		grid = { count = #places, room = room, fields = {}, held = 0 }
+		grids[places] = grid
+	end
+	return grid
+end
+
+-- Spreads out from the goal, nearest cells first: one list of cells for each whole distance.
+local function fieldOf(grid: Grid, goal: number, places: { Walled }): Field
+	local known = grid.fields[goal]
+	if known then
+		return known
+	end
+	local field: Field = { cost = table.create(SIDE * SIDE, math.huge), next = {} }
+	local lists: { [number]: { number } } = { [0] = { goal } }
+	field.cost[goal] = 0
+	local far, last = 0, 0
+	while far <= last do
+		for _, cell in lists[far] or {} do
+			if field.cost[cell] == far then
+				local x, z = (cell - 1) % SIDE, (cell - 1) // SIDE
+				for _, step in STEPS do
+					local nx, nz = x + step[1], z + step[2]
+					local other = nz * SIDE + nx + 1
+					local cost = far + step[3]
+					if
+						nx >= 0
+						and nz >= 0
+						and nx < SIDE
+						and nz < SIDE
+						and grid.room[other] > 5
+						and cost < field.cost[other]
+						-- both ends open, but a corner may still poke in between them
+						and (
+							grid.room[cell] + grid.room[other] > step[3] * CELL / 5 + 5
+							or clear(middle(other), middle(cell), places)
+						)
+					then
+						field.cost[other], field.next[other] = cost, cell
+						last = math.max(last, cost)
+						local list = lists[cost] or {}
+						lists[cost] = list
+						table.insert(list, other)
+					end
+				end
+			end
+		end
+		lists[far] = nil :: any
+		far += 1
+	end
+	if grid.held >= 8 then
+		grid.fields, grid.held = {}, 0
+	end
+	grid.fields[goal] = field
+	grid.held += 1
+	return field
+end
+
+-- The next spot to walk to: out of and into places by their open front, round every wall and
+-- through the mountains by their passes.
+function Paths.guide(from: Vector3, to: Vector3, places: { Walled }): Vector3
+	local start, goal = Vector3.new(from.X, 0, from.Z), Vector3.new(to.X, 0, to.Z)
+	for _, place in places do
+		local a, b = place.frame:PointToObjectSpace(start), place.frame:PointToObjectSpace(goal)
+		local inside = math.max(math.abs(a.X), math.abs(a.Z)) < place.radius
+		if math.max(math.abs(b.X), math.abs(b.Z)) < place.radius then
+			local gate = Vector3.new(0, b.Y, place.radius + 8)
+			local lined = Rules.throughGate(a, b, place.radius) == b
+			if inside or (lined and a.Z < place.radius + 30) then
+				return to
+			end
+			goal = place.frame:PointToWorldSpace(gate)
+		elseif inside then
+			local out = place.frame:PointToWorldSpace(Rules.throughGate(a, b, place.radius))
+			return Vector3.new(out.X, to.Y, out.Z)
+		end
+	end
+	local near: { Walled } = {}
+	for _, place in places do
+		if flat(place.frame.Position - start) < REACH + place.radius * 2 then
+			table.insert(near, place)
+		end
+	end
+	local spot = goal
+	if flat(goal - start) > REACH or not clear(start, goal, near) then
+		local grid = gridOf(places)
+		local last = nearest(grid, goal, {})
+		local field = last and fieldOf(grid, last, places)
+		local cell = field and nearest(grid, start, near, field)
+		if field and cell then
+			spot = middle(cell)
+			local ahead = field.next[cell]
+			while ahead do -- cut the corners of the grid: aim for the furthest cell in plain sight
+				local seen = middle(ahead)
+				if flat(seen - start) > REACH or not clear(start, seen, near) then
+					break
+				end
+				spot, ahead = seen, field.next[ahead]
+			end
+		end
+	end
+	return Vector3.new(spot.X, to.Y, spot.Z)
+end
+
+return Paths

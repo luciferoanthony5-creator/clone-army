@@ -3,6 +3,7 @@
 -- ServerScriptService and press Play, or run scripts/test.luau in Edit mode.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Paths = require(ReplicatedStorage.Shared.Paths)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 
@@ -155,7 +156,7 @@ local CASES: { [string]: () -> () } = {
 			while (at - to).Magnitude > 12 do
 				steps += 1
 				check(steps < 700, `lost at {at} on the way from {from} to {to}`)
-				local way = Rules.guide(at, to, places) - at
+				local way = Paths.guide(at, to, places) - at
 				local before = at
 				at += Vector3.new(way.X, 0, way.Z).Unit * 5
 				local now = Land.at(at.X, at.Z)

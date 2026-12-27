@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Paths = require(ReplicatedStorage.Shared.Paths)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Hud = require(script.Hud)
@@ -181,7 +182,8 @@ local function goalAt(root: BasePart): Vector3?
 	return best
 end
 
-local walled: { Rules.Walled } = {}
+local shown: Vector3? = nil -- where the arrow is drawn
+local walled: { Paths.Walled } = {}
 local function guideTo(root: BasePart): Vector3?
 	local target = goalAt(root)
 	local map = workspace:FindFirstChild("Map") :: any
@@ -205,7 +207,7 @@ local function guideTo(root: BasePart): Vector3?
 			end
 		end
 	end
-	return Rules.guide(root.Position, target, walled)
+	return Paths.guide(root.Position, target, walled)
 end
 
 -- The arrow stays close enough to be seen and stands on the ground.
@@ -347,6 +349,9 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 			thinkAt = os.clock() + 0.25
 			target = guideTo(root)
 			target = target and onGround(root, target)
+			if not target or not shown or (target - shown).Magnitude > 150 then
+				shown = target
+			end
 			Sounds.music(if homeDistance(root) > 75 then "Battle" else "Home")
 		end
 		beam.Attachment0 = root:FindFirstChild("RootAttachment") :: Attachment?
@@ -355,9 +360,10 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 	beam.Enabled = target ~= nil and root ~= nil
 	local close = target and root and (target - root.Position).Magnitude < 26
 	marker.Transparency = if target and not (close and state.goal == "camp") then 0 else 1
-	if target then
+	if target and shown then
+		shown = shown:Lerp(target, 1 - math.exp(-dt * 7)) -- glides from spot to spot
 		marker.CFrame = CFrame.new(
-			target
+			shown
 				+ Vector3.new(
 					0,
 					(if state and state.goal == "machine" then 5 else 13)
