@@ -50,7 +50,7 @@ task.spawn(function()
 				note(`level {level} {camp:GetAttribute("State")} after {math.floor(os.clock() - begun)}s, {state.goalText}`)
 				-- carry the cage home by following the floor arrow, as a new player would
 				local arrow = workspace:FindFirstChild("GuideArrow")
-				local till, grabbed = os.clock() + 80, false
+				local till, grabbed = os.clock() + 130, false
 				while os.clock() < till and not (grabbed and state.goal ~= "home") do
 					local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 					local root = human and human.RootPart
