@@ -1,6 +1,6 @@
 --!strict
--- The shape of the island (its numbers are in Config): a wide meadow, then three rings of
--- mountains with a harder land inside each. `Land.at` is a pure function of x and z; `Land.build`
+-- The shape of the island (its numbers are in Config): a wide meadow, then three uneven loops
+-- of mountains with a harder land inside each. `Land.at` is a pure function of x and z; `Land.build`
 -- writes it into Terrain. Roads, homes and camps flatten the ground under them, so everything can
 -- be walked to.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,7 +10,6 @@ local Rules = require(ReplicatedStorage.Shared.Rules)
 local Land = {}
 
 local WATER = -3
-local EDGE = Config.IslandRadius
 local WALLS = Config.Walls
 
 local function smooth(from: number, to: number, value: number): number
@@ -22,34 +21,26 @@ local function noise(x: number, z: number, size: number, seed: number): number
 	return math.clamp(math.noise(x / size, seed + 0.5, z / size) * 2, -1, 1)
 end
 
-local function angleOf(x: number, z: number): number
-	return math.deg(math.atan2(x, -z)) % 360
-end
+local gapTo = Rules.loopGap
 
--- Degrees from one direction to another, 0 to 180.
-local function apart(a: number, b: number): number
-	return math.abs((a - b + 180) % 360 - 180)
-end
-
--- How much of the woods-and-canyon ring is canyon here, 0 to 1.
-local function canyon(angle: number): number
-	local most = 0
-	for _, span in Config.Canyons do
-		local half = (span[2] - span[1]) / 2
-		most = math.max(most, 1 - smooth(half - 3, half + 3, apart(angle, span[1] + half)))
+-- How much of the woods-and-canyon loop is canyon here, 0 to 1. Its edges wander.
+local function canyon(x: number, z: number): number
+	local most, wander = 0, noise(x, z, 95, 40) * 34
+	for _, spot in Config.Canyons do
+		local far = math.sqrt((x - spot.x) ^ 2 + (z - spot.z) ^ 2) + wander
+		most = math.max(most, 1 - smooth(spot.r - 18, spot.r + 18, far))
 	end
 	return most
 end
 
 -- The land a spot belongs to: an index into Config.Lands.
 function Land.which(x: number, z: number): number
-	local far = math.sqrt(x * x + z * z)
-	if far > WALLS[1].radius then
+	if gapTo(WALLS[1], x, z) > 0 then
 		return 1
-	elseif far > WALLS[2].radius then
-		return if canyon(angleOf(x, z)) > 0.5 then 3 else 2
+	elseif gapTo(WALLS[2], x, z) > 0 then
+		return if canyon(x, z) > 0.5 then 3 else 2
 	end
-	return if far > WALLS[3].radius then 4 else 5
+	return if gapTo(WALLS[3], x, z) > 0 then 4 else 5
 end
 
 type Road = { ax: number, az: number, bx: number, bz: number }
@@ -57,24 +48,34 @@ type Pad = { x: number, z: number, y: number, r: number }
 local roads: { Road } = {}
 local pads: { Pad } = {}
 
--- Where a home, a pass or a camp stands, at the height of its land.
+-- The middle of a pass, halfway between the lands on its two sides.
+function Land.pass(wall: number, pass: number): Vector3
+	local loop = WALLS[wall]
+	local at = Rules.onLoop(loop, loop.passes[pass])
+	local out = Rules.onLoop(loop, loop.passes[pass], 20)
+	local inside = Rules.onLoop(loop, loop.passes[pass], -20)
+	local lands = Config.Lands
+	local y = (lands[Land.which(out.X, out.Z)].y + lands[Land.which(inside.X, inside.Z)].y) / 2
+	return Vector3.new(at.X, y, at.Z)
+end
+
+-- Where a home, a camp or one side of a pass is, by its name in Config.Roads.
 function Land.point(name: any): Vector3
 	if type(name) == "number" then
 		return Rules.placeAt(Config.Places[name])
 	end
-	local index = tonumber(string.match(name, "^H(%d)$"))
+	local index = tonumber(string.match(name, "^H(%d+)$"))
 	if index then
 		local home = Config.Homes[index]
 		return Vector3.new(home.x, Config.Lands[1].y, home.z)
 	end
-	local wall, pass = string.match(name, "^P(%d)%-(%d)$")
-	local ring = WALLS[tonumber(wall) :: number]
-	local at = Rules.onRing(ring.passes[tonumber(pass) :: number], ring.radius)
-	local out, inside = at * 1.02, at * 0.98
-	local y = (
-		Config.Lands[Land.which(out.X, out.Z)].y + Config.Lands[Land.which(inside.X, inside.Z)].y
-	) / 2
-	return Vector3.new(at.X, y, at.Z)
+	local wall, pass, side = string.match(name, "^P(%d)%-(%d)([oi])$")
+	local loop = WALLS[tonumber(wall) :: number]
+	return Rules.onLoop(
+		loop,
+		loop.passes[tonumber(pass) :: number],
+		if side == "o" then 62 else -62
+	)
 end
 
 for _, road in Config.Roads do
@@ -94,63 +95,111 @@ for index, place in Config.Places do
 	)
 end
 
--- The land without hills and mountains: what roads lie on, so that they climb gently between lands.
-local function base(far: number, angle: number): number
-	local lands = Config.Lands
-	local ring = lands[2].y + (lands[3].y - lands[2].y) * canyon(angle)
-	local h = lands[1].y + (ring - lands[1].y) * (1 - smooth(-32, 32, far - WALLS[1].radius))
-	h += (lands[4].y - h) * (1 - smooth(-42, 42, far - WALLS[2].radius))
-	return h + (lands[5].y - h) * (1 - smooth(-34, 34, far - WALLS[3].radius))
+-- The roads and pads that can matter in each square of the map, so a spot asks only about those.
+local SQUARE, BANK = 64, 46
+type Near = { roads: { Road }, pads: { Pad } }
+local squares: { [number]: Near } = {}
+local function squareAt(x: number, z: number): number
+	return (math.floor(x / SQUARE) + 512) * 1024 + math.floor(z / SQUARE) + 512
+end
+local function cover(
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+	add: (Near, number, number) -> ()
+)
+	for i = math.floor(x0 / SQUARE), math.floor(x1 / SQUARE) do
+		for j = math.floor(z0 / SQUARE), math.floor(z1 / SQUARE) do
+			local key = squareAt((i + 0.5) * SQUARE, (j + 0.5) * SQUARE)
+			squares[key] = squares[key] or { roads = {}, pads = {} }
+			add(squares[key], (i + 0.5) * SQUARE, (j + 0.5) * SQUARE)
+		end
+	end
+end
+local function toRoad(road: Road, x: number, z: number): number
+	local dx, dz = road.bx - road.ax, road.bz - road.az
+	local t = math.clamp(((x - road.ax) * dx + (z - road.az) * dz) / (dx * dx + dz * dz), 0, 1)
+	return math.sqrt((x - road.ax - dx * t) ^ 2 + (z - road.az - dz * t) ^ 2)
+end
+for _, road in roads do
+	local w = BANK + 14
+	local x0, x1 = math.min(road.ax, road.bx) - w, math.max(road.ax, road.bx) + w
+	local z0, z1 = math.min(road.az, road.bz) - w, math.max(road.az, road.bz) + w
+	cover(x0, z0, x1, z1, function(near, x, z)
+		if toRoad(road, x, z) < w + SQUARE * 0.71 then
+			table.insert(near.roads, road)
+		end
+	end)
+end
+for _, pad in pads do
+	local w = pad.r + 30
+	cover(pad.x - w, pad.z - w, pad.x + w, pad.z + w, function(near)
+		table.insert(near.pads, pad)
+	end)
 end
 
 -- Height, and how much of the spot is road, home or camp (0 to 1).
 function Land.at(x: number, z: number): (number, number)
-	local far = math.sqrt(x * x + z * z)
-	local angle = angleOf(x, z)
 	local lands = Config.Lands
-	local h = lands[1].y + noise(x, z, 150, 1) * 5 + noise(x, z, 48, 2) * 1.5
-	if far < WALLS[1].radius + 40 then
-		local dry = canyon(angle)
-		local woods = lands[2].y + (1 - math.abs(noise(x, z, 90, 3))) * 12 - 6
-		-- flat-topped, with sides that can be walked up: players cross this ring in every direction
-		local mesa = lands[3].y + smooth(-0.1, 0.75, noise(x, z, 100, 5)) * 16
-		h += (woods + (mesa - woods) * dry - h) * (1 - smooth(-32, 32, far - WALLS[1].radius))
-		local ridge = 1 - math.abs(noise(x, z, 80, 10))
-		local snow = lands[4].y + ridge * ridge * 13 - 4
-		h += (snow - h) * (1 - smooth(-42, 42, far - WALLS[2].radius))
-		local ash = lands[5].y + noise(x, z, 26, 9) * 2
-		h += (ash - h) * (1 - smooth(-34, 34, far - WALLS[3].radius))
+	local shore = gapTo(Config.Coast, x, z)
+	if shore > 60 then
+		return -16, 0
 	end
-	for index, wall in WALLS do
-		local off = far - wall.radius
-		if math.abs(off) < 70 then
-			local open = 1
-			for _, pass in wall.passes do
-				local along = math.rad(apart(angle, pass)) * wall.radius
-				open *= smooth(18, 52, along)
+	-- `level` is the land without hills and mountains: what roads lie on, so that they climb gently
+	local level = lands[1].y
+	local h = level
+		+ smooth(0.05, 0.9, noise(x, z, 260, 6)) * 20
+		+ noise(x, z, 150, 1) * 5
+		+ noise(x, z, 48, 2) * 1.5
+	local off1 = gapTo(WALLS[1], x, z)
+	if off1 < 70 then
+		local dry = canyon(x, z)
+		local off2, off3 = gapTo(WALLS[2], x, z), gapTo(WALLS[3], x, z)
+		local in1 = 1 - smooth(-32, 32, off1)
+		local in2 = 1 - smooth(-42, 42, off2)
+		local in3 = 1 - smooth(-34, 34, off3)
+		level += (lands[2].y + (lands[3].y - lands[2].y) * dry - level) * in1
+		level += (lands[4].y - level) * in2
+		level += (lands[5].y - level) * in3
+
+		local woods = lands[2].y + (1 - math.abs(noise(x, z, 90, 3))) * 12 - 6
+		-- flat-topped, with sides that can be walked up: players cross this land in every direction
+		local mesa = lands[3].y + smooth(-0.1, 0.75, noise(x, z, 100, 5)) * 16
+		h += (woods + (mesa - woods) * dry - h) * in1
+		local ridge = 1 - math.abs(noise(x, z, 80, 10))
+		h += (lands[4].y + ridge * ridge * 13 - 4 - h) * in2
+		h += (lands[5].y + noise(x, z, 26, 9) * 2 - h) * in3
+		for index, off in { off1, off2, off3 } do
+			if math.abs(off) < 70 then
+				local wall = WALLS[index]
+				local open = 1
+				for _, pass in wall.passes do
+					open *= smooth(18, 52, Rules.besidePass(wall, pass, x, z))
+				end
+				local peak = wall.tall + noise(x, z, 46, 11 + index) * 26
+				h += math.exp(-(off / 20) ^ 2) * peak * open
 			end
-			local peak = wall.tall + noise(x, z, 46, 11 + index) * 26
-			h += math.exp(-(off / 20) ^ 2) * peak * open
 		end
 	end
-	local coast = EDGE + noise(x, z, 170, 20) * 34
-	h += (-16 - h) * smooth(coast - 60, coast + 10, far)
+	h += (-16 - h) * smooth(-60, 10, shore + noise(x, z, 170, 20) * 34)
 
-	local used, level = 0, base(far, angle)
+	local used = 0
+	local near = squares[squareAt(x, z)]
+	if not near then
+		return h, 0
+	end
 	-- the query point wobbles, which makes straight roads wind a little
 	local wx, wz = x + noise(x, z, 60, 21) * 9, z + noise(x, z, 60, 22) * 9
-	for _, road in roads do
-		local dx, dz = road.bx - road.ax, road.bz - road.az
-		local t =
-			math.clamp(((wx - road.ax) * dx + (wz - road.az) * dz) / (dx * dx + dz * dz), 0, 1)
-		local off = math.sqrt((wx - road.ax - dx * t) ^ 2 + (wz - road.az - dz * t) ^ 2)
-		if off < 42 then
-			local w = 1 - smooth(9, 42, off)
+	for _, road in near.roads do
+		local off = toRoad(road, wx, wz)
+		if off < BANK then
+			local w = 1 - smooth(9, BANK, off)
 			h += (level - h) * w
 			used = math.max(used, w)
 		end
 	end
-	for _, pad in pads do
+	for _, pad in near.pads do
 		local off = math.sqrt((x - pad.x) ^ 2 + (z - pad.z) ^ 2)
 		if off < pad.r + 30 then
 			local w = 1 - smooth(pad.r, pad.r + 30, off)
@@ -188,7 +237,7 @@ function Land.build()
 	terrain.WaterWaveSize = 0.12
 
 	local CELL, CHUNK, BOTTOM = 4, 32, -20
-	local reach = math.ceil((EDGE + 90) / (CELL * CHUNK)) * CHUNK -- cells from the middle
+	local reach = math.ceil((Config.Reach + 60) / (CELL * CHUNK)) * CHUNK -- cells from the middle
 	local heights, uses = {}, {}
 	for i = -reach - 1, reach do
 		heights[i], uses[i] = {}, {}

@@ -602,7 +602,25 @@ if ServerScriptService:GetAttribute("RunTests") then
 	require(script.Tests).run()
 end
 
-local second = 0
+-- Out on the road everyone runs; near guards they walk, and with a cage they are slow while chased.
+local function setPace(player: Player)
+	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not human then
+		return
+	end
+	local near, chased = Army.danger(player, Config.Danger)
+	local speed
+	if Camps.carriedBy(player) then
+		speed = if chased then Config.CarrySpeed else Config.CarryFree
+	else
+		speed = if near then Config.WalkSpeed else Config.RunSpeed
+	end
+	if human.WalkSpeed ~= speed then
+		human.WalkSpeed = speed
+	end
+end
+
+local second, paceAt = 0, 0
 while true do
 	local dt = math.min(task.wait(Config.Tick), 0.3)
 	Army.readLeaders()
@@ -613,7 +631,14 @@ while true do
 	if tick then
 		second -= 1
 	end
+	local paced = os.clock() > paceAt
+	if paced then
+		paceAt = os.clock() + 0.3
+	end
 	for player, session in sessions do
+		if paced then
+			setPace(player)
+		end
 		local camp = Camps.carriedBy(player)
 		if camp and atHome(player, session, 0) then
 			deliver(player, session, camp)

@@ -10,6 +10,8 @@ local Wire = require(ReplicatedStorage.Shared.Wire)
 local Land = require(game:GetService("ServerScriptService").Server.Land)
 
 local Tests = {}
+-- The long walk test can be shared out: part `Part` of `Parts` takes every so many-th camp.
+Tests.Part, Tests.Parts = 1, 1
 
 local function check<T>(value: T, message: string?): T
 	return assert(value, message or "check failed")
@@ -160,6 +162,7 @@ local CASES: { [string]: () -> () } = {
 			local radius = Rules.campRadius(camp:GetAttribute("Level"))
 			table.insert(places, { frame = camp:GetPivot(), radius = radius })
 		end
+		local problems: { string } = {}
 		local steepest = math.tan(math.rad(Config.SteepestWalk - 6))
 		local function walk(from: Vector3, to: Vector3): number
 			local at, steps = from, 0
@@ -169,9 +172,16 @@ local CASES: { [string]: () -> () } = {
 				check(steps < 700, `lost at {at} on the way from {from} to {to}`)
 				local way = Paths.guide(at, to, places) - at
 				local before = at
-				at += Vector3.new(way.X, 0, way.Z).Unit * 5
+				-- the arrow is worked out four times a second, about eight studs of running
+				at += Vector3.new(way.X, 0, way.Z).Unit * math.min(
+					8,
+					Vector3.new(way.X, 0, way.Z).Magnitude + 1
+				)
 				local now = Land.at(at.X, at.Z)
-				check((now - height) / 5 < steepest, `too steep at {at} from {from} to {to}`)
+				check(
+					(now - height) / (at - before).Magnitude < steepest,
+					`too steep at {at} from {from} to {to}`
+				)
 				height = now
 				for _, place in places do
 					local a = place.frame:PointToObjectSpace(before)
@@ -183,13 +193,11 @@ local CASES: { [string]: () -> () } = {
 						check(open, `through a wall at {at} from {from} to {to}`)
 					end
 				end
-				local far, angle = at.Magnitude, math.deg(math.atan2(at.X, -at.Z))
 				for _, wall in Config.Walls do
-					if math.abs(far - wall.radius) < 14 then
+					if math.abs(Rules.loopGap(wall, at.X, at.Z)) < 14 then
 						local open = false
 						for _, pass in wall.passes do
-							local off = math.abs((angle - pass + 180) % 360 - 180)
-							open = open or math.rad(off) * wall.radius < 24
+							open = open or Rules.besidePass(wall, pass, at.X, at.Z) < 24
 						end
 						check(open, `over the mountains at {at} from {from} to {to}`)
 					end
@@ -197,13 +205,21 @@ local CASES: { [string]: () -> () } = {
 			end
 			return steps
 		end
-		for _, place in Config.Places do
+		for index, place in Config.Places do
+			if index % Tests.Parts ~= Tests.Part - 1 then
+				continue
+			end
 			local at = Rules.placeAt(place) * Vector3.new(1, 0, 1)
 			for _, home in spots do
-				walk(home, at)
-				walk(at, home)
+				for _, trip in { { home, at }, { at, home } } do
+					local ok, problem = pcall(walk, trip[1], trip[2])
+					if not ok and #problems < 8 then
+						table.insert(problems, tostring(problem))
+					end
+				end
 			end
 		end
+		check(#problems == 0, table.concat(problems, "\n"))
 	end,
 	["every home has an easy camp close by, and nothing overlaps"] = function()
 		local taken = {}
@@ -215,7 +231,7 @@ local CASES: { [string]: () -> () } = {
 					best = math.min(best, far)
 				end
 			end
-			check(best > 110 and best < 200, "easy camp at " .. best)
+			check(best > 110 and best < 210, "easy camp at " .. best)
 			table.insert(taken, { at = Vector3.new(home.x, 0, home.z), r = 47 })
 		end
 		for _, place in Config.Places do
@@ -241,9 +257,13 @@ local CASES: { [string]: () -> () } = {
 	end,
 }
 
-function Tests.run(): string
+-- `only`: run just the cases whose name has these words.
+function Tests.run(only: string?): string
 	local passed, failed = 0, {}
 	for name, case in CASES do
+		if only and not string.find(name, only, 1, true) then
+			continue
+		end
 		local ok, problem = pcall(case)
 		if ok then
 			passed += 1

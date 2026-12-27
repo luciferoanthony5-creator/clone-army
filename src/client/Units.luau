@@ -168,7 +168,6 @@ local function paint(model: Model, color: Color3, material: Enum.Material, see: 
 end
 
 local templates: { [number]: Model | boolean } = {}
-local rebuild: (number) -> ()
 
 local function finish(model: Model): Model
 	for _, each in model:GetDescendants() do
@@ -227,12 +226,10 @@ local function template(userId: number): Model?
 		end)
 		if ok and model then
 			templates[userId] = finish(model)
-			rebuild(userId)
 		else
 			warn("[Units] no avatar copy for " .. userId .. ": " .. tostring(model))
 			task.wait(5)
 			templates[userId] = nil :: any
-			rebuild(userId)
 		end
 	end)
 	return nil
@@ -327,14 +324,6 @@ local function dress(view: View)
 	end
 	view.model = model
 	view.root = bodyPart(model, "HumanoidRootPart")
-end
-
-rebuild = function(userId: number)
-	for _, view in views do
-		if view.info.owner == userId then
-			dress(view)
-		end
-	end
 end
 
 local function puff(at: Vector3, color: Color3, count: number, size: number)
@@ -477,8 +466,7 @@ local function add(list: { any })
 			flash = 0,
 			beast = nil,
 		}
-		views[info.id] = view
-		dress(view)
+		views[info.id] = view -- its body is made when it comes near
 	end
 end
 
@@ -538,7 +526,7 @@ local function gone(id: number, why: string)
 end
 
 local function step(dt: number)
-	local parts, frames = {}, {}
+	local parts, frames, made = {}, {}, 0
 	local camera = workspace.CurrentCamera
 	local eye = camera.CFrame.Position
 	for _, view in views do
@@ -547,6 +535,14 @@ local function step(dt: number)
 		local blend = if far > 30 then 1 else math.min(1, dt * 11)
 		view.x += dx * blend
 		view.z += dz * blend
+		if
+			not view.model
+			and made < 5 -- a few a frame
+			and (Vector3.new(view.x, eye.Y, view.z) - eye).Magnitude < VIEW_DISTANCE
+		then
+			dress(view)
+			made += if view.model then 1 else 0
+		end
 		local root, model = view.root, view.model
 		if model and (root or view.beast) then
 			local near = (Vector3.new(view.x, eye.Y, view.z) - eye).Magnitude < VIEW_DISTANCE

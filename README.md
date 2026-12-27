@@ -22,7 +22,7 @@ Studio that has it open.
     node scripts/import-models.js beasts        upload the bosses that art/beasts.py wrote (uploaded now: 95520891428214)
     node scripts/studio-sync.js --dress         put those models on the homes and trees
     blender --background --factory-startup --python art/thumbnail.py -- thumbnail   (or icon) the store pictures, into options/
-    node scripts/st.js lua Edit scripts/test.luau      rule tests
+    node scripts/test.js      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode
     blender --background --factory-startup --python art/maps.py -- rings       map ideas (also steps, islands), into options/.map
     blender --background --factory-startup --python art/styles.py -- sword     fighting style ideas, into options/.map

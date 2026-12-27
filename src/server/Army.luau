@@ -269,7 +269,7 @@ local function stepSquad(leader: Leader, squad: { Unit }, guards: { Unit }, dt: 
 				local x, z = Army.place(leader, index, row, #list)
 				local far = distance(unit.x, unit.z, x, z)
 				-- stragglers and freshly healed clones sprint to catch up
-				walk(unit, x, z, 0.8, dt, if far > 40 then 2.6 elseif far > 10 then 1.5 else 1.05)
+				walk(unit, x, z, 0.8, dt, if far > 40 then 2.6 elseif far > 10 then 1.8 else 1.05)
 			end
 		end
 	end
@@ -430,6 +430,20 @@ function Army.step(dt: number)
 		spread(list, 3)
 	end
 	send(os.clock())
+end
+
+-- Whether a guard is near a player, or still running after them.
+function Army.danger(player: Player, within: number): (boolean, boolean)
+	local leader, near = Army.leaders[player], false
+	for _, unit in Army.units do
+		if not unit.owner then
+			if unit.chase == player then
+				return true, true
+			end
+			near = near or distance(unit.x, unit.z, leader.x, leader.z) < within
+		end
+	end
+	return near, false
 end
 
 -- Guards in front of a swinging player.

@@ -10,8 +10,9 @@ export type Walled = { frame: CFrame, radius: number }
 type Field = { cost: { number }, next: { number } }
 type Grid = { count: number, room: { number }, fields: { [number]: Field }, held: number }
 
-local CELL = 14
-local SIDE = math.ceil(Config.IslandRadius * 2 / CELL)
+local CELL = 16
+local HALF = Config.Reach
+local SIDE = math.ceil(HALF * 2 / CELL)
 local REACH = 130 -- how far ahead the arrow looks
 local STEPS = { { 1, 0, 5 }, { -1, 0, 5 }, { 0, 1, 5 }, { 0, -1, 5 } }
 for _, x in { -1, 1 } do
@@ -21,6 +22,8 @@ for _, x in { -1, 1 } do
 end
 
 local Paths = {}
+-- Called now and then while a map is worked out; the client waits a frame here so the game never stops.
+Paths.breathe = function() end
 
 local function flat(way: Vector3): number
 	return math.sqrt(way.X * way.X + way.Z * way.Z)
@@ -29,13 +32,12 @@ end
 -- How far it is, at least, to the nearest mountain without a pass, wall of a place or the shore.
 -- Below zero inside one.
 local function gap(at: Vector3, places: { Walled }): number
-	local far = flat(at)
-	local least = Config.IslandRadius - 40 - far
+	local least = -40 - Rules.loopGap(Config.Coast, at.X, at.Z)
 	for _, wall in Config.Walls do
-		local room = math.abs(far - wall.radius) - 25
+		local room = math.abs(Rules.loopGap(wall, at.X, at.Z)) - 32
 		if room < least then
 			for _, pass in wall.passes do -- inside a pass the mountains are at its sides
-				room = math.max(room, 19 - flat(Rules.onRing(pass, far) - at))
+				room = math.max(room, 19 - Rules.besidePass(wall, pass, at.X, at.Z))
 			end
 			least = math.min(least, room)
 		end
@@ -51,8 +53,7 @@ end
 
 local function middle(cell: number): Vector3
 	local x, z = (cell - 1) % SIDE, (cell - 1) // SIDE
-	return Vector3.new((x + 0.5) * CELL, 0, (z + 0.5) * CELL)
-		- Vector3.new(Config.IslandRadius, 0, Config.IslandRadius)
+	return Vector3.new((x + 0.5) * CELL - HALF, 0, (z + 0.5) * CELL - HALF)
 end
 
 -- Whether a straight walk is free: hops as far as the nearest wall allows, so none is missed.
@@ -76,8 +77,8 @@ end
 -- The open cell around a spot with the least still to go (or the nearest one, without a field).
 -- One that can be walked to in a straight line comes before any that cannot.
 local function nearest(grid: Grid, at: Vector3, near: { Walled }, field: Field?): number?
-	local cx = math.floor((at.X + Config.IslandRadius) / CELL)
-	local cz = math.floor((at.Z + Config.IslandRadius) / CELL)
+	local cx = math.floor((at.X + HALF) / CELL)
+	local cz = math.floor((at.Z + HALF) / CELL)
 	for _, reach in { 1, 3, 8 } do
 		local best, least = nil, math.huge
 		for z = math.max(cz - reach, 0), math.min(cz + reach, SIDE - 1) do
@@ -112,6 +113,9 @@ local function gridOf(places: { Walled }): Grid
 		local room = table.create(SIDE * SIDE, 0)
 		for cell = 1, SIDE * SIDE do
 			room[cell] = gap(middle(cell), places)
+			if cell % 200 == 0 then
+				Paths.breathe()
+			end
 		end
 		grid = { count = #places, room = room, fields = {}, held = 0 }
 		grids[places] = grid
@@ -161,8 +165,11 @@ local function fieldOf(grid: Grid, goal: number, places: { Walled }): Field
 		end
 		lists[far] = nil :: any
 		far += 1
+		if far % 8 == 0 then
+			Paths.breathe()
+		end
 	end
-	if grid.held >= 8 then
+	if grid.held >= 12 then
 		grid.fields, grid.held = {}, 0
 	end
 	grid.fields[goal] = field

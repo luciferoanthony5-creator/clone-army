@@ -355,22 +355,36 @@ pcall(function()
 end)
 
 local target: Vector3? = nil
-local thinkAt = 0
+-- The way is worked out beside the game, a few milliseconds a frame: the first look at a big map
+-- would stop a phone otherwise.
+local thinkSince = 0
+Paths.breathe = function()
+	if os.clock() - thinkSince > 0.004 then
+		task.wait()
+		thinkSince = os.clock()
+	end
+end
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local root = rootPart()
+		if root then
+			thinkSince = os.clock()
+			local seen = guideTo(root)
+			target = seen and onGround(root, seen)
+			if not target or not shown or (target - shown).Magnitude > 150 then
+				shown = target
+			end
+			Sounds.music(if homeDistance(root) > 75 then "Battle" else "Home")
+		end
+	end
+end)
 RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if held then
 		swing()
 	end
 	local root = rootPart()
 	if root then
-		if os.clock() > thinkAt then
-			thinkAt = os.clock() + 0.25
-			target = guideTo(root)
-			target = target and onGround(root, target)
-			if not target or not shown or (target - shown).Magnitude > 150 then
-				shown = target
-			end
-			Sounds.music(if homeDistance(root) > 75 then "Battle" else "Home")
-		end
 		beam.Attachment0 = root:FindFirstChild("RootAttachment") :: Attachment?
 			or root:FindFirstChildOfClass("Attachment")
 	end

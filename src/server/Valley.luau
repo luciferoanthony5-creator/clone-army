@@ -3,8 +3,8 @@
 -- The result is saved in the place as workspace.Map and Terrain so it can be edited by hand in
 -- Studio; the game only builds it when it is missing. Code finds things by the names and
 -- attributes below, never by position:
---   Map.Homes.Home1..6      Pivot = middle of the home, open front toward -Z.  Machine, Stand_<Upgrade>, Bench1.., Gate
---   Map.Camps.Camp1..25     Attribute Level. Pivot = middle, open front toward +Z.  Pod (part the pod stands on), Sign
+--   Map.Homes.Home1..8      Pivot = middle of the home, open front toward -Z.  Machine, Stand_<Upgrade>, Bench1.., Gate
+--   Map.Camps.Camp1..40     Attribute Level. Pivot = middle, open front toward +Z.  Pod (part the pod stands on), Sign
 -- Parts tagged "Floor" are what units can stand on besides Terrain (shared/Ground).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -40,6 +40,8 @@ local HOME_COLORS = {
 	Color3.fromRGB(80, 200, 110),
 	Color3.fromRGB(70, 150, 245),
 	Color3.fromRGB(175, 105, 240),
+	Color3.fromRGB(255, 120, 190),
+	Color3.fromRGB(60, 205, 205),
 }
 
 local function part(
@@ -838,11 +840,13 @@ local GROWS: { (Instance, Vector3, number, Random) -> () } = {
 
 -- A sign beside each pass, so players know what waits behind it.
 local function passSign(parent: Instance, wall: number, pass: number)
-	local at = Land.point(`P{wall}-{pass}`)
-	local out = Vector3.new(at.X, 0, at.Z).Unit
+	local at = Land.pass(wall, pass)
+	local loop = Config.Walls[wall]
+	local out = Vector3.new(at.X - loop.x, 0, at.Z - loop.z).Unit
 	local spot = at + out * 44 + Vector3.new(-out.Z, 0, out.X) * 19
 	local y = Land.at(spot.X, spot.Z)
-	local behind = Land.which(at.X * 0.9, at.Z * 0.9)
+	local inside = at - out * 45
+	local behind = Land.which(inside.X, inside.Z)
 	local foot = CFrame.lookAlong(Vector3.new(spot.X, y, spot.Z), out)
 	local level = if wall == 1 then behind else wall + 2
 	for _, side in { -1, 1 } do
@@ -876,7 +880,7 @@ end
 local function crater(parent: Instance)
 	for index = 0, 8 do
 		local angle = index * 40 + 5
-		local at = Rules.onRing(angle, 84)
+		local at = Rules.onLoop(Config.Walls[3], angle, -52)
 		local y, used = Land.at(at.X, at.Z)
 		if used < 0.1 then
 			local pool = drum(
@@ -902,22 +906,11 @@ local function crater(parent: Instance)
 	end
 end
 
--- Which way a camp's open front looks: easy camps toward the nearest home, others outward.
+-- A camp's open front looks where Config.Places turns it.
 local function campFrame(place: any): CFrame
-	local at = Rules.placeAt(place)
-	local toward = Vector3.new(at.X, 0, at.Z)
-	if place.face then
-		toward = Rules.onRing(place.face, 1)
-	elseif place.level == 1 then
-		local best = math.huge
-		for _, each in Config.Homes do
-			local way = Vector3.new(each.x - at.X, 0, each.z - at.Z)
-			if way.Magnitude < best then
-				best, toward = way.Magnitude, way
-			end
-		end
-	end
-	return CFrame.lookAlong(at, -toward.Unit) -- the front is +Z, and a frame looks along -Z
+	local at, turn = Rules.placeAt(place), math.rad(place.face)
+	local toward = Vector3.new(math.sin(turn), 0, -math.cos(turn))
+	return CFrame.lookAlong(at, -toward) -- the front is +Z, and a frame looks along -Z
 end
 
 function Valley.build()
@@ -949,10 +942,10 @@ function Valley.build()
 		camp(folders.Camps, index, place.level, campFrame(place), random)
 	end
 	local placed, tries = 0, 0
-	while placed < 1050 and tries < 12000 do
+	while placed < 2200 and tries < 26000 do
 		tries += 1
-		local x = random:NextNumber(-1, 1) * Config.IslandRadius
-		local z = random:NextNumber(-1, 1) * Config.IslandRadius
+		local x = random:NextNumber(-1, 1) * Config.Reach
+		local z = random:NextNumber(-1, 1) * Config.Reach
 		local y, used = Land.at(x, z)
 		local slope = math.abs(Land.at(x + 5, z) - y) + math.abs(Land.at(x, z + 5) - y)
 		-- woods and clearings rather than an even sprinkle
@@ -968,13 +961,15 @@ function Valley.build()
 		end
 	end
 	-- nobody swims off the map
-	for piece = 0, 35 do
-		local at = Rules.onRing(piece * 10, Config.IslandRadius + 75)
+	for piece = 0, 89 do
+		local at = Rules.onLoop(Config.Coast, piece * 4, 85)
+		local next = Rules.onLoop(Config.Coast, piece * 4 + 4, 85)
+		local up = Vector3.new(0, 100, 0)
 		local wall = part(
 			folders.Ground,
 			"Edge",
-			Vector3.new(164, 300, 6),
-			CFrame.lookAt(Vector3.new(at.X, 100, at.Z), Vector3.new(0, 100, 0)),
+			Vector3.new(6, 300, (next - at).Magnitude + 12),
+			CFrame.lookAt((at + next) / 2 + up, next + up),
 			INK,
 			{ Transparency = 1, CanQuery = false }
 		)

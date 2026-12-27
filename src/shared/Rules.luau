@@ -231,18 +231,49 @@ function Rules.throughGate(from: Vector3, to: Vector3, radius: number): Vector3
 	return Vector3.new(0, to.Y, radius + 8)
 end
 
--- A spot on a circle round the middle of the island; angles go clockwise from -Z.
-function Rules.onRing(angle: number, radius: number): Vector3
-	local turn = math.rad(angle)
-	return Vector3.new(math.sin(turn) * radius, 0, -math.cos(turn) * radius)
+-- An uneven loop round its own middle: the coast, or a row of mountains. Each wave is { how many
+-- bulges, how deep as a share of the radius, the direction of one }. Directions are in degrees
+-- clockwise from -Z.
+export type Loop = { x: number, z: number, radius: number, waves: { { number } } }
+
+function Rules.loopReach(loop: Loop, angle: number): number
+	local share = 1
+	for _, wave in loop.waves do
+		share += wave[2] * math.cos(math.rad(wave[1] * (angle - wave[3])))
+	end
+	return loop.radius * share
+end
+
+-- How far outside a loop a spot is; less than zero inside.
+function Rules.loopGap(loop: Loop, x: number, z: number): number
+	local dx, dz = x - loop.x, z - loop.z
+	local turn = math.atan2(dx, -dz)
+	local share, lean = 1, 0
+	for _, wave in loop.waves do
+		local at = wave[1] * (turn - math.rad(wave[3]))
+		share += wave[2] * math.cos(at)
+		lean -= wave[2] * wave[1] * math.sin(at)
+	end
+	lean /= share
+	return (math.sqrt(dx * dx + dz * dz) - loop.radius * share) / math.sqrt(1 + lean * lean)
+end
+
+-- The spot on a loop in some direction from its middle, or `out` studs further.
+function Rules.onLoop(loop: Loop, angle: number, out: number?): Vector3
+	local turn, far = math.rad(angle), Rules.loopReach(loop, angle) + (out or 0)
+	return Vector3.new(loop.x + math.sin(turn) * far, 0, loop.z - math.cos(turn) * far)
+end
+
+-- How far a spot is to the side of the line from a loop's middle through one of its passes.
+function Rules.besidePass(loop: Loop, pass: number, x: number, z: number): number
+	local dx, dz = x - loop.x, z - loop.z
+	local far, turn = math.sqrt(dx * dx + dz * dz), math.rad(pass)
+	return math.sqrt((math.sin(turn) * far - dx) ^ 2 + (-math.cos(turn) * far - dz) ^ 2)
 end
 
 -- The middle of one of Config.Places, at the height of its land.
 function Rules.placeAt(place: any): Vector3
-	local at = if place.angle
-		then Rules.onRing(place.angle, place.far)
-		else Vector3.new(place.x, 0, place.z)
-	return Vector3.new(at.X, Config.Lands[place.level].y, at.Z) -- a land for each level
+	return Vector3.new(place.x, Config.Lands[place.level].y, place.z) -- a land for each level
 end
 
 -- A danger mark on the ground: a circle, or with `wide` a fan (half its angle, in radians).
