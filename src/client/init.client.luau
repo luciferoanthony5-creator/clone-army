@@ -1,6 +1,7 @@
 --!strict
 -- Input, the guide arrow, and the reactions (sound, shake, numbers) to what the server reports.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -9,10 +10,15 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Paths = require(ReplicatedStorage.Shared.Paths)
+local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
+local Battle = require(script.Battle)
 local Hud = require(script.Hud)
+local PowerWindows = require(script.PowerWindows)
+local Show = require(script.Show)
 local Sounds = require(script.Sounds)
+local TestMenu = require(script.TestMenu)
 local Units = require(script.Units)
 
 local player = Players.LocalPlayer
@@ -28,34 +34,43 @@ local function rootPart(): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- Swinging --------------------------------------------------------------------------------
+-- Fighting --------------------------------------------------------------------------------
+-- The client shows an attack at once and tells the server, which decides what it hits.
+local style = "Sword" -- also when the state has not come yet
 local swungAt = 0
 local swings: { [Humanoid]: AnimationTrack } = {}
 
-local function swing()
+-- The player's body, when it may fight: alive, hands free, not in the middle of a film.
+local function fighter(): (BasePart?, Humanoid?)
 	local root = rootPart()
 	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if
 		not root
+		or root.Anchored
 		or not human
 		or human.Health <= 0
-		or os.clock() - swungAt < Config.Sword.cooldown
+		or (state and state.carrying)
 	then
-		return
+		return nil, nil
 	end
-	if state and state.carrying then
-		return
-	end
-	swungAt = os.clock()
-	local direction = root.CFrame.LookVector
-	local foe = Units.nearestFoe(root.Position.X, root.Position.Z, Config.Sword.range + 5, true)
-	if foe then -- turn toward the nearest guard, so it works the same with a thumb or a mouse
+	return root, human
+end
+
+-- Turns toward the nearest guard, so it works the same with a thumb or a mouse.
+local function aimAt(root: BasePart, reach: number): (Vector3, any)
+	local way = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+	local foe = Units.nearestFoe(root.Position.X, root.Position.Z, reach, true)
+	if foe then
 		local to = Vector3.new(foe.x - root.Position.X, 0, foe.z - root.Position.Z)
 		if to.Magnitude > 0.5 then
-			direction = to.Unit
-			root.CFrame = CFrame.lookAt(root.Position, root.Position + direction)
+			way = to.Unit
+			root.CFrame = CFrame.lookAt(root.Position, root.Position + way)
 		end
 	end
+	return way, foe
+end
+
+local function arms(human: Humanoid, speed: number)
 	local track = swings[human]
 	if not track then
 		local animation = Instance.new("Animation")
@@ -67,17 +82,138 @@ local function swing()
 		track.Priority = Enum.AnimationPriority.Action
 		swings[human] = track
 	end
-	track:Play(0.05, 1, 1.6)
-	Sounds.play("Swing")
-	act:FireServer("Swing", direction)
+	track:Play(0.05, 1, speed)
 end
+
+local function sizeOf(): number
+	return if player.Character then math.max(1, player.Character:GetScale()) else 1
+end
+
+local function swing()
+	local root, human = fighter()
+	local attack = Powers.Styles[style].attack
+	if not root or not human or os.clock() - swungAt < attack.cooldown then
+		return
+	end
+	swungAt = os.clock()
+	local way, foe = aimAt(root, attack.range + 5)
+	arms(human, 0.7 / attack.cooldown)
+	Show.attack(style, root, way, sizeOf(), foe and Ground.point(foe.x, foe.z, 3))
+	Sounds.play("Swing")
+	act:FireServer("Swing", way)
+end
+
+-- Pushes the player over the ground for a moment.
+local function rush(root: BasePart, way: Vector3, speed: number, seconds: number)
+	local till = os.clock() + seconds
+	local link: RBXScriptConnection
+	link = RunService.PreSimulation:Connect(function()
+		if os.clock() > till or root.Anchored or not root.Parent then
+			link:Disconnect()
+			if root.Parent and not root.Anchored then
+				root.AssemblyLinearVelocity = way * 20
+					+ Vector3.new(0, math.min(0, root.AssemblyLinearVelocity.Y), 0)
+			end
+			return
+		end
+		root.AssemblyLinearVelocity = way * speed + Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+	end)
+end
+
+-- Where the wizard's stars land: under the mouse, or on the nearest guard for a thumb or a gamepad.
+local function pointed(root: BasePart, way: Vector3, foe: any, reach: number): Vector3
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = UserInputService:GetMouseLocation()
+		local ray = workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)
+		local only = RaycastParams.new()
+		only.FilterType = Enum.RaycastFilterType.Include
+		only.FilterDescendantsInstances =
+			{ workspace.Terrain, workspace:FindFirstChild("Map") :: Instance }
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 700, only)
+		if hit then
+			return hit.Position
+		end
+	end
+	return if foe then Vector3.new(foe.x, 0, foe.z) else root.Position + way * reach * 0.6
+end
+
+local function press(slot: string)
+	local root, human = fighter()
+	if not root or not human then
+		return
+	end
+	local quick = player:GetAttribute("NoWait") == true -- a tester
+	if slot == "ult" then
+		if not Battle.full() then
+			Hud.say("Fight to fill it up!")
+			return
+		end
+		local way = aimAt(root, 60)
+		Battle.used("ult", 0)
+		act:FireServer("Ult", way)
+		return
+	elseif Battle.waiting(slot) and not quick then
+		return
+	end
+	if slot == "dash" then
+		local way = human.MoveDirection
+		way = if way.Magnitude > 0.1
+			then way.Unit
+			else (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+		rush(root, way, Powers.Dash.speed, Powers.Dash.seconds)
+		Units.puff(root.Position - Vector3.new(0, 2, 0), Color3.fromRGB(150, 245, 240), 7, 1.3)
+		Sounds.play("Swing")
+		Battle.used(slot, if quick then 0 else Powers.Dash.cooldown)
+		return
+	end
+	local index = if slot == "one" then 1 else 2
+	local move = Powers.Moves[Powers.Styles[style].moves[index]]
+	local way, foe = aimAt(root, move.reach or 40)
+	act:FireServer("Move", index, way, pointed(root, way, foe, move.reach or 40))
+	arms(human, 1.4)
+	if move.shape == "line" then
+		rush(root, way, move.long / 0.2, 0.2)
+	end
+	Battle.used(slot, if quick then 0 else move.cooldown)
+end
+Battle.onPress = press
+
+-- E is also the key of the prompts at home and at a cage, which come first.
+local prompts = 0
+ProximityPromptService.PromptShown:Connect(function()
+	prompts += 1
+end)
+ProximityPromptService.PromptHidden:Connect(function()
+	prompts = math.max(0, prompts - 1)
+end)
+local KEYS: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.Q] = "one",
+	[Enum.KeyCode.E] = "two",
+	[Enum.KeyCode.LeftShift] = "dash",
+	[Enum.KeyCode.R] = "ult",
+	[Enum.KeyCode.ButtonL2] = "one",
+	[Enum.KeyCode.ButtonB] = "two",
+	[Enum.KeyCode.ButtonL1] = "dash",
+	[Enum.KeyCode.ButtonR1] = "ult",
+}
 
 local held = false
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.B and RunService:IsStudio() then
+	local slot = KEYS[input.KeyCode]
+	if slot then
+		if input.KeyCode ~= Enum.KeyCode.E or prompts == 0 then
+			press(slot)
+		end
+	elseif input.KeyCode == Enum.KeyCode.G then
+		PowerWindows.toggleMoves()
+	elseif input.KeyCode == Enum.KeyCode.H then
+		PowerWindows.toggleBoxes()
+	elseif input.KeyCode == Enum.KeyCode.T and Config.isTest() then
+		TestMenu.toggle()
+	elseif input.KeyCode == Enum.KeyCode.B and RunService:IsStudio() then
 		(require(script.SoundBoard) :: any)()
 	elseif
 		input.UserInputType == Enum.UserInputType.MouseButton1
@@ -246,6 +382,15 @@ local FX: { [string]: (any) -> () } = {
 			Sounds.play("Clone", out.Position)
 		end
 	end,
+	Power = Battle.setPower,
+	Move = Show.move,
+	Ult = Show.ult,
+	Box = PowerWindows.opened,
+	TestHelp = TestMenu.help,
+	Picked = function(name)
+		Hud.say(name .. "!", GREEN)
+		Sounds.play("Upgraded")
+	end,
 	Upgraded = function(name)
 		Hud.say((Config.Upgrades :: any)[name].name .. "!", GREEN)
 		Sounds.play("Upgraded")
@@ -298,7 +443,7 @@ local FX: { [string]: (any) -> () } = {
 		Hud.banner(
 			"CAMP CLEARED!",
 			if data.unlocked
-				then `{data.unlocked} clones unlocked!  +{data.coins} coins`
+				then `{data.unlocked} unlocked!  +{data.coins} coins`
 				else `+{data.coins} coins. Grab the cage!`,
 			YELLOW
 		)
@@ -337,10 +482,16 @@ Wire.get("Fx").OnClientEvent:Connect(function(name: string, data: any)
 	end
 end)
 
+Show.film = Hud.film
+Show.shout = Hud.shout
+Show.shake = function(amount)
+	shake = math.max(shake, amount)
+end
 Hud.start()
 Units.start()
 Wire.get("State").OnClientEvent:Connect(function(now)
 	state = now
+	style = now.style
 	Hud.update(now)
 end)
 task.spawn(function()

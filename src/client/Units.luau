@@ -31,11 +31,13 @@ type View = {
 	bar: Frame?,
 	flash: number,
 	beast: Beasts.Beast?,
+	lift: { from: number, till: number, height: number }?, -- floating during a finishing move
 }
 
 local Units = {}
 local views: { [number]: View } = {}
 Units.views = views
+Units.hideClones = false -- during a film, so they do not stand before the camera
 
 local folder = Instance.new("Folder")
 folder.Name = "Units"
@@ -388,6 +390,35 @@ local function setBar(view: View)
 	(view.bar :: Frame).Size = UDim2.fromScale(math.clamp(view.hp, 0, 1), 1)
 end
 
+-- Guards near a spot float up between two moments (seconds from now), then drop.
+function Units.lift(at: Vector3, reach: number, height: number, from: number, till: number)
+	local now = os.clock()
+	for _, view in views do
+		if view.info.owner == 0 and not view.info.boss then
+			local far = math.sqrt((view.x - at.X) ^ 2 + (view.z - at.Z) ^ 2)
+			if far < reach then
+				view.lift = { from = now + from, till = now + till, height = height }
+			end
+		end
+	end
+end
+
+local function lifted(view: View): number
+	local lift = view.lift
+	if not lift then
+		return 0
+	end
+	local now = os.clock()
+	if now > lift.till + 0.3 then
+		view.lift = nil
+		return 0
+	elseif now > lift.till then
+		return lift.height * (1 - ((now - lift.till) / 0.3) ^ 2)
+	end
+	local share = math.clamp((now - lift.from) / 1.1, 0, 1)
+	return lift.height * share * share * (3 - 2 * share)
+end
+
 -- The closest unit of the other side, for facing, arrows and the player's aim.
 function Units.nearestFoe(x: number, z: number, within: number, mine: boolean): View?
 	local best, bestFar = nil, within
@@ -546,6 +577,7 @@ local function step(dt: number)
 		local root, model = view.root, view.model
 		if model and (root or view.beast) then
 			local near = (Vector3.new(view.x, eye.Y, view.z) - eye).Magnitude < VIEW_DISTANCE
+				and not (Units.hideClones and view.info.owner ~= 0)
 			if near ~= (model.Parent == folder) then
 				model.Parent = if near then folder else nil
 			end
@@ -582,7 +614,7 @@ local function step(dt: number)
 				table.insert(parts, root :: BasePart)
 				table.insert(
 					frames,
-					CFrame.new(Ground.point(view.x, view.z, (3 + bob) * scale))
+					CFrame.new(Ground.point(view.x, view.z, (3 + bob) * scale + lifted(view)))
 						* CFrame.Angles(0, view.angle, 0)
 						* CFrame.new(0, 0, squash)
 						* CFrame.Angles(squash * 0.6, 0, 0)

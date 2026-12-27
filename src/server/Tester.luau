@@ -1,0 +1,382 @@
+--!strict
+-- Tools for playtesters: every mechanic can be reached at once. The menu (client/TestMenu.luau) and
+-- the chat commands ("/coins 5000") both end in Tester.run. None of it exists in the live game:
+-- see Config.isTest.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Powers = require(ReplicatedStorage.Shared.Powers)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local Army = require(script.Parent.Army)
+local Camps = require(script.Parent.Camps)
+
+local Tester = {}
+local game_: any = nil -- what the main script lends: session, tell, muster, open, dress
+
+-- The key of a table a tester means: "rex" finds "Wind-Up Rex", "black" finds "BlackSun".
+local function find(list: { [any]: any }, word: string?): any
+	local wanted = string.gsub(string.lower(word or ""), "%W", "")
+	if wanted == "" then
+		return nil
+	end
+	for key, value in list do
+		for _, name in { key, value, if type(value) == "table" then value.name else nil } :: { any } do
+			if
+				type(name) == "string"
+				and string.find(string.gsub(string.lower(name), "%W", ""), wanted, 1, true)
+			then
+				return key
+			end
+		end
+	end
+	return nil
+end
+
+local function goTo(player: Player, at: Vector3, face: Vector3)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not character or not root then
+		return
+	end
+	Camps.drop(player)
+	root.Anchored = true -- until the ground there has loaded
+	character:PivotTo(CFrame.lookAlong(at + Vector3.new(0, 6, 0), face))
+	pcall(player.RequestStreamAroundAsync, player, at, 8)
+	task.wait(0.3)
+	root.Anchored = false
+	local leader = Army.leaders[player]
+	for _, unit in Army.units do -- the army comes along
+		if leader and unit.owner == player and not unit.working then
+			unit.x, unit.z = at.X + math.random(-6, 6), at.Z + math.random(-6, 6)
+			unit.target = nil
+		end
+	end
+end
+
+local function nearestCamp(player: Player, test: (Camps.Camp) -> boolean): Camps.Camp?
+	local leader = Army.leaders[player]
+	local best, least = nil, math.huge
+	for _, camp in Camps.list do
+		local far = Army.distance(camp.x, camp.z, leader.x, leader.z)
+		if test(camp) and far < least then
+			best, least = camp, far
+		end
+	end
+	return best
+end
+
+local function goCamp(player: Player, camp: Camps.Camp)
+	local outside = camp.frame * CFrame.new(0, 0, Rules.campRadius(camp.level) + 26)
+	goTo(player, outside.Position, outside.LookVector)
+end
+
+local function refreshClones(player: Player, session: any)
+	for id, unit in session.units do -- made again with their new strength
+		Army.remove(unit, "swap")
+		session.units[id] = nil
+	end
+	session.down = {}
+	game_.muster(player, session)
+end
+
+local function fillArmy(profile: Rules.Profile, mut: string)
+	local kinds = { "Brawler", "Archer", "Tank" }
+	profile.clones = {}
+	for index = 1, Rules.slots(profile, "army") + Rules.slots(profile, "work") do
+		Rules.addClone(profile, kinds[index % 3 + 1], mut)
+	end
+end
+
+type Command = { use: string, help: string, run: (Player, any, { string }) -> string? }
+local COMMANDS: { [string]: Command } = {
+	give = {
+		use = "/give all",
+		help = "everything at once",
+		run = function(player, session)
+			local profile: Rules.Profile = session.profile
+			profile.coins += 1000000
+			profile.best = #Config.Camps
+			for name, upgrade in Config.Upgrades :: any do
+				profile.levels[name] = upgrade.max
+			end
+			for name, ult in Powers.Ults do
+				if not ult.style then
+					profile.ults[name] = true
+				end
+			end
+			fillArmy(profile, "Galaxy")
+			refreshClones(player, session)
+			return "You have everything!"
+		end,
+	},
+	coins = {
+		use = "/coins 5000",
+		help = "adds coins",
+		run = function(_, session, words)
+			local amount = math.clamp(math.floor(tonumber(words[1]) or 10000), 0, 1e9)
+			session.profile.coins += amount
+			return `+{amount} coins`
+		end,
+	},
+	unlock = {
+		use = "/unlock",
+		help = "all clone types, styles and finishing moves",
+		run = function(_, session)
+			session.profile.best = #Config.Camps
+			for name, ult in Powers.Ults do
+				if not ult.style then
+					session.profile.ults[name] = true
+				end
+			end
+			return "Styles, clones and finishing moves unlocked"
+		end,
+	},
+	upgrades = {
+		use = "/upgrades 5",
+		help = "sets every upgrade to a level, or the most",
+		run = function(player, session, words)
+			for name, upgrade in Config.Upgrades :: any do
+				session.profile.levels[name] =
+					math.clamp(math.floor(tonumber(words[1]) or 99), 0, upgrade.max)
+			end
+			refreshClones(player, session)
+			return "Upgrades set"
+		end,
+	},
+	army = {
+		use = "/army lava",
+		help = "fills every place with clones of one mutation",
+		run = function(player, session, words)
+			local mut = find(Config.Mutations :: any, words[1]) or "Normal"
+			fillArmy(session.profile, mut)
+			refreshClones(player, session)
+			return `A full {mut} army`
+		end,
+	},
+	style = {
+		use = "/style wizard",
+		help = "sword, giant or wizard",
+		run = function(player, session, words)
+			local name = find(Powers.Styles, words[1])
+			if not name then
+				return nil
+			end
+			session.profile.best = math.max(session.profile.best, Powers.Styles[name].unlock)
+			session.profile.style = name
+			game_.dress(player, session)
+			return Powers.Styles[name].name
+		end,
+	},
+	ult = {
+		use = "/ult black sun",
+		help = "gives and picks a finishing move",
+		run = function(_, session, words)
+			local name = find(Powers.Ults, table.concat(words))
+			if not name then
+				return nil
+			end
+			session.profile.ults[name] = true
+			session.profile.ult = name
+			session.fight.power = 100
+			return Powers.Ults[name].name .. " is ready"
+		end,
+	},
+	power = {
+		use = "/power",
+		help = "fills the finishing move",
+		run = function(_, session)
+			session.fight.power = 100
+			return "Power is full"
+		end,
+	},
+	nowait = {
+		use = "/nowait",
+		help = "moves without waiting, power always full (again: off)",
+		run = function(player, session)
+			session.fight.quick = not session.fight.quick
+			player:SetAttribute("NoWait", session.fight.quick)
+			return if session.fight.quick then "No waiting: ON" else "No waiting: OFF"
+		end,
+	},
+	god = {
+		use = "/god",
+		help = "nothing hurts you (again: off)",
+		run = function(player, session)
+			session.fight.safe = not session.fight.safe
+			player:SetAttribute("God", session.fight.safe)
+			return if session.fight.safe then "Nothing hurts you: ON" else "Nothing hurts you: OFF"
+		end,
+	},
+	box = {
+		use = "/box 5",
+		help = "opens free loot boxes",
+		run = function(player, session, words)
+			for _ = 1, math.clamp(math.floor(tonumber(words[1]) or 1), 1, 10) do
+				game_.tell(player, "Box", Rules.openBox(session.profile, math.random()))
+			end
+			return ""
+		end,
+	},
+	cage = {
+		use = "/cage galaxy tank",
+		help = "opens a cage with any mutation and clone type",
+		run = function(player, session, words)
+			local mut = find(Config.Mutations :: any, words[1]) or "Golden"
+			local kind = find({ Brawler = true, Archer = true, Tank = true }, words[2]) or "Brawler"
+			game_.open(player, session, kind, mut)
+			return ""
+		end,
+	},
+	go = {
+		use = "/go 3",
+		help = "home, or the nearest guarded camp of a level",
+		run = function(player, session, words)
+			local level = tonumber(words[1])
+			if not level then
+				goTo(
+					player,
+					(session.homeAt * CFrame.new(0, 0, -6)).Position,
+					-session.homeAt.LookVector
+				)
+				return "Home"
+			end
+			local camp = nearestCamp(player, function(each)
+				return each.level == level and each.state == "guarded"
+			end) or nearestCamp(player, function(each)
+				return each.level == level
+			end)
+			if not camp then
+				return nil
+			end
+			if camp.state ~= "guarded" then
+				Camps.refill(camp)
+			end
+			goCamp(player, camp)
+			return `Level {level} camp`
+		end,
+	},
+	boss = {
+		use = "/boss rex",
+		help = "kaboom, gloop or rex: calls that boss and goes there",
+		run = function(player, _, words)
+			local which = find(Config.Beasts, words[1])
+			local camp = nearestCamp(player, function(each)
+				return each.beast ~= nil
+			end)
+			if not which or not camp then
+				return nil
+			end
+			Camps.refill(camp, which)
+			goCamp(player, camp)
+			return Config.Beasts[which] .. " is waiting"
+		end,
+	},
+	clear = {
+		use = "/clear",
+		help = "beats every guard of the nearest camp",
+		run = function(player)
+			local camp = nearestCamp(player, function(each)
+				return each.state == "guarded"
+			end)
+			if camp then
+				camp.fighters[player] = true
+				for _, unit in table.clone(Army.units) do
+					if unit.camp == camp then
+						Army.hurt(unit, math.huge, player)
+					end
+				end
+			end
+			return "Camp cleared"
+		end,
+	},
+	refill = {
+		use = "/refill",
+		help = "brings the guards of every camp back",
+		run = function()
+			for _, camp in Camps.list do
+				if camp.state ~= "guarded" then
+					Camps.refill(camp)
+				end
+			end
+			return "All camps are guarded again"
+		end,
+	},
+	reset = {
+		use = "/reset",
+		help = "starts over as a new player",
+		run = function(player, session)
+			Camps.drop(player)
+			local volume = session.profile.volume
+			for key, value in Rules.newProfile() :: any do
+				session.profile[key] = value
+			end
+			session.profile.volume = volume
+			game_.dress(player, session)
+			session.fight.power, session.fight.quick, session.fight.safe = 0, false, false
+			player:SetAttribute("NoWait", nil)
+			player:SetAttribute("God", nil)
+			refreshClones(player, session)
+			return "You are a new player"
+		end,
+	},
+}
+COMMANDS.commands = {
+	use = "/commands",
+	help = "this list",
+	run = function(player)
+		local lines = {}
+		for _, command in COMMANDS do
+			table.insert(lines, `{command.use}  -  {command.help}`)
+		end
+		table.sort(lines)
+		game_.tell(player, "TestHelp", lines)
+		return ""
+	end,
+}
+
+-- Runs one line, with or without its slash. Refuses everywhere but in a test version.
+function Tester.run(player: Player, session: any, line: string)
+	if not Config.isTest() then
+		return
+	end
+	local words = string.split(string.gsub(string.gsub(line, "^%s*/?", ""), "%s+", " "), " ")
+	local command = COMMANDS[string.lower(table.remove(words, 1) :: string)]
+	if not command then
+		game_.tell(player, "No", "Unknown command. Try /commands")
+		return
+	end
+	local answer = command.run(player, session, words)
+	session.dirty = true
+	if answer == nil then
+		game_.tell(player, "No", "Use it like this: " .. command.use)
+	elseif answer ~= "" then
+		game_.tell(player, "Say", answer)
+	end
+end
+
+function Tester.start(tools: any)
+	game_ = tools
+	if not Config.isTest() then
+		return
+	end
+	workspace:SetAttribute("TestVersion", true) -- shows the menu
+	local folder = Instance.new("Folder")
+	folder.Name = "TestCommands"
+	for name in COMMANDS do
+		local made = Instance.new("TextChatCommand")
+		made.Name = name
+		made.PrimaryAlias = "/" .. name
+		made.Triggered:Connect(function(source: TextSource, text: string)
+			local player = game:GetService("Players"):GetPlayerByUserId(source.UserId)
+			local session = player and tools.session(player)
+			if player and session then
+				Tester.run(player, session, text)
+			end
+		end)
+		made.Parent = folder
+	end
+	folder.Parent = TextChatService
+end
+
+return Tester

@@ -7,12 +7,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Army = require(script.Army)
 require(script.Beasts)
 local Camps = require(script.Camps)
 local Data = require(script.Data)
+local Fight = require(script.Fight)
+local Tester = require(script.Tester)
 local Valley = require(script.Valley)
 
 type Session = {
@@ -22,7 +25,7 @@ type Session = {
 	units: { [number]: Army.Unit }, -- by clone id
 	down: { [number]: number }, -- clone id -> when it is healed
 	dirty: boolean,
-	swungAt: number,
+	fight: Fight.State,
 	budget: number, -- requests left this second
 }
 
@@ -94,6 +97,11 @@ local function push(player: Player, session: Session)
 		goalLevel = level,
 		home = session.home.Name,
 		volume = profile.volume,
+		style = profile.style,
+		ult = profile.ult,
+		ults = profile.ults,
+		boxes = profile.boxes,
+		sure = Powers.Box.sure - profile.dry,
 	})
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -216,45 +224,12 @@ local function buyUpgrade(player: Player, session: Session, name: string)
 	tell(player, "Upgraded", name)
 end
 
-local function swing(player: Player, session: Session, direction: any)
-	local leader = Army.leaders[player]
-	if
-		typeof(direction) ~= "Vector3"
-		or direction ~= direction
-		or not leader.alive
-		or Camps.carriedBy(player)
-	then
-		return
-	end
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	local now = os.clock()
-	if
-		flat.Magnitude < 0.01
-		or flat.Magnitude > 1e6
-		or now - session.swungAt < Config.Sword.cooldown * 0.9
-	then
-		return
-	end
-	session.swungAt = now
-	flat = flat.Unit
-	local damage = Rules.swordDamage(session.profile)
-	local hits = {}
-	for _, unit in Army.inFront(player, flat.X, flat.Z, Config.Sword.range) do
-		if not unit.boss then
-			unit.x += flat.X * 2
-			unit.z += flat.Z * 2
-		end
-		table.insert(hits, { x = unit.x, z = unit.z, damage = damage, big = unit.boss })
-		Army.hurt(unit, damage, player)
-	end
-	if #hits > 0 then
-		tell(player, "Hits", hits)
-	end
-end
-
 local ORDERS = { follow = true, charge = true, retreat = true }
 
-local ACTIONS: { [string]: (Player, Session, any, any) -> () } = {
+local random = Random.new()
+local dressStyle: (Player, Session) -> ()
+
+local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 	Ready = function(player, session)
 		Army.sendAll(player)
 		session.dirty = true
@@ -301,7 +276,51 @@ local ACTIONS: { [string]: (Player, Session, any, any) -> () } = {
 			session.dirty = true
 		end
 	end,
-	Swing = swing,
+	Swing = function(player, session, direction)
+		Fight.swing(player, session.profile, session.fight, direction)
+	end,
+	Move = function(player, session, slot, direction, aim)
+		Fight.move(player, session.profile, session.fight, slot, direction, aim)
+	end,
+	Ult = function(player, session, direction)
+		Fight.ult(player, session.profile, session.fight, direction)
+	end,
+	Style = function(player, session, name)
+		if session.profile.style == name then
+			return
+		elseif Rules.hasStyle(session.profile, name) then
+			session.profile.style = name
+			session.fight.power = 0 -- no filling up with one style to finish with another
+			dressStyle(player, session)
+			session.dirty = true
+			tell(player, "Picked", Powers.Styles[name].name)
+		else
+			tell(player, "No", "Beat harder camps to unlock that style")
+		end
+	end,
+	PickUlt = function(player, session, name)
+		if Rules.hasUlt(session.profile, name) then
+			session.profile.ult = name
+			session.dirty = true
+			tell(player, "Picked", Powers.Ults[name].name)
+		else
+			tell(player, "No", "Find it in a loot box first")
+		end
+	end,
+	Box = function(player, session)
+		local found, problem = Rules.buyBox(session.profile, random:NextNumber())
+		if found then
+			session.dirty = true
+			tell(player, "Box", found)
+		else
+			tell(player, "No", problem)
+		end
+	end,
+	Test = function(player, session, line)
+		if type(line) == "string" and #line < 200 then
+			Tester.run(player, session, line)
+		end
+	end,
 	Volume = function(_, session, name, value)
 		Rules.setVolume(session.profile, name, value)
 	end,
@@ -310,12 +329,12 @@ local ACTIONS: { [string]: (Player, Session, any, any) -> () } = {
 	end,
 }
 
-act.OnServerEvent:Connect(function(player: Player, name: any, a: any, b: any)
+act.OnServerEvent:Connect(function(player: Player, name: any, a: any, b: any, c: any)
 	local session = sessions[player]
 	local action = if type(name) == "string" then ACTIONS[name] else nil
 	if session and action and session.budget > 0 then
 		session.budget -= 1
-		action(player, session, a, b)
+		action(player, session, a, b, c)
 	end
 end)
 
@@ -346,8 +365,9 @@ Army.onKnockedOut = function(unit, by)
 end
 
 Army.onPlayerHit = function(player, damage)
+	local session = sessions[player]
 	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if human then
+	if human and session and not Fight.isSafe(session.fight) then
 		human:TakeDamage(damage)
 		tell(player, "Hurt", damage)
 		Camps.carrierHit(player)
@@ -363,16 +383,24 @@ Camps.onCleared = function(camp, player)
 		session.profile.best = math.max(session.profile.best, camp.level)
 		session.dirty = true
 		local unlocked = nil
+		for _, style in Powers.Styles do
+			if first and style.unlock == camp.level then
+				unlocked = style.name
+			end
+		end
+		local clones = nil
 		for kind, info in Config.Kinds :: any do
 			if first and info.unlock == camp.level then
-				unlocked = kind
+				clones = kind .. " clones"
 			end
 		end
 		tell(player, "Cleared", {
 			level = camp.level,
 			coins = coins,
 			first = first,
-			unlocked = unlocked,
+			unlocked = if unlocked and clones
+				then `{unlocked} style and {clones}`
+				else unlocked or clones,
 			camp = camp.model.Name,
 		})
 	end
@@ -395,65 +423,181 @@ Camps.onDropped = function(camp, player)
 	end
 end
 
-local function deliver(player: Player, session: Session, camp: Camps.Camp)
-	local name = Camps.podName(camp)
-	local kind, mut = Camps.finish(camp)
-	session.profile.pods += 1
+-- A freed clone joins, or turns into coins where there is no room.
+local function openCage(player: Player, session: Session, kind: string, mut: string)
+	local mult = (Config.Mutations :: any)[mut].mult
 	local clone = Rules.addClone(session.profile, kind, mut)
 	local coins = 0
 	if not clone then -- no room: it is worth twice what selling it would bring
 		coins = Rules.sellValue({ id = 0, kind = kind, mut = mut, job = "army" }) * 2
 		session.profile.coins += coins
 	end
-	muster(player, session, Vector3.new(Army.leaders[player].x, 0, Army.leaders[player].z))
+	local leader = Army.leaders[player]
+	muster(player, session, Vector3.new(leader.x, 0, leader.z))
 	fx:FireAllClients("Opened", {
 		user = player.UserId,
-		name = name,
+		name = if mult == 1 then kind else `{mut} {kind} x{mult}`,
 		mut = mut,
 		coins = coins,
-		x = Army.leaders[player].x,
-		z = Army.leaders[player].z,
+		x = leader.x,
+		z = leader.z,
 	})
 end
 
-local function giveSword(character: Model)
-	local hand = (
+local function deliver(player: Player, session: Session, camp: Camps.Camp)
+	local kind, mut = Camps.finish(camp)
+	session.profile.pods += 1
+	openCage(player, session, kind, mut)
+end
+
+-- What a fighting style looks like on the player: a sword, golden fists, or a hat and a star staff.
+local function giveGear(character: Model, style: string)
+	local old = character:FindFirstChild("Gear")
+	if old then
+		old:Destroy()
+	end
+	local right = (
 		character:WaitForChild("RightHand", 5) or character:FindFirstChild("Right Arm")
 	) :: BasePart?
-	if not hand then
+	local left = (
+		character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")
+	) :: BasePart?
+	local head = character:FindFirstChild("Head") :: BasePart?
+	if not right or not left or not head then
 		return
 	end
-	local sword = Instance.new("Model")
-	sword.Name = "Sword"
-	local function piece(size: Vector3, at: CFrame, color: Color3, material: Enum.Material)
+	local gear = Instance.new("Model")
+	gear.Name = "Gear"
+	local rgb, M = Color3.fromRGB, Enum.Material
+	local function piece(
+		on: BasePart,
+		size: Vector3,
+		at: CFrame,
+		color: Color3,
+		material: Enum.Material,
+		shape: Enum.PartType?
+	)
 		local made = Instance.new("Part")
 		made.Size, made.Color, made.Material = size, color, material
+		made.Shape = shape or Enum.PartType.Block
 		made.CanCollide, made.CanQuery, made.CanTouch, made.Massless = false, false, false, true
-		made.CFrame = (hand :: BasePart).CFrame * at
+		made.CFrame = on.CFrame * at
 		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = hand, made
+		weld.Part0, weld.Part1 = on, made
 		weld.Parent = made
-		made.Parent = sword
+		made.Parent = gear
 	end
-	piece(
-		Vector3.new(0.35, 0.35, 1.2),
-		CFrame.new(0, -0.3, 0),
-		Color3.fromRGB(96, 62, 40),
-		Enum.Material.Wood
-	)
-	piece(
-		Vector3.new(1.3, 0.3, 0.35),
-		CFrame.new(0, -0.3, -0.7),
-		Color3.fromRGB(250, 200, 60),
-		Enum.Material.Metal
-	)
-	piece(
-		Vector3.new(0.55, 0.18, 3.6),
-		CFrame.new(0, -0.3, -2.6),
-		Color3.fromRGB(225, 232, 240),
-		Enum.Material.Metal
-	)
-	sword.Parent = character
+	-- an R6 arm reaches down to its hand; an R15 hand is one already
+	local low = CFrame.new(0, if right.Name == "RightHand" then -0.1 else -0.8, 0)
+	local up = CFrame.Angles(0, 0, math.pi / 2)
+	if style == "Giant" then
+		for _, hand in { right, left } do
+			piece(hand, Vector3.new(1.9, 1.7, 1.9), low, rgb(255, 200, 50), M.SmoothPlastic)
+			piece(
+				hand,
+				Vector3.new(2.1, 0.5, 2.1),
+				low * CFrame.new(0, 0.9, 0),
+				rgb(70, 170, 70),
+				M.SmoothPlastic
+			)
+			for finger = -1, 1 do
+				piece(
+					hand,
+					Vector3.new(0.45, 0.8, 0.5),
+					low * CFrame.new(finger * 0.58, -0.35, -1),
+					rgb(255, 222, 110),
+					M.SmoothPlastic
+				)
+			end
+		end
+	elseif style == "Wizard" then
+		local violet, gold = rgb(84, 48, 190), rgb(255, 216, 70)
+		piece(
+			right,
+			Vector3.new(0.3, 0.3, 5.4),
+			low * CFrame.new(0, 0, -0.4),
+			rgb(110, 70, 44),
+			M.Wood
+		)
+		piece(
+			right,
+			Vector3.new(1.3, 1.3, 1.3),
+			low * CFrame.new(0, 0, -3.5),
+			rgb(235, 248, 255),
+			M.Neon,
+			Enum.PartType.Ball
+		)
+		local top = head.Size.Y / 2
+		piece(
+			head,
+			Vector3.new(0.18, 2.9, 2.9),
+			CFrame.new(0, top + 0.05, 0) * up,
+			violet,
+			M.Fabric,
+			Enum.PartType.Cylinder
+		)
+		piece(
+			head,
+			Vector3.new(0.35, 1.75, 1.75),
+			CFrame.new(0, top + 0.3, 0) * up,
+			gold,
+			M.SmoothPlastic,
+			Enum.PartType.Cylinder
+		)
+		for ring = 0, 4 do
+			piece(
+				head,
+				Vector3.new(0.5, 1.6 - ring * 0.32, 1.6 - ring * 0.32),
+				CFrame.new(0, top + 0.65 + ring * 0.46, ring * ring * 0.05) * up,
+				violet:Lerp(rgb(140, 90, 255), ring / 5),
+				M.Fabric,
+				Enum.PartType.Cylinder
+			)
+		end
+	else
+		piece(
+			right,
+			Vector3.new(0.35, 0.35, 1.2),
+			low * CFrame.new(0, -0.2, 0),
+			rgb(96, 62, 40),
+			M.Wood
+		)
+		piece(
+			right,
+			Vector3.new(1.3, 0.3, 0.35),
+			low * CFrame.new(0, -0.2, -0.7),
+			rgb(250, 200, 60),
+			M.Metal
+		)
+		piece(
+			right,
+			Vector3.new(0.55, 0.18, 3.6),
+			low * CFrame.new(0, -0.2, -2.6),
+			rgb(225, 232, 240),
+			M.Metal
+		)
+		piece(
+			right,
+			Vector3.new(0.2, 0.22, 3.2),
+			low * CFrame.new(0, -0.2, -2.5),
+			rgb(255, 150, 205),
+			M.Neon
+		)
+	end
+	gear.Parent = character
+end
+
+-- Puts on the chosen style, at normal size.
+dressStyle = function(player: Player, session: Session)
+	local character = player.Character
+	if character and character.Parent then
+		session.fight.grow = 0
+		if session.fight.size ~= 1 then
+			session.fight.size = 1
+			character:ScaleTo(1)
+		end
+		giveGear(character, session.profile.style)
+	end
 end
 
 local function onCharacter(player: Player, character: Model)
@@ -462,13 +606,15 @@ local function onCharacter(player: Player, character: Model)
 	if not session or not human then
 		return
 	end
+	session.fight.size, session.fight.grow = 1, 0
+	player.DevEnableMouseLock = false -- Shift is the dash
 	human.WalkSpeed = Config.WalkSpeed
 	human.MaxSlopeAngle = Config.SteepestWalk
 	task.wait()
 	local start = session.home:FindFirstChild("Start") :: BasePart
 	character:PivotTo(start.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.pi, 0))
 	task.spawn(pcall, player.RequestStreamAroundAsync, player, start.Position, 5) -- the home loads first
-	giveSword(character)
+	giveGear(character, session.profile.style)
 	human.Died:Connect(function()
 		Camps.drop(player)
 	end)
@@ -495,7 +641,7 @@ local function join(player: Player)
 		units = {},
 		down = {},
 		dirty = true,
-		swungAt = 0,
+		fight = Fight.new(),
 		budget = 40,
 	}
 	Army.leaders[player] = {
@@ -592,6 +738,15 @@ for index = 1, #Config.Homes do
 	end
 end
 Camps.start()
+Tester.start({
+	session = function(player: Player): any
+		return sessions[player]
+	end,
+	tell = tell,
+	muster = muster,
+	open = openCage,
+	dress = dressStyle,
+})
 Players.RespawnTime = 3
 Players.PlayerAdded:Connect(join)
 Players.PlayerRemoving:Connect(leave)
@@ -639,6 +794,7 @@ while true do
 		if paced then
 			setPace(player)
 		end
+		Fight.step(player, session.profile, session.fight, dt)
 		local camp = Camps.carriedBy(player)
 		if camp and atHome(player, session, 0) then
 			deliver(player, session, camp)

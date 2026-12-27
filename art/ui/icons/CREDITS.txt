@@ -16,3 +16,11 @@ meteor.png: "burning-meteor" by lorc, game-icons.net, CC BY 3.0, recoloured
 dash.png: "fire-dash" by lorc, game-icons.net, CC BY 3.0, recoloured
 crown.png: "crown" by lorc, game-icons.net, CC BY 3.0, recoloured
 slam.png: "meteor-impact" by lorc, game-icons.net, CC BY 3.0, recoloured
+box.png: "present" by delapouite, game-icons.net, CC BY 3.0, recoloured
+bubbles.png: "bubbles" by lorc, game-icons.net, CC BY 3.0, recoloured
+candy.png: "candy-canes" by delapouite, game-icons.net, CC BY 3.0, recoloured
+drum.png: "drum" by delapouite, game-icons.net, CC BY 3.0, recoloured
+eclipse.png: "eclipse-flare" by lorc, game-icons.net, CC BY 3.0, recoloured
+wave.png: "wave-crest" by lorc, game-icons.net, CC BY 3.0, recoloured
+flask.png: "bubbling-flask" by lorc, game-icons.net, CC BY 3.0, recoloured
+star.png: "falling-star" by delapouite, game-icons.net, CC BY 3.0, recoloured

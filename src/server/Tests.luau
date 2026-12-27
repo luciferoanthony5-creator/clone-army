@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Paths = require(ReplicatedStorage.Shared.Paths)
+local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 
@@ -115,6 +116,51 @@ local CASES: { [string]: () -> () } = {
 		profile.volume = nil :: any
 		Rules.repair(profile)
 		check(profile.volume.Music == 1 and profile.volume.Effects == 1)
+	end,
+	["boxes cost coins, keep to their odds and never go dry for long"] = function()
+		local profile = Rules.newProfile()
+		check(not Rules.buyBox(profile, 0) and profile.coins == Config.StartCoins)
+		profile.coins = 1e7
+		local total, seen, tries = 0, {}, 20000
+		for _, each in Rules.boxOdds() do
+			total += each.chance
+			check(not Powers.Ults[each.name].style, each.name)
+		end
+		check(math.abs(total - 100) < 1e-6, "odds add up to " .. total)
+		for try = 1, tries do -- evenly spread rolls find each one as often as promised
+			profile.dry = 0
+			local got = check(Rules.buyBox(profile, (try - 0.5) / tries))
+			seen[got.ult] = (seen[got.ult] or 0) + 1
+			check(got.back == if got.new then 0 else Powers.Box.back)
+		end
+		for _, each in Rules.boxOdds() do
+			check(math.abs(seen[each.name] / tries * 100 - each.chance) < 0.1, each.name)
+		end
+		check(profile.coins >= 0 and Powers.Box.back < Powers.Box.price)
+		local unlucky = Rules.newProfile() -- always the same roll, yet it finds everything
+		for _ = 1, #Rules.boxOdds() * Powers.Box.sure do
+			Rules.openBox(unlucky, 0)
+		end
+		for _, each in Rules.boxOdds() do
+			check(unlucky.ults[each.name], each.name)
+		end
+	end,
+	["styles and finishing moves unlock, and a save cannot hold what it has not"] = function()
+		local profile = Rules.newProfile()
+		check(Rules.hasStyle(profile, "Sword") and not Rules.hasStyle(profile, "Giant"))
+		check(Rules.hasUlt(profile, "SkyCut") and not Rules.hasUlt(profile, "BlackSun"))
+		check(not Rules.hasStyle(profile, 3) and not Rules.hasUlt(profile, "Nope"))
+		profile.style, profile.ult = "Wizard", "BlackSun"
+		Rules.repair(profile)
+		check(profile.style == "Sword" and profile.ult == "SkyCut")
+		profile.best, profile.ults = 3, { BlackSun = true }
+		profile.style, profile.ult = "Wizard", "BlackSun"
+		Rules.repair(profile)
+		check(profile.style == "Wizard" and profile.ult == "BlackSun")
+		check(Rules.hasUlt(profile, "GiantYou") and Rules.hasUlt(profile, "StarFall"))
+		for name, style in Powers.Styles do
+			check(#style.moves == 2 and Powers.Moves[style.moves[1]], name)
+		end
 	end,
 	["the goal walks through the loop"] = function()
 		local profile = Rules.newProfile()

@@ -9,7 +9,8 @@ local Wire = {}
 -- client -> server
 --   Act: ("Ready") | ("Clone", kind) | ("Upgrade", name) | ("Job", id, job) | ("Sell", id)
 --        | ("Order", "follow"|"charge"|"retreat") | ("Swing", direction) | ("Drop")
---        | ("Volume", "Music"|"Effects", 0 to 1)
+--        | ("Volume", "Music"|"Effects", 0 to 1) | ("Move", 1|2, direction, aim) | ("Ult", direction)
+--        | ("Style", name) | ("PickUlt", name) | ("Box") | ("Test", command) (test versions only)
 -- server -> client
 --   State: (profile summary)       Units: (added: {info})      Gone: (id, why)
 --   Fx: (name, data)               Move (unreliable): buffer

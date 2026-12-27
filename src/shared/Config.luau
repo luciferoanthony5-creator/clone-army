@@ -4,6 +4,13 @@ local Island = require(script.Parent.Island)
 
 local Config = {}
 
+-- Test versions are Studio and every place but the live one, such as a private copy published for
+-- playtesters. Only those have the tester menu and commands, and they keep their own saves.
+Config.LivePlace = 109896577977666
+function Config.isTest(): boolean
+	return game:GetService("RunService"):IsStudio() or game.PlaceId ~= Config.LivePlace
+end
+
 Config.StartCoins = 60 -- exactly three clones
 
 -- Clone types. Same income for all; type only decides how a clone fights.

@@ -1,6 +1,7 @@
 --!strict
 -- Pure rules: no instances, no services. Everything here is covered by server/Tests.luau.
 local Config = require(script.Parent.Config)
+local Powers = require(script.Parent.Powers)
 
 export type Clone = { id: number, kind: string, mut: string, job: string }
 export type Profile = {
@@ -11,6 +12,11 @@ export type Profile = {
 	best: number, -- highest camp level cleared
 	pods: number, -- pods carried home
 	volume: { [string]: number }, -- the Music and Effects sliders, 0 to 1
+	style: string, -- a key of Powers.Styles
+	ult: string, -- the chosen finishing move
+	ults: { [string]: boolean }, -- finishing moves out of boxes
+	boxes: number, -- opened
+	dry: number, -- boxes in a row without anything new
 }
 
 local Rules = {}
@@ -24,6 +30,11 @@ function Rules.newProfile(): Profile
 		best = 0,
 		pods = 0,
 		volume = { Music = 1, Effects = 1 },
+		style = "Sword",
+		ult = "SkyCut",
+		ults = {},
+		boxes = 0,
+		dry = 0,
 	}
 end
 
@@ -40,6 +51,15 @@ function Rules.repair(profile: Profile)
 		for name in profile.volume do
 			Rules.setVolume(profile, name, saved[name])
 		end
+	end
+	profile.ults = if type(profile.ults) == "table" then profile.ults else {}
+	profile.boxes = math.max(0, tonumber(profile.boxes) or 0)
+	profile.dry = math.max(0, tonumber(profile.dry) or 0)
+	if not Rules.hasStyle(profile, profile.style) then
+		profile.style = "Sword"
+	end
+	if not Rules.hasUlt(profile, profile.ult) then
+		profile.ult = "SkyCut"
 	end
 	for _, clone in profile.clones do
 		if not (Config.Kinds :: any)[clone.kind] then
@@ -212,6 +232,81 @@ end
 
 function Rules.swordDamage(profile: Profile): number
 	return Config.Sword.damage + Config.Sword.step * profile.levels.Sword
+end
+
+-- Styles, finishing moves and boxes ---------------------------------------------------------
+
+function Rules.hasStyle(profile: Profile, name: any): boolean
+	local style = if type(name) == "string" then Powers.Styles[name] else nil
+	return style ~= nil and profile.best >= style.unlock
+end
+
+function Rules.hasUlt(profile: Profile, name: any): boolean
+	local ult = if type(name) == "string" then Powers.Ults[name] else nil
+	if not ult then
+		return false
+	end
+	return profile.ults[name] == true or (ult.style ~= nil and Rules.hasStyle(profile, ult.style))
+end
+
+-- The finishing moves a box can hold, in order, and each one's chance out of 100.
+function Rules.boxOdds(): { { name: string, chance: number } }
+	local inside, total = {}, {}
+	for name, ult in Powers.Ults do
+		if not ult.style then
+			table.insert(inside, name)
+			total[ult.rarity] = (total[ult.rarity] or 0) + 1
+		end
+	end
+	table.sort(inside, function(a, b)
+		return Powers.Ults[a].order < Powers.Ults[b].order
+	end)
+	local odds = {}
+	for _, name in inside do
+		local rarity = Powers.Ults[name].rarity
+		table.insert(odds, { name = name, chance = Powers.Rarity[rarity].chance / total[rarity] })
+	end
+	return odds
+end
+
+-- Opens a box without asking for coins. `roll` is a random number from 0 up to 1.
+function Rules.openBox(profile: Profile, roll: number): { ult: string, new: boolean, back: number }
+	local odds, total = Rules.boxOdds(), 0
+	if profile.dry >= Powers.Box.sure - 1 then -- this one is new for certain, if any are left
+		local fresh = {}
+		for _, each in odds do
+			if not profile.ults[each.name] then
+				table.insert(fresh, each)
+			end
+		end
+		odds = if #fresh > 0 then fresh else odds
+	end
+	for _, each in odds do
+		total += each.chance
+	end
+	local found, left = odds[#odds].name, roll * total
+	for _, each in odds do
+		left -= each.chance
+		if left < 0 then
+			found = each.name
+			break
+		end
+	end
+	local new = not profile.ults[found]
+	profile.boxes += 1
+	profile.dry = if new then 0 else profile.dry + 1
+	profile.ults[found] = true
+	local back = if new then 0 else Powers.Box.back
+	profile.coins += back
+	return { ult = found, new = new, back = back }
+end
+
+function Rules.buyBox(profile: Profile, roll: number): (any, string?)
+	if profile.coins < Powers.Box.price then
+		return nil, `You need {Powers.Box.price} coins`
+	end
+	profile.coins -= Powers.Box.price
+	return Rules.openBox(profile, roll)
 end
 
 function Rules.campRadius(level: number): number

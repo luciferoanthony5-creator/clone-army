@@ -230,6 +230,22 @@ function Camps.fill(camp: Camp)
 	Camps.setState(camp, "guarded")
 end
 
+-- Sends the guards away and fills the camp again. `beast`: which boss it gets, for testers.
+function Camps.refill(camp: Camp, beast: number?)
+	if camp.carrier then
+		Camps.drop(camp.carrier)
+	end
+	for _, unit in table.clone(Army.units) do
+		if unit.camp == camp then
+			Army.remove(unit, "swap")
+		end
+	end
+	if beast then
+		camp.beast = beast - 1
+	end
+	Camps.fill(camp)
+end
+
 function Camps.start()
 	for _, model in (Valley.get():FindFirstChild("Camps") :: Instance):GetChildren() do
 		local at = (model :: Model):GetPivot()

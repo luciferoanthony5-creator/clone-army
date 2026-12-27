@@ -8,7 +8,10 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Wire = require(ReplicatedStorage.Shared.Wire)
+local Battle = require(script.Parent.Battle)
+local PowerWindows = require(script.Parent.PowerWindows)
 local Sounds = require(script.Parent.Sounds)
+local TestMenu = require(script.Parent.TestMenu)
 local Theme = require(script.Parent.Theme)
 
 local Hud = {}
@@ -501,6 +504,9 @@ function Hud.update(now: any)
 		coins.TextColor3 = Color.Coin
 		TweenService:Create(coins, TweenInfo.new(0.5), { TextColor3 = Color.Text }):Play()
 	end
+	Battle.set(now.style, now.ult)
+	Battle.show(not now.carrying)
+	PowerWindows.update(now)
 	drawArmy()
 end
 
@@ -525,10 +531,22 @@ local function makeScreen(touch: boolean)
 		Hud.toggle()
 	end)
 	Theme.edge(army, Theme.Pair.Cyan)
-	local sound, soundSlot = Theme.hudButton(rail, "speaker", "Sound", 2, function()
-		Hud.toggleSound()
-	end)
-	Theme.edge(sound, Theme.Pair.Violet)
+	local slots = { armySlot }
+	for order, each in
+		{
+			{ "slashes", "Moves", PowerWindows.toggleMoves, Theme.Pair.Red },
+			{ "box", "Boxes", PowerWindows.toggleBoxes, Theme.Pair.Gold },
+			{ "speaker", "Sound", Hud.toggleSound, Theme.Pair.Violet },
+			{ "flask", "Test", TestMenu.toggle, Theme.Pair.Green },
+		} :: { any }
+	do
+		if each[2] == "Test" and not Config.isTest() then
+			continue
+		end
+		local made, slot = Theme.hudButton(rail, each[1], each[2], order + 1, each[3])
+		Theme.edge(made, each[4])
+		table.insert(slots, slot)
+	end
 
 	-- the goal, with the messages under it
 	local top = new("Frame", gui, {
@@ -575,12 +593,13 @@ local function makeScreen(touch: boolean)
 	})
 	new("UIListLayout", messages, { SortOrder = Enum.SortOrder.LayoutOrder })
 
-	-- orders: bottom middle on a computer, above the jump button on a touch screen
+	-- orders: bottom left on a computer; on a touch screen under the other buttons at the left,
+	-- because the right thumb has the battle buttons
 	local bottom = new("Frame", gui, {
 		Name = "Orders",
 		BackgroundTransparency = 1,
 		AutomaticSize = Enum.AutomaticSize.XY,
-		AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0.5, 1),
+		AnchorPoint = if touch then Vector2.zero else Vector2.new(0, 1),
 	})
 	Theme.fits(bottom)
 	new("UIListLayout", bottom, {
@@ -675,22 +694,22 @@ local function makeScreen(touch: boolean)
 		railList.FillDirection = if compact
 			then Enum.FillDirection.Horizontal
 			else Enum.FillDirection.Vertical
-		armySlot.Size = UDim2.fromOffset(if compact then 56 else 64, if compact then 56 else 64)
-		soundSlot.Size = armySlot.Size
-		top.Position = UDim2.new(0.5, if compact then 60 else 0, 0, edge)
+		for _, slot in slots do
+			slot.Size = UDim2.fromOffset(if compact then 50 else 64, if compact then 50 else 64)
+		end
+		top.Position = UDim2.new(0.5, 0, 0, edge)
 		small.Visible = not compact
 		goal.Position = UDim2.fromOffset(0, if compact then 11 else 27)
 		goal.TextSize = if compact then 16 else 18
 		fitText()
 		for _, order in orders do
 			order.Parent.Size = if compact
-				then UDim2.fromOffset(62, 54)
+				then UDim2.fromOffset(56, 50)
 				else UDim2.fromOffset(92, 68)
 		end
-		-- a phone's jump button is 90 pixels tall with its margin, a tablet's 210
-		bottom.Position = if not touch
-			then UDim2.new(0.5, 0, 1, -16)
-			else UDim2.new(1, -16, 1, if compact then -112 else -224)
+		if not touch then
+			bottom.Position = UDim2.new(0, 16, 1, -16)
+		end
 		carryBar.Position = if touch
 			then UDim2.new(0.5, if compact then -20 else 0, 1, -12) -- clear of the hit button
 			else UDim2.new(0.5, 0, 1, -16 - 76 * scale)
@@ -701,17 +720,56 @@ local function makeScreen(touch: boolean)
 				else UDim2.new(1, -196, 1, -100)
 		end
 	end)
-	-- the buttons keep clear of the coins however long the number gets
+	-- everything at the left stacks up under the coins
 	local function placeRail()
 		local at, size = purse.AbsolutePosition - gui.AbsolutePosition, purse.AbsoluteSize
-		rail.Position = if railList.FillDirection == Enum.FillDirection.Horizontal
-			then UDim2.fromOffset(at.X + size.X + 8, at.Y)
-			else UDim2.fromOffset(at.X, at.Y + size.Y + 8)
+		local gap = if railList.FillDirection == Enum.FillDirection.Horizontal then 6 else 8
+		rail.Position = UDim2.fromOffset(at.X, at.Y + size.Y + gap)
+		if touch then
+			bottom.Position = UDim2.fromOffset(at.X, at.Y + size.Y + gap * 2 + rail.AbsoluteSize.Y)
+		end
 	end
-	purse:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeRail)
+	for _, each in { purse, rail } do
+		each:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeRail)
+	end
 	purse:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeRail)
 	railList:GetPropertyChangedSignal("FillDirection"):Connect(placeRail)
 	placeRail()
+	Battle.start(gui, touch)
+end
+
+-- During a finishing move only its name is on the screen.
+function Hud.film(on: boolean)
+	gui.Enabled = not on
+end
+
+function Hud.shout(words: string, color: Color3)
+	local screen = new("ScreenGui", Players.LocalPlayer:WaitForChild("PlayerGui"), {
+		Name = "Shout",
+		IgnoreGuiInset = true,
+		ResetOnSpawn = false,
+		DisplayOrder = 20,
+	})
+	for _, y in { 0, 1 } do -- film bars
+		local bar = new("Frame", screen, {
+			BackgroundColor3 = Color3.new(),
+			AnchorPoint = Vector2.new(0, y),
+			Position = UDim2.fromScale(0, y),
+			Size = UDim2.fromScale(1, 0),
+		})
+		TweenService:Create(bar, TweenInfo.new(0.25), { Size = UDim2.fromScale(1, 0.09) }):Play()
+	end
+	local label = text(screen, words, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.89),
+		Size = UDim2.fromScale(0.8, 0.17),
+		TextColor3 = color,
+	})
+	local stroke = label:FindFirstChildOfClass("UIStroke")
+	stroke.Thickness = 5
+	local scale = new("UIScale", label, { Scale = 2.6 })
+	TweenService:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	task.delay(2.75, screen.Destroy, screen)
 end
 
 function Hud.start()
@@ -723,6 +781,10 @@ function Hud.start()
 	makeScreen(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 	makeArmyWindow()
 	makeSoundWindow()
+	PowerWindows.start()
+	if Config.isTest() then
+		TestMenu.start()
+	end
 end
 
 function Hud.toggleSound()

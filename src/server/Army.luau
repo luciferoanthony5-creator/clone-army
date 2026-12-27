@@ -432,6 +432,17 @@ function Army.step(dt: number)
 	send(os.clock())
 end
 
+-- The guards for whom `test` holds; it gets their place and how much wider than a person they are.
+function Army.inside(test: (number, number, number) -> boolean): { Unit }
+	local found = {}
+	for _, unit in Army.units do
+		if not unit.owner and test(unit.x, unit.z, (unit.scale - 1) * 3) then
+			table.insert(found, unit)
+		end
+	end
+	return found
+end
+
 -- Whether a guard is near a player, or still running after them.
 function Army.danger(player: Player, within: number): (boolean, boolean)
 	local leader, near = Army.leaders[player], false

@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Rules = require(ReplicatedStorage.Shared.Rules)
+local Vfx = require(script.Parent.Vfx)
 
 type Node = { parent: Node?, rest: CFrame, turn: CFrame, now: CFrame }
 type Look = {
@@ -53,21 +54,8 @@ local LOOKS: { [string]: Look } = {
 local TOYS = { rgb(255, 92, 82), rgb(63, 182, 201), rgb(255, 200, 61), rgb(126, 211, 90) }
 
 local Beasts = {}
-local PLASTIC, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
-local effects = Instance.new("Folder")
-effects.Name = "BeastEffects"
-effects.Parent = workspace
-
-local function plain(class: string, size: Vector3, color: Color3, material: Enum.Material?): any
-	local made: any = Instance.new(class)
-	made.Size = size
-	made.Color = color
-	made.Material = material or PLASTIC
-	made.TopSurface, made.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	made.Anchored, made.CanCollide, made.CanQuery, made.CanTouch = true, false, false, false
-	return made
-end
-
+local PLASTIC = Enum.Material.SmoothPlastic
+local plain, tween, effect, ring, burst = Vfx.plain, Vfx.tween, Vfx.effect, Vfx.ring, Vfx.burst
 -- Building --------------------------------------------------------------------------------
 
 function Beasts.build(name: string): Beast
@@ -302,51 +290,6 @@ end
 
 -- The show --------------------------------------------------------------------------------
 
-local function tween(
-	part: BasePart,
-	seconds: number,
-	goal: any,
-	style: Enum.EasingStyle?,
-	way: Enum.EasingDirection?
-)
-	TweenService:Create(
-		part,
-		TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, way or Enum.EasingDirection.Out),
-		goal
-	):Play()
-end
-
-local function effect(
-	class: string,
-	size: Vector3,
-	at: CFrame,
-	color: Color3,
-	seconds: number,
-	see: number?
-): any
-	local part = plain(class, size, color, NEON)
-	part.CFrame = at
-	part.Transparency = see or 0
-	part.CastShadow = false
-	part.Parent = effects
-	task.delay(seconds, part.Destroy, part)
-	return part
-end
-
--- A flat ring on the ground, of short bars.
-local function ring(at: Vector3, r: number, thick: number, color: Color3, seconds: number): { Part }
-	local bars = {}
-	local count = math.clamp(math.floor(r * 1.4), 14, 30)
-	for index = 1, count do
-		local turn = CFrame.Angles(0, index / count * math.pi * 2, 0)
-		local size = Vector3.new(math.pi * 2 * r / count * 0.86, 0.25, thick)
-		local bar =
-			effect("Part", size, CFrame.new(at) * turn * CFrame.new(0, 0, r), color, seconds)
-		table.insert(bars, bar)
-	end
-	return bars
-end
-
 local function warn(look: Look, mark: Rules.Mark, seconds: number)
 	local at = Ground.point(mark.x, mark.z, 0.35)
 	local red = Color3.fromRGB(255, 60, 50)
@@ -418,104 +361,6 @@ local function darken(seconds: number, tint: Color3)
 		local clear = { Brightness = 0, Contrast = 0, TintColor = Color3.new(1, 1, 1) }
 		TweenService:Create(shade :: any, TweenInfo.new(0.5), clear):Play()
 	end)
-end
-
--- Jagged cracks of light that run out over the ground.
-local function cracks(look: Look, at: Vector3, r: number, count: number)
-	for index = 1, count do
-		local angle = (index + math.random() * 0.5) / count * math.pi * 2
-		local from = at
-		for step = 1, 4 do
-			angle += (math.random() - 0.5) * 0.9
-			local to = from + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (r / 4)
-			to = Ground.point(to.X, to.Z, 0.3)
-			local start, goal = from, to
-			task.delay(step * 0.03, function()
-				local way = goal - start
-				local bar = effect(
-					"Part",
-					Vector3.new(0.9 - step * 0.15, 0.2, way.Magnitude + 0.3),
-					CFrame.lookAt((start + goal) / 2, goal),
-					if step < 3 then look.hot else look.glow,
-					1.5
-				)
-				task.delay(
-					0.7,
-					tween,
-					bar,
-					0.7,
-					{ Transparency = 1, Size = bar.Size * Vector3.new(0.1, 1, 1) }
-				)
-			end)
-			from = to
-		end
-	end
-end
-
--- Long streaks of light thrown out of a hit.
-local function streaks(look: Look, at: Vector3, r: number, count: number)
-	for index = 1, count do
-		local angle = index / count * math.pi * 2 + math.random() * 0.4
-		local way = Vector3.new(math.cos(angle), 0.35 + math.random() * 1.3, math.sin(angle)).Unit
-		local long = r * (0.5 + math.random() * 0.6)
-		local color = if index % 3 == 0
-			then Color3.new(1, 1, 1)
-			elseif index % 3 == 1 then look.hot
-			else look.glow
-		local bar = effect("Part", Vector3.new(0.5, 0.5, 1), CFrame.lookAlong(at, way), color, 0.42)
-		tween(bar, 0.14, {
-			Size = Vector3.new(0.7, 0.7, long),
-			CFrame = CFrame.lookAlong(at + way * long * 0.6, way),
-		})
-		task.delay(0.16, tween, bar, 0.24, {
-			Size = Vector3.new(0.05, 0.05, long * 0.7),
-			CFrame = CFrame.lookAlong(at + way * long * 1.1, way),
-		})
-	end
-end
-
--- Broken ground, a shock ring, cracks and streaks.
-local function burst(look: Look, at: Vector3, r: number, rocks: number)
-	for _, bar in ring(at + Vector3.yAxis * 0.4, r * 0.3, 1.6, look.hot, 0.55) do
-		tween(bar, 0.5, {
-			CFrame = bar.CFrame.Rotation + at + (bar.Position - at) * 4 * Vector3.new(1, 0.4, 1),
-			Size = bar.Size * Vector3.new(4, 1, 0.5),
-			Transparency = 1,
-		})
-	end
-	cracks(look, at, r * 1.15, if r > 15 then 9 else 4)
-	streaks(look, at, r, if r > 15 then 26 else 10)
-	for index = 1, rocks do
-		local angle = (index + math.random() * 0.6) / rocks * math.pi * 2
-		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-			* r
-			* (0.55 + math.random() * 0.4)
-		local size =
-			Vector3.new(1.4 + math.random() * 2, 1.2 + math.random() * 1.6, 1.4 + math.random() * 2)
-		local low = Ground.point(at.X + out.X, at.Z + out.Z, -1.5)
-		local tilt = CFrame.Angles(math.random() * 2, math.random() * 6, math.random() * 2)
-		local shade = 0.3 + math.random() * 0.25
-		local color = Color3.new(shade, shade, shade * 1.1)
-		if look.shot == "toy" then
-			color = TOYS[index % #TOYS + 1]
-		elseif look.shot == "glob" then
-			color = look.glow:Lerp(look.hot, math.random() * 0.6)
-		end
-		local rock = effect("Part", size, CFrame.new(low) * tilt, color, 2.2)
-		rock.Material = if look.shot == "rock" then Enum.Material.Slate else PLASTIC
-		if look.shot == "glob" then
-			rock.Shape = Enum.PartType.Ball
-		end
-		tween(
-			rock,
-			0.22,
-			{ CFrame = CFrame.new(low + Vector3.yAxis * (2.4 + math.random() * 5)) * tilt }
-		)
-		task.delay(0.24, tween, rock, 0.3, {
-			CFrame = CFrame.new(low + Vector3.yAxis * 1.9) * tilt,
-		}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		task.delay(1.6, tween, rock, 0.5, { CFrame = CFrame.new(low - Vector3.yAxis * 2) * tilt })
-	end
 end
 
 -- One thing falling out of the sky onto a mark: lava rock, slime glob or a giant toy block.

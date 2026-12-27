@@ -18,7 +18,10 @@ local store: any = nil
 
 function Data.load(player: Player): Rules.Profile?
 	if not store then
-		store = ProfileStore.New("CloneArmy_v1", Rules.newProfile())
+		store = ProfileStore.New(
+			if Config.isTest() then "CloneArmy_test" else "CloneArmy_v1",
+			Rules.newProfile()
+		)
 		if RunService:IsStudio() then
 			store = store.Mock
 		end

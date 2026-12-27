@@ -121,7 +121,7 @@ function Theme.outline(on: Instance, thickness: number)
 end
 
 -- One white sheet, drawn by art/ui/icon-sheet.js: 8 cells a row, in this order.
-local ICON_SHEET = "rbxassetid://95030480593879"
+local ICON_SHEET = "rbxassetid://86492329606599"
 local CELL = 128
 local ICONS = {
 	"coins",
@@ -136,6 +136,22 @@ local ICONS = {
 	"locked",
 	"speaker",
 	"close",
+	"slash",
+	"slashes",
+	"slam",
+	"fist",
+	"meteor",
+	"swirl",
+	"dash",
+	"crown",
+	"box",
+	"bubbles",
+	"candy",
+	"drum",
+	"eclipse",
+	"wave",
+	"flask",
+	"star",
 }
 
 function Theme.setIcon(image: ImageLabel, name: string)
@@ -156,6 +172,43 @@ function Theme.icon(parent: Instance?, name: string, size: number, color: Color3
 		Size = UDim2.fromOffset(size, size),
 	})
 	Theme.setIcon(image, name)
+	return image
+end
+
+-- The colour of a CanvasGroup: a gradient on the group itself would tint everything inside it too.
+function Theme.backdrop(group: Instance, pair: Pair, rotation: number): UIGradient
+	local back = new("Frame", group, {
+		Name = "Backdrop",
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 0,
+	})
+	return Theme.gradient(back, pair, rotation)
+end
+
+-- White patterns to lay over a colour, drawn by art/ui/patterns.py. The picture is larger than its
+-- parent, so it can turn or slide without showing an edge; a CanvasGroup cuts it off.
+local PATTERN_SHEET = "rbxassetid://119680193114196"
+local PATTERNS = { "burst", "stripes", "dots", "hatch" }
+
+function Theme.setPattern(image: ImageLabel, name: string)
+	local index = (table.find(PATTERNS, name) :: number) - 1
+	image.ImageRectOffset = Vector2.new(index % 2, index // 2) * 512
+end
+
+function Theme.pattern(parent: Instance, name: string, see: number): any
+	local image = new("ImageLabel", parent, {
+		Name = "Pattern",
+		Image = PATTERN_SHEET,
+		ImageRectSize = Vector2.one * 512,
+		ImageTransparency = see,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(2.2, 2.2),
+		SizeConstraint = Enum.SizeConstraint.RelativeXX,
+	})
+	Theme.setPattern(image, name)
 	return image
 end
 
