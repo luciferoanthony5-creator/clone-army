@@ -1,7 +1,7 @@
 --!strict
 -- Tools for playtesters: every mechanic can be reached at once. The menu (client/TestMenu.luau) and
--- the chat commands ("/coins 5000") both end in Tester.run. None of it exists in the live game:
--- see Config.isTest.
+-- the chat commands ("/coins 5000") both end in Tester.run. In the live game only the
+-- owner and named testers can use it: see Config.isTester.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
@@ -335,9 +335,9 @@ COMMANDS.commands = {
 	end,
 }
 
--- Runs one line, with or without its slash. Refuses everywhere but in a test version.
+-- Runs one line, with or without its slash. Refuses everyone who is not a tester.
 function Tester.run(player: Player, session: any, line: string)
-	if not Config.isTest() then
+	if not Config.isTester(player) then
 		return
 	end
 	local words = string.split(string.gsub(string.gsub(line, "^%s*/?", ""), "%s+", " "), " ")
@@ -357,16 +357,13 @@ end
 
 function Tester.start(tools: any)
 	game_ = tools
-	if not Config.isTest() then
-		return
-	end
-	workspace:SetAttribute("TestVersion", true) -- shows the menu
 	local folder = Instance.new("Folder")
 	folder.Name = "TestCommands"
 	for name in COMMANDS do
 		local made = Instance.new("TextChatCommand")
 		made.Name = name
 		made.PrimaryAlias = "/" .. name
+		made.AutocompleteVisible = Config.isTest() -- live players are not shown them
 		made.Triggered:Connect(function(source: TextSource, text: string)
 			local player = game:GetService("Players"):GetPlayerByUserId(source.UserId)
 			local session = player and tools.session(player)

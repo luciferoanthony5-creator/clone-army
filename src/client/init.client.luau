@@ -217,9 +217,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		PowerWindows.toggleMoves()
 	elseif input.KeyCode == Enum.KeyCode.H then
 		PowerWindows.toggleBoxes()
-	elseif input.KeyCode == Enum.KeyCode.T and Config.isTest() then
+	elseif input.KeyCode == Enum.KeyCode.T and Config.isTester(player) then
 		TestMenu.toggle()
-	elseif input.KeyCode == Enum.KeyCode.B and Config.isTest() then
+	elseif input.KeyCode == Enum.KeyCode.B and Config.isTester(player) then
 		SoundBoard.toggle()
 	elseif
 		input.UserInputType == Enum.UserInputType.MouseButton1

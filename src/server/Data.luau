@@ -14,17 +14,17 @@ local ProfileStore = require(script.Parent.Vendor.ProfileStore) :: any
 local Data = {}
 
 local sessions: { [Player]: any } = {}
-local store: any = nil
+local stores: { [string]: any } = {}
 
 function Data.load(player: Player): Rules.Profile?
+	local saves = if Config.isTester(player) then "CloneArmy_test" else "CloneArmy_v1"
+	local store = stores[saves]
 	if not store then
-		store = ProfileStore.New(
-			if Config.isTest() then "CloneArmy_test" else "CloneArmy_v1",
-			Rules.newProfile()
-		)
+		store = ProfileStore.New(saves, Rules.newProfile())
 		if RunService:IsStudio() then
 			store = store.Mock
 		end
+		stores[saves] = store
 	end
 	local session = store:StartSessionAsync("Player_" .. player.UserId, {
 		Cancel = function()

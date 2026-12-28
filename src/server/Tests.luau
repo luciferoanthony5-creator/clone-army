@@ -19,6 +19,10 @@ local function check<T>(value: T, message: string?): T
 end
 
 local CASES: { [string]: () -> () } = {
+	["in the live game only the owner and named testers get the test tools"] = function()
+		check(Config.isNamedTester(game.CreatorId))
+		check(not Config.isNamedTester(1) and not Config.isNamedTester(0))
+	end,
 	["the starting coins buy exactly three clones"] = function()
 		local profile = Rules.newProfile()
 		for _ = 1, 3 do

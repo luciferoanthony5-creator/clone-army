@@ -675,7 +675,7 @@ local function makeScreen(touch: boolean)
 			{ "flask", "Test", TestMenu.toggle, Theme.Pair.Green },
 		} :: { any }
 	do
-		if each[2] ~= "Test" or Config.isTest() then
+		if each[2] ~= "Test" or Config.isTester(Players.LocalPlayer) then
 			local _, slot = Theme.hudButton(rail, each[1], each[2], order, each[4], each[3])
 			table.insert(slots, slot)
 		end
@@ -955,7 +955,7 @@ function Hud.start()
 	makeArmyWindow()
 	makeSoundWindow()
 	PowerWindows.start()
-	if Config.isTest() then
+	if Config.isTester(Players.LocalPlayer) then
 		TestMenu.start()
 	end
 end

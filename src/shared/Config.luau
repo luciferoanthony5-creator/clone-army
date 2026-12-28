@@ -5,10 +5,21 @@ local Island = require(script.Parent.Island)
 local Config = {}
 
 -- Test versions are Studio and every place but the live one, such as a private copy published for
--- playtesters. Only those have the tester menu and commands, and they keep their own saves.
+-- playtesters. Everyone in them has the tester menu and commands.
 Config.LivePlace = 109896577977666
 function Config.isTest(): boolean
 	return game:GetService("RunService"):IsStudio() or game.PlaceId ~= Config.LivePlace
+end
+
+-- In the live game only its owner and the user ids listed here are testers. A tester plays on a
+-- separate test save, so free coins never touch their real one.
+Config.Testers = {} :: { number }
+function Config.isNamedTester(userId: number): boolean
+	return (game.CreatorType == Enum.CreatorType.User and userId == game.CreatorId)
+		or table.find(Config.Testers, userId) ~= nil
+end
+function Config.isTester(player: Player): boolean
+	return Config.isTest() or Config.isNamedTester(player.UserId)
 end
 
 Config.StartCoins = 60 -- exactly three clones

@@ -1,6 +1,6 @@
 --!strict
--- The testers' window: one button for each thing worth testing. It only exists in test versions
--- (Config.isTest), and the server checks that again. Every button sends a line that can also be
+-- The testers' window: one button for each thing worth testing. Only testers have it
+-- (Config.isTester), and the server checks that again. Every button sends a line that can also be
 -- typed in the chat, such as "/go 3" (server/Tester.luau).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

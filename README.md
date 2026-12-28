@@ -41,6 +41,11 @@ follow it with `--dress`.
 In a test version, **B** opens the sound board: four choices for every sound and song.
 `art/gear.py` draws the weapon and stand designs into `options/`.
 
+## Testing in the live game
+
+The owner sees the Test button in the live game too; nobody else does. Add user ids to `Config.Testers`
+to let others in. Testers play on a separate test save there.
+
 ## A version for playtesters
 
 Publish the open place as a new, private experience (Studio: File, Publish to Roblox As, new
