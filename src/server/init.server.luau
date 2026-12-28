@@ -456,7 +456,8 @@ local function deliver(player: Player, session: Session, camp: Camps.Camp)
 	openCage(player, session, kind, mut)
 end
 
--- What a fighting style looks like on the player: a sword, golden fists, or a hat and a star staff.
+-- What a fighting style looks like on the player: the models chosen in Config.Gear, from
+-- ReplicatedStorage.GearModels (scripts/import-models.js gear).
 local function giveGear(character: Model, style: string)
 	local old = character:FindFirstChild("Gear")
 	if old then
@@ -474,121 +475,32 @@ local function giveGear(character: Model, style: string)
 	end
 	local gear = Instance.new("Model")
 	gear.Name = "Gear"
-	local rgb, M = Color3.fromRGB, Enum.Material
-	local function piece(
-		on: BasePart,
-		size: Vector3,
-		at: CFrame,
-		color: Color3,
-		material: Enum.Material,
-		shape: Enum.PartType?
-	)
-		local made = Instance.new("Part")
-		made.Size, made.Color, made.Material = size, color, material
-		made.Shape = shape or Enum.PartType.Block
-		made.CanCollide, made.CanQuery, made.CanTouch, made.Massless = false, false, false, true
-		made.CFrame = on.CFrame * at
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = on, made
-		weld.Parent = made
-		made.Parent = gear
+	local function wear(on: BasePart, name: string, scale: number, at: CFrame)
+		local model = (ReplicatedStorage :: any).GearModels[name]:Clone() :: Model
+		model:ScaleTo(scale)
+		model:PivotTo(on.CFrame * at)
+		for _, piece in model:GetChildren() do
+			local part = piece :: BasePart
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = on, part
+			weld.Parent = part
+			part.Anchored, part.Massless = false, true
+			part.Parent = gear
+		end
+		model:Destroy()
 	end
 	-- an R6 arm reaches down to its hand; an R15 hand is one already
 	local low = CFrame.new(0, if right.Name == "RightHand" then -0.1 else -0.8, 0)
-	local up = CFrame.Angles(0, 0, math.pi / 2)
+	local ahead = CFrame.Angles(-math.pi / 2, 0, 0) -- what points up points forward
+	local worn = Config.Gear
 	if style == "Giant" then
-		for _, hand in { right, left } do
-			piece(hand, Vector3.new(1.9, 1.7, 1.9), low, rgb(255, 200, 50), M.SmoothPlastic)
-			piece(
-				hand,
-				Vector3.new(2.1, 0.5, 2.1),
-				low * CFrame.new(0, 0.9, 0),
-				rgb(70, 170, 70),
-				M.SmoothPlastic
-			)
-			for finger = -1, 1 do
-				piece(
-					hand,
-					Vector3.new(0.45, 0.8, 0.5),
-					low * CFrame.new(finger * 0.58, -0.35, -1),
-					rgb(255, 222, 110),
-					M.SmoothPlastic
-				)
-			end
-		end
+		wear(right, worn.Fist .. "R", 0.72, low * CFrame.new(0, -0.3, 0) * ahead)
+		wear(left, worn.Fist .. "L", 0.72, low * CFrame.new(0, -0.3, 0) * ahead)
 	elseif style == "Wizard" then
-		local violet, gold = rgb(84, 48, 190), rgb(255, 216, 70)
-		piece(
-			right,
-			Vector3.new(0.3, 0.3, 5.4),
-			low * CFrame.new(0, 0, -0.4),
-			rgb(110, 70, 44),
-			M.Wood
-		)
-		piece(
-			right,
-			Vector3.new(1.3, 1.3, 1.3),
-			low * CFrame.new(0, 0, -3.5),
-			rgb(235, 248, 255),
-			M.Neon,
-			Enum.PartType.Ball
-		)
-		local top = head.Size.Y / 2
-		piece(
-			head,
-			Vector3.new(0.18, 2.9, 2.9),
-			CFrame.new(0, top + 0.05, 0) * up,
-			violet,
-			M.Fabric,
-			Enum.PartType.Cylinder
-		)
-		piece(
-			head,
-			Vector3.new(0.35, 1.75, 1.75),
-			CFrame.new(0, top + 0.3, 0) * up,
-			gold,
-			M.SmoothPlastic,
-			Enum.PartType.Cylinder
-		)
-		for ring = 0, 4 do
-			piece(
-				head,
-				Vector3.new(0.5, 1.6 - ring * 0.32, 1.6 - ring * 0.32),
-				CFrame.new(0, top + 0.65 + ring * 0.46, ring * ring * 0.05) * up,
-				violet:Lerp(rgb(140, 90, 255), ring / 5),
-				M.Fabric,
-				Enum.PartType.Cylinder
-			)
-		end
+		wear(right, worn.Staff, 0.8, low * CFrame.Angles(math.rad(-40), 0, math.rad(-32)))
+		wear(head, worn.Hat, 0.8, CFrame.new(0, head.Size.Y / 2 - 0.12, 0))
 	else
-		piece(
-			right,
-			Vector3.new(0.35, 0.35, 1.2),
-			low * CFrame.new(0, -0.2, 0),
-			rgb(96, 62, 40),
-			M.Wood
-		)
-		piece(
-			right,
-			Vector3.new(1.3, 0.3, 0.35),
-			low * CFrame.new(0, -0.2, -0.7),
-			rgb(250, 200, 60),
-			M.Metal
-		)
-		piece(
-			right,
-			Vector3.new(0.55, 0.18, 3.6),
-			low * CFrame.new(0, -0.2, -2.6),
-			rgb(225, 232, 240),
-			M.Metal
-		)
-		piece(
-			right,
-			Vector3.new(0.2, 0.22, 3.2),
-			low * CFrame.new(0, -0.2, -2.5),
-			rgb(255, 150, 205),
-			M.Neon
-		)
+		wear(right, worn.Sword, 0.75, low * ahead * CFrame.new(0, 0.55, 0))
 	end
 	gear.Parent = character
 end

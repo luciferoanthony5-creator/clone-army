@@ -205,8 +205,16 @@ Powers.Ults = {
 		line = "It eats the light, then bursts",
 		icon = "eclipse",
 		rarity = "Mythic",
+		windup = 4.8, -- the longest film: the build-up is the show
+		length = 6.4,
 	},
 } :: { [string]: any }
+
+-- Seconds until a finishing move hits, and until its film is over.
+function Powers.ultTime(name: string): (number, number)
+	local own = Powers.Ults[name]
+	return own.windup or Powers.Ult.windup, own.length or Powers.Ult.length
+end
 
 Powers.Rarity = {
 	Common = {

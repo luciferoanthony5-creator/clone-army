@@ -4,6 +4,8 @@
 //        node scripts/import-models.js <id>   to use a model that is uploaded already
 //        node scripts/import-models.js beasts [id]   the bosses (art/beasts.py), which become
 //        ReplicatedStorage.BeastModels: a folder for each, a mesh for each moving part
+//        node scripts/import-models.js gear [id]   weapons, fists, staffs, hats (art/export_gear.py), which
+//        become ReplicatedStorage.GearModels; Config.Gear says which are worn
 // Studio must be in Edit mode with this code synced, and the art folder approved for uploads in
 // Studio: Assistant Settings -> MCP Permissions.
 const fs = require("fs"), path = require("path"), os = require("os");
@@ -16,7 +18,7 @@ function run(tool, args) {
 	fs.writeFileSync(f, JSON.stringify(args));
 	return execFileSync("node", [path.join(__dirname, "studio-mcp.js"), "call", tool, f], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 28 }).trim();
 }
-const beasts = process.argv[2] === "beasts", file = beasts ? "beasts" : "home";
+const kind = process.argv[2], beasts = kind === "beasts", gear = kind === "gear", file = beasts || gear ? kind : "home";
 const studio_id = require("./studio-id.js")(run).id;
 const lua = (code) => run("execute_luau", { studio_id, datamodel_type: "Edit", code });
 function upload() {
@@ -33,7 +35,7 @@ function upload() {
 	if (!op.response) throw new Error("upload failed: " + JSON.stringify(op));
 	return op.response.assetId;
 }
-const assetId = process.argv[beasts ? 3 : 2] || upload();
+const assetId = process.argv[beasts || gear ? 3 : 2] || upload();
 console.log("model " + assetId);
 run("insert_asset", { studio_id, assetId: String(assetId), assetName: "ImportHome", assetType: "Model", parentPath: "game.ServerStorage" });
 const manifest = fs.readFileSync(path.join(folder, file + ".json"), "utf8");
@@ -78,6 +80,6 @@ else console.log(lua(`local import = game.ServerStorage:FindFirstChild("ImportHo
 if not import then return "the model was not inserted" end
 local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
 local manifest = game:GetService("HttpService"):JSONDecode([==[${manifest}]==])
-local ok, answer = pcall(function() return require(copy.Decor).assemble(import, manifest) end)
+local ok, answer = pcall(function() return require(copy.Decor).assemble(import, manifest, ${gear ? '"GearModels", game.ReplicatedStorage' : '"HomeModels", game.ServerStorage'}) end)
 copy:Destroy() import:Destroy()
 return answer`));

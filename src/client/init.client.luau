@@ -401,7 +401,7 @@ local FX: { [string]: (any) -> () } = {
 	end,
 	Hits = function(hits)
 		shake = math.max(shake, 0.18)
-		Sounds.play("Hit")
+		Sounds.play(if style == "Giant" then "HitPunch" else "Hit")
 		for _, hit in hits do
 			Hud.pop(
 				tostring(hit.damage),
@@ -521,6 +521,22 @@ Paths.breathe = function()
 		thinkSince = os.clock()
 	end
 end
+-- Is a camp with guards this close?
+local function campNear(at: Vector3, within: number): boolean
+	local map = workspace:FindFirstChild("Map")
+	local camps = map and map:FindFirstChild("Camps")
+	for _, camp in if camps then camps:GetChildren() else {} do
+		local spot = camp:GetAttribute("At")
+		if
+			typeof(spot) == "CFrame"
+			and camp:GetAttribute("State") == "guarded"
+			and ((spot.Position - at) * Vector3.new(1, 0, 1)).Magnitude < within
+		then
+			return true
+		end
+	end
+	return false
+end
 task.spawn(function()
 	while true do
 		task.wait(0.25)
@@ -535,7 +551,8 @@ task.spawn(function()
 			Sounds.music(
 				if Units.bossNear(root.Position, 110)
 					then "Boss"
-					elseif homeDistance(root) > 75 then "Battle"
+					elseif campNear(root.Position, 95) then "Battle"
+					elseif homeDistance(root) > 75 then "Island"
 					else "Home"
 			)
 		end

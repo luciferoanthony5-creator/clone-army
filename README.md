@@ -22,6 +22,8 @@ Studio that has it open.
     node scripts/steps.js play "wait 6000" "shot hud"   many Studio steps over one connection; also phones: "device iphone_7"
     node scripts/import-models.js               upload the home models that art/export.py wrote
     node scripts/import-models.js beasts        upload the bosses that art/beasts.py wrote (uploaded now: 95520891428214)
+    node scripts/import-models.js gear          upload the weapons that art/export_gear.py wrote (uploaded now: 102974709730187); Config.Gear says which are worn
+    python art/sun.py                           paint the Black Sun's crown, then upload-image.js; the ids go in Show.luau
     node scripts/studio-sync.js --dress         put those models on the homes and trees
     blender --background --factory-startup --python art/thumbnail.py -- thumbnail   (or icon) the store pictures, into options/
     node scripts/test.js      rule tests

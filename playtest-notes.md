@@ -1,0 +1,24 @@
+# Playtest of 2026-12-27
+
+Heard on a voice call, so single words may be off.
+
+## Done
+- Black Sun: longer, bigger build-up, painted crown, its own sounds.
+- Sound picks from the sound board are in the game; rejected sounds have new choices.
+- Music: home, walking the island, near a camp, near a boss.
+- Weapon, fist, staff and hat models are in the game; Big Fist drops the fist model.
+
+## Still to do
+- [ ] Every finishing move: a bigger, more intense build-up.
+- [ ] The player's body must move in every attack and finishing move (sword moves, Big Fist, Giant You, Star Drop).
+- [ ] Dash Cut: sword held up to charge, dash through the enemy, then many cuts appear on the enemy (shing, shing, shing).
+- [ ] Sky Cut: many separate sword sounds, one after the other.
+- [ ] Remove Candy Crash, Thunder Drum, Clone Wave and Bubble Pop. First decide what loot boxes hold: only Black Sun would be left. (Bubble Pop: first "pop them one by one", later "getting rid of".)
+- [ ] Whole outfits for sword hero (armour), giant and wizard. Giant: a larger body rather than giant fists.
+- [ ] Magic Ring: more falling lines, more intense.
+- [ ] Loot boxes: rework the opening, animation and screen. The owner may bring reference games.
+- [ ] Wind-Up Rex: the owner may not want the wind-up theme.
+- [ ] Gift sounds: the owner chooses them later.
+
+## Not tested yet
+Bosses, carrying a cage home, home upgrades, volume sliders, phone, gamepad.

@@ -257,9 +257,9 @@ end
 
 -- Turns a freshly imported FBX into HomeModels: one model for each design, a piece for each
 -- material. `manifest` is art/export/home.json: sizes and middles in studs.
-function Decor.assemble(import: Instance, manifest: any): string
+function Decor.assemble(import: Instance, manifest: any, name: string, parent: Instance): string
 	local folder = Instance.new("Folder")
-	folder.Name = "HomeModels"
+	folder.Name = name
 	local problems, built = {}, 0
 	local missing = table.clone(manifest)
 	for _, mesh in import:GetDescendants() do
@@ -300,15 +300,15 @@ function Decor.assemble(import: Instance, manifest: any): string
 		piece.Parent = model
 		built += 1
 	end
-	for name in missing do
-		table.insert(problems, "missing " .. name)
+	for lost in missing do
+		table.insert(problems, "missing " .. lost)
 	end
 	if #problems == 0 then
-		local old = ServerStorage:FindFirstChild("HomeModels")
+		local old = parent:FindFirstChild(name)
 		if old then
 			old:Destroy()
 		end
-		folder.Parent = ServerStorage
+		folder.Parent = parent
 	end
 	return `{built} pieces, {#problems} problems: ` .. table.concat(problems, " | ")
 end

@@ -213,11 +213,12 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 		return
 	end
 	local ult = Powers.Ult
+	local windup, length = Powers.ultTime(profile.ult)
 	local leader = Army.leaders[player]
 	local at = Vector3.new(leader.x, 0, leader.z) + way * ult.ahead
 	profile.power = 0
-	fight.noGainUntil = os.clock() + Powers.Ult.length + 0.5
-	fight.safeUntil = os.clock() + ult.length
+	fight.noGainUntil = os.clock() + length + 0.5
+	fight.safeUntil = os.clock() + length
 	local function caught()
 		return Army.inside(function(x, z, extra)
 			return Army.distance(x, z, at.X, at.Z) <= ult.radius + extra
@@ -225,7 +226,7 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 	end
 	local foes = {}
 	for _, unit in caught() do -- everyone in it stops and stares
-		unit.busy = os.clock() + ult.windup + 0.2
+		unit.busy = os.clock() + windup + 0.2
 		if #foes < 14 then
 			table.insert(foes, { x = unit.x, z = unit.z })
 		end
@@ -240,7 +241,7 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 		foes = foes,
 	})
 	local damage = Rules.swordDamage(profile) * ult.mult
-	task.delay(ult.windup, function()
+	task.delay(windup, function()
 		if Army.leaders[player] then
 			strike(player, caught(), damage, 6)
 		end
