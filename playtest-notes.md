@@ -36,7 +36,8 @@ Heard on a voice call, so single words may be off.
 - [ ] Boss places need a rework (choices are on the picking page).
 - [x] Each boss walks on planted feet and has its own attacks.
 - [x] The owner finished this playtest. Next: the owner picks models, they are built, then the release.
-- [x] "Too toy like": real materials, earthier colours and lower sun on the whole map; every model sheet redrawn.
+- [x] "Too toy like": real materials, earthier colours and lower sun on the whole map; every model sheet redrawn. (Replaced by the next line.)
+- [ ] Rough texture on everything was not what the owner meant. New look: see "Look" in `GAME_DESIGN.md`; close to basic Roblox colours and blocks, gear stays, eggs and shops more colourful. Sheets redrawn and the map restyled in Studio (saved, not published). The owner is sending reels and Roblox screenshots for it.
 - [ ] The picks: `options/picks/index.html` (classes, clone looks, enemies, bosses, boss places, weapons, camps, signs, trees, eggs and shops).
 
 ### Map layout (said at the end of the call, not started)

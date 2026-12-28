@@ -41,6 +41,22 @@ Clones are exact copies of the avatar; guards are shadow copies. Cosmetics chang
 stays the same. Each machine is one builder in `Valley.luau` that provides `Tray` and `Out`; each pod
 is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets: `options/`.
 
+## Look (owner, 2026-12-28; replaces the rugged, textured look)
+
+"Everything being roughly textured was not exactly what I had in mind." The look stays close to basic
+Roblox: block builds in the classic Roblox colours, like the owner's scrap game.
+
+- **Crisp blocks.** Rounded edges and one solid colour per piece. No grain, dirt or dents.
+- **Detail is built, not painted on.** Planks, window frames, straps and rivets are pieces (the lesson of
+  the owner's modeling reel). Moss, leaves and snow are chunky blocks, not ovals.
+- **Surfaces mean something.** Metal shines, glass is clear, only magic, lava and lamps glow.
+- **Colours mean something.** Bright blue: clones and the player's side. Gold: rewards. Red eyes and
+  dark armour: enemies. Meadow green, woods red and orange, canyon sand, snow white and blue, crater black and lava.
+- **Eggs and shops are the most colourful things on the map**, so they are found from far away.
+- The gear designs stay as they are; the owner likes them.
+
+`art/picks.py` draws in this look (`clean`, `mat`); `src/server/Look.luau` puts it on the map.
+
 ## Why this loop
 
 - Roblox's guide splits a core loop into moment-to-moment play, a repeated action and progression:

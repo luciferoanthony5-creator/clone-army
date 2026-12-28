@@ -14,110 +14,57 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 STEEL, RED, LEAF, STONE_, SNOW, NIGHT = "b9c6da", "ff4a4a", "5fae3f", "8d93a5", "f4fbff", "20242e"
 G = dict(metal=0.6, rough=0.25)
 
-# The owner wants rugged, not toy-like: earthy colours, grain, dirt in the corners, worn edges.
+# The look (GAME_DESIGN.md, "Look"): crisp blocks in classic Roblox colours, detail that is built
+# piece by piece. No grain: only metal shines, only glass is clear, only magic and lamps glow.
 import colorsys
 person.__defaults__ = tuple("flat" if v == "smile" else v for v in person.__defaults__)
+ROBLOX = """c4281c ff0000 970000 da8541 ffaf00 f5cd30 ffff00 e2dc9b d7c59a a05f35 694028 7c5c46 cc8e69 eab892
+4b974b 00ff00 287f47 a4bd47 27462d 1f801d 0d69ac 00a2ff 6e99ca b4d2e4 80bbdb 12eed4 008f9c 04afec 203a56
+6b327c aa00aa ff66cc 8c5b9f b480ff 6225d1 f2f3f3 f8f8f8 cdcdcd a3a2a5 635f62 1b2a35 111111 7b2f7b""".split()
 
 
-def earthy(c):
+def clean(c):
+    """The nearest classic Roblox colour, with a little of the asked one, so neighbours still differ."""
+    if c == SKIN:
+        return "eab892"
     r, g, b = (int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
     h, l, s_ = colorsys.rgb_to_hls(r, g, b)
-    return "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(h, 0.04 + l * 0.72, s_ * (0.62 if l < 0.88 else 0.14)))
+    if s_ < 0.24:  # stone and steel stay grey
+        v = round(255 * min(1, l * 1.05))
+        return f"{v:02x}{v:02x}{min(255, v + 4):02x}"
+    if 0.09 < h < 0.15 and l > 0.68:  # bone and sand
+        return "efe3c0"
+    if l < 0.8:
+        r, g, b = colorsys.hls_to_rgb(h, min(0.62, 0.05 + l * 1.12), min(1, s_ * 1.3))
+    pal = [tuple(int(q[i:i + 2], 16) / 255 for i in (0, 2, 4)) for q in ROBLOX]
+    near = min(pal, key=lambda q: 2 * (q[0] - r) ** 2 + 4 * (q[1] - g) ** 2 + 3 * (q[2] - b) ** 2)
+    return "".join(f"{round(255 * (0.6 * n + 0.4 * v)):02x}" for n, v in zip(near, (r, g, b)))
+
+
+plain_mat = mat
 
 
 def mat(color, glow=0.0, see=1.0, metal=0.0, rough=0.55):
-    key = ("rugged", color, glow, see, metal, rough)
-    if key in MATS:
-        return MATS[key]
-    m = bpy.data.materials.new("m")
-    m.use_nodes = True
-    t = m.node_tree
-    b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
-    c = (*lin(color if glow else earthy(color)), 1)
-    b.inputs["Base Color"].default_value = c
-    b.inputs["Roughness"].default_value = 0.45 if metal else max(rough, 0.75)
-    b.inputs["Metallic"].default_value = 0.75 if metal else 0
-    MATS[key] = m
-    m["glow"], m["see"], m["leafy"] = glow, see, rough >= 0.9
-    if glow:
-        b.inputs["Emission Color"].default_value = c
-        b.inputs["Emission Strength"].default_value = min(glow, 2.2)
-    if see < 1:
-        b.inputs["Alpha"].default_value = see
-        return m
-    if glow:
-        return m
-
-    def node(kind, **values):
-        n = t.nodes.new(kind)
-        for name, value in values.items():
-            n.inputs[name].default_value = value
-        return n
-
-    def ramp(source, stops):
-        n = t.nodes.new("ShaderNodeValToRGB")
-        n.color_ramp.elements[0].position, n.color_ramp.elements[1].position = stops[0][0], stops[1][0]
-        for e, (_, v) in zip(n.color_ramp.elements, stops):
-            e.color = (v, v, v, 1)
-        t.links.new(source, n.inputs["Fac"])
-        return n.outputs["Color"]
-
-    def times(a, b_):
-        n = t.nodes.new("ShaderNodeVectorMath")
-        n.operation = "MULTIPLY"
-        t.links.new(a, n.inputs[0])
-        t.links.new(b_, n.inputs[1])
-        return n.outputs[0]
-    where = t.nodes.new("ShaderNodeNewGeometry")
-    big = node("ShaderNodeTexNoise", Scale=0.9, Detail=8, Roughness=0.65)
-    fine = node("ShaderNodeTexNoise", Scale=7.0, Detail=8, Roughness=0.7)
-    cells = node("ShaderNodeTexVoronoi", Scale=1.7)
-    for n in (big, fine, cells):
-        t.links.new(where.outputs["Position"], n.inputs["Vector"])
-    base = t.nodes.new("ShaderNodeRGB")
-    base.outputs[0].default_value = c
-    worn = times(base.outputs[0], ramp(big.outputs[0], ((0.3, 0.45), (0.7, 1.35))))
-    worn = times(worn, ramp(fine.outputs[0], ((0.3, 0.6), (0.65, 1.25))))
-    dirt = node("ShaderNodeAmbientOcclusion", Distance=0.7)
-    worn = times(worn, ramp(dirt.outputs["AO"], ((0.35, 0.22), (0.9, 1.0))))
-    edge = ramp(where.outputs["Pointiness"], ((0.5, 1.0), (0.58, 2.1 if metal else 1.6)))
-    t.links.new(times(worn, edge), b.inputs["Base Color"])
-    high = t.nodes.new("ShaderNodeMath")
-    high.operation = "ADD"
-    t.links.new(fine.outputs[0], high.inputs[0])
-    t.links.new(cells.outputs[0], high.inputs[1])
-    bump = node("ShaderNodeBump", Strength=0.35 if metal else 0.75, Distance=0.14)
-    t.links.new(high.outputs[0], bump.inputs["Height"])
-    t.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    m = plain_mat(color if glow else clean(color), min(glow, 1.6), see, metal, 0.28 if metal else 0.5)
     return m
 
 
-def weather(objects):
-    """Beats the clean shapes: dents, chips and lumps instead of perfect balls and boxes."""
-    lumps = bpy.data.textures.new("lumps", "CLOUDS")
-    lumps.noise_scale, lumps.noise_depth = 0.9, 4
-    leaves = bpy.data.textures.new("leaves", "VORONOI")
-    leaves.noise_scale = 0.55
-    for o in objects:
-        m = o.data.materials[0] if o.type == "MESH" and o.data.materials else None
-        if not m or m.get("glow", 1) or m.get("see", 1) < 1:
-            continue
-        size = o.matrix_world.to_scale()
-        o.data.transform(Matrix.Diagonal((*size, 1)))
-        o.matrix_world = o.matrix_world @ Matrix.Diagonal((1 / size.x, 1 / size.y, 1 / size.z, 1))
-        thin = min(o.dimensions)
-        if thin < 0.12:
-            continue
-        cut = o.modifiers.new("cut", "SUBSURF")
-        cut.subdivision_type = "SIMPLE"
-        leafy = m["leafy"] and thin > 0.7
-        cut.levels = cut.render_levels = (2 if len(o.data.polygons) > 100 else 4) if thin > 0.7 else 1
-        beat = o.modifiers.new("beat", "DISPLACE")
-        beat.texture, beat.texture_coords = leaves if leafy else lumps, "GLOBAL"
-        beat.mid_level = 0.45
-        beat.strength = min(1.5, thin * 0.34) if leafy else min(0.55, thin * 0.2)
-        for p in o.data.polygons:
-            p.use_smooth = False
+round_ball = Kit.ball
+
+
+def ball(self, pos, size, color, rot=(0, 0, 0), **kw):
+    """Moss, leaves, fur and snow are chunky blocks here, not ovals."""
+    if kw.get("rough", 0) < 0.9:
+        return round_ball(self, pos, size, color, rot, **kw)
+    x, y, z = (size,) * 3 if isinstance(size, (int, float)) else size
+    low_ = min(x, y, z)
+    self.box(pos, (x * 0.9, y * 0.9, z * 0.72), color, rot, bevel=low_ * 0.16, **kw)
+    at = self.sub(pos, rot)
+    at.box((x * 0.16, -y * 0.1, z * 0.3), (x * 0.52, y * 0.6, z * 0.42), color, bevel=low_ * 0.12, **kw)
+    return at.box((-x * 0.3, -y * 0.28, -z * 0.08), (x * 0.42, y * 0.6, z * 0.5), color, bevel=low_ * 0.12, **kw)
+
+
+Kit.ball = ball
 
 
 def cape(k, color, long=3.4, wide=2.3):
@@ -306,8 +253,9 @@ def looks():
 
     def shroom(k):
         person(k, "e9ffd0", "7bbf4a", "4f8a35", None); arm(k)
-        k.ball((0, 0, 5.3), (2.9, 2.9, 1.7), "59c43a", rough=0.4)
-        for a in range(0, 360, 60): k.ball((1.05 * math.cos(R(a)), 1.05 * math.sin(R(a)), 5.75), 0.5, "eaffd0")
+        for z, w, h in ((4.95, 1.75, 0.5), (5.4, 1.5, 0.5), (5.82, 1.0, 0.45)): k.cyl((0, 0, z), w, h, "4b974b", sides=8, bevel=0.1)
+        for a in range(0, 360, 60): k.sub(rot=(0, 0, a + 10)).box((0, -1.52, 5.4), (0.5, 0.3, 0.36), "f8f8f8", bevel=0.05)
+        for x, y in ((-0.4, -0.3), (0.45, 0.2)): k.box((x, y, 6.06), (0.45, 0.45, 0.14), "f8f8f8", bevel=0.04)
 
     def gold(k):
         person(k, "ffd35a", "f2b21e", "c98a10", "fff0a0", kw=G); arm(k, "fff0a0"); pads(k, "fff0a0", **G)
@@ -536,10 +484,10 @@ def camps():
             [m.box((t * 0.9, -2.15, 3.3), (0.45, 0.3, 0.3), "ffb050", glow=1.6, rot=(0, t * 20, 0)) for t in (-1, 1)]
         wallring(k, 9.4, 15, lambda p, i: [p.cyl((d * 0.5, 0, 1.4), 0.24, 3.4 + (i + d) % 3 * 0.6, "3e2e20", rot=(0, d * 24, 0), top=0.02, sides=5, bevel=0) for d in (-1, 0, 1)])
     def logs(k):
-        ground(k, "b5763a", "7a4c26"); prize(k); wallring(k, 9.3, 12, lambda p, i: [p.cyl((0, 0, z), 0.6, 4.4, ("8a5230", "9c6238")[i % 2], rot=(0, 90, 0), sides=8, bevel=0.05) for z in (0.6, 1.7, 2.8)])
-        for x in (-6, 6): k.box((x, 3.5, 2), (4, 4, 4), "9c6238", bevel=0.1); k.cyl((x, 3.5, 5.3), 3.6, 2.6, "d0662c", top=0.1, sides=4, rot=(0, 0, 45), bevel=0.05); pine(k, x * 1.25, 8, 0.9, "e08a2c")
+        ground(k, "6f9a3c", "7a4c26"); prize(k); wallring(k, 9.3, 12, lambda p, i: [p.cyl((0, 0, z), 0.6, 4.4, ("8a5230", "9c6238")[i % 2], rot=(0, 90, 0), sides=8, bevel=0.05) for z in (0.6, 1.7, 2.8)])
+        for x in (-6, 6): k.box((x, 3.5, 2), (4, 4, 4), "9c6238", bevel=0.1); k.cyl((x, 3.5, 5.3), 3.6, 2.6, "c4281c", top=0.1, sides=4, rot=(0, 0, 45), bevel=0.05); pine(k, x * 1.25, 8, 0.9, "e08a2c")
     def desert(k):
-        ground(k, "e8a86a", "b8683a"); prize(k)
+        ground(k, "ead6a0", "b8683a"); prize(k)
         for x, y, h in ((-6.8, 4, 8), (6.8, 4, 6.5), (0, 8, 7)): k.cyl((x, y, h / 2), 2.4, h, "c9693e", top=1.6, sides=7, bevel=0.2); k.cyl((x, y, h * 0.6), 2.15, 0.8, "e08a56", sides=7); k.cyl((x, y, h + 0.4), 2.2, 0.8, WOOD, sides=7); k.box((x, y, h + 1.6), (0.12, 0.12, 2), WOOD); k.box((x + 0.8, y, h + 2.2), (1.5, 0.06, 0.8), "ffd23f")
         wallring(k, 9.4, 11, lambda p, i: p.box((0, 0, 1.2), (3.6, 1.2, 2.4 + i % 3 * 0.5), "d67f4e", rot=(0, i % 3 * 3 - 3, 0), bevel=0.25))
     def bones(k):
@@ -588,7 +536,7 @@ def signs():
     def post(k, h=4): k.cyl((0, 0.15, h / 2), 0.22, h, WOOD, bevel=0.04)
     def words(k, z, c="ffffff", y=-0.3): k.text((0, y, z + 0.4), "LEVEL 2", 0.75, c); k.text((0, y, z - 0.45), "Golden clone", 0.42, c)
     def a(k): post(k); [k.box((0, 0, 3.4 + d), (4.2, 0.35, 0.85), ("c98f58", "b57a45")[i % 2], rot=(0, i * 2 - 2, 0), bevel=0.08) for i, d in enumerate((-0.9, 0, 0.9))]; words(k, 3.4)
-    def b(k): k.box((0, 0, 2.6), (3.8, 1.0, 5.0), STONE_, bevel=0.5); k.box((0, -0.5, 3.0), (3.0, 0.12, 2.6), "5a6078", bevel=0.1); k.ball((-1.2, 0, 5.0), (2, 1.3, 0.6), LEAF); words(k, 3.1, "ffe27a", -0.6)
+    def b(k): k.box((0, 0, 2.6), (3.8, 1.0, 5.0), STONE_, bevel=0.5); k.box((0, -0.5, 3.0), (3.0, 0.12, 2.6), "5a6078", bevel=0.1); k.ball((-1.2, 0, 5.0), (2, 1.3, 0.6), LEAF, rough=0.95); words(k, 3.1, "ffe27a", -0.6)
     def c(k): [k.cyl((s * 2, 0, 3), 0.2, 6, WOOD) for s in (-1, 1)]; k.cyl((0, 0, 5.8), 0.16, 4.6, WOOD, rot=(0, 90, 0)); flat(k.sub((0, 0, 3.6)), [(-1.8, 2), (1.8, 2), (1.8, -1.2), (0, -2), (-1.8, -1.2)], 0.08, RED, 0.02); words(k, 3.9)
     def d(k): k.cyl((0, 0, 0.4), 1.2, 0.8, "343a4e", bevel=0.1); k.box((0, 0, 3.4), (4.2, 0.2, 2.8), "4db4ff", see=0.45, glow=0.5, bevel=0.1); k.ring((0, 0, 0.9), 0.9, 0.08, "7af0ff", glow=4); words(k, 3.4)
     def e(k): post(k, 3); shield(k.sub((0, 0, 3.8), scale=1.5), "3f8cff", GOLD); words(k, 4.0, "ffffff", -0.55)
@@ -614,7 +562,7 @@ def trees():
                 q = k.sub((0, 0, z), (0, 0, j * 360 / m + i * 23 + r.uniform(-8, 8))); l = w * r.uniform(0.82, 1.12)
                 q.cyl((l * 0.48, 0, 0), l * 0.27, l, leaf[(i + j) % len(leaf)], rot=(0, 104, 0), top=0.03, sides=4, bevel=0, rough=1)
                 if snow and (j + i) % 3: q.box((l * 0.5, 0, l * 0.1), (l * 0.62, l * 0.3, 0.13), SNOW, rot=(0, 15, 0), bevel=0.04)
-        k.cyl((0, 0, 7.2), 0.32, 1.3, SNOW if snow else leaf[0], top=0.02, sides=5, bevel=0)
+        k.cyl((0, 0, 6.5), 0.85, 1.5, leaf[0], top=0.12, sides=6, bevel=0); k.cyl((0, 0, 7.15), 0.55, 1.3, SNOW if snow else leaf[1], top=0.02, sides=6, bevel=0)
     def w1(k): fir(k, ("2f5a42", "3a6a4a"), True, 7, 2.6)
     def w2(k): fir(k, ("47707e", "3a5f70"), True, 9, 2.0)
     def w3(k):  # dead and frozen
@@ -652,35 +600,94 @@ def trees():
 
 
 def shops():
-    IRON, HIDE_ = "7a828c", "8a6a48"
-    def egg(k, z, s, shell, scale_):  # a beast's egg in scales, not an easter egg
-        k.ball((0, 0, z), (s, s, s * 1.3), shell, rough=0.9)
-        for row in range(6):
-            l = -0.72 + row * 0.29; q = math.sqrt(1 - l * l); m = max(5, int(11 * q))
-            for j in range(m): a = (j + row % 2 / 2) * 2 * math.pi / m; k.sub((q * math.cos(a) * s * 0.49, q * math.sin(a) * s * 0.49, z + l * s * 0.65), (0, 0, math.degrees(a))).box((0, 0, 0), (s * 0.1, s * 0.27, s * 0.25), scale_[(row + j) % len(scale_)], rot=(45, l * -50 - 14, 0), bevel=s * 0.02)
-    def crack(k, z, s, c): [k.box((x * s, -s * 0.52, z + y * s), (s * 0.3, s * 0.12, s * 0.05), c, rot=(0, a, 0), bevel=0, glow=3) for x, y, a in ((-0.12, 0.1, 50), (0.03, 0.05, -45), (0.16, 0.12, 40), (0.1, -0.16, 70))]
-    def rocks(k, r, n=9, c="5d5f66"): [k.box((r * math.cos(R(i * 360 / n)), r * math.sin(R(i * 360 / n)), 0.35), (1.2, 1.0, 0.9 + i % 3 * 0.25), c, rot=(i * 17 % 25, i * 11 % 20, i * 40), bevel=0.14) for i in range(n)]
-    def e1(k): [k.sub((0, 0, 0.5 + i % 4 * 0.2), (0, 0, i * 21)).cyl((0, -1.75, 0), 0.13, 3.0, ("6a5038", "4f3a28")[i % 2], rot=(0, 90 + i % 5 * 7 - 14, 0), top=0.05, sides=5, bevel=0) for i in range(26)]; egg(k, 2.9, 3.0, "8a7a60", ("a8946e", "93805c"))
-    def e2(k):  # held in an iron cage
-        k.cyl((0, 0, 0.5), 2.0, 1.0, "3a3d44", sides=8, bevel=0.1, **G); k.cyl((0, 0, 5.7), 1.9, 0.5, "3a3d44", top=1.2, sides=8, bevel=0.06, **G); [k.cyl((1.75 * math.cos(R(a)), 1.75 * math.sin(R(a)), 3.2), 0.1, 4.8, IRON, sides=6, bevel=0, **G) for a in range(22, 360, 45)]; k.ring((0, 0, 3.4), 1.8, 0.11, IRON, **G); egg(k, 3.1, 2.4, "3a2a4a", ("5a4478", "4a3866")); crack(k, 3.1, 2.4, "c070ff")
-    def e3(k): rocks(k, 1.8, 9, "3a3238"); k.cyl((0, 0, 0.4), 1.6, 0.4, "ff7a24", glow=2.5, sides=9); egg(k, 3.0, 3.0, "3a2a28", ("5a3a30", "4a3030")); crack(k, 3.0, 3.0, "ff8a2a")
-    def board(k, z, text, y=-1.2, wide=3.8): k.box((0, y, z), (wide, 0.25, 1.05), "4a3424", rot=(0, 2, 0), bevel=0.05); [k.box((s * wide * 0.45, y - 0.12, z), (0.18, 0.14, 1.15), IRON, bevel=0.02, **G) for s in (-1, 1)]; k.text((0, y - 0.2, z), text, 0.62, "f0dcb0", glow=0.6)
-    def stall(k, cloth, text):  # timber, crates and a patched hide roof
-        for i in range(6): k.box((-2.2 + i * 0.88, -0.4, 1.0), (0.84, 0.25, 2.0 + i % 2 * 0.1), ("6b4a30", "5a3d28")[i % 2], rot=(0, i % 3 - 1, 0), bevel=0.04)
-        k.box((0, 0.5, 2.1), (5.6, 2.2, 0.25), "7c5838", bevel=0.05); [k.box((s * 2.6, 0.3 + d, 2.7), (0.36, 0.36, 5.4), "4a3424", rot=(0, s * 2, 0), bevel=0.05) for s in (-1, 1) for d in (-0.6, 1.2)]
-        for i in range(6): k.box((-2.5 + i, -0.2, 5.4 - i % 2 * 0.08), (1.08, 3.9, 0.14), cloth[i % len(cloth)], rot=(20, i % 3 * 3 - 3, 0), bevel=0.03); k.box((-2.5 + i, -2.0, 4.55 - i % 2 * 0.2), (0.8, 0.1, 0.6), cloth[i % len(cloth)], rot=(8, i * 5 % 12 - 6, 0), bevel=0.02)
-        board(k, 6.5, text); k.box((2.1, -1.6, 0.6), (1.2, 1.2, 1.2), "7c5838", rot=(0, 0, 14), bevel=0.05); k.cyl((-2.1, -1.7, 0.7), 0.6, 1.4, "5a3d28", sides=9, bevel=0.1)
-    def s1(k): stall(k, ("7a3028", "6a2822", HIDE_), "SHOP"); sword(k.sub((-0.9, -0.1, 2.4), (0, 80, 0), 0.6), IRON, "8a6a48"); shield(k.sub((1.3, -0.2, 3.1), scale=0.55), "3b4f74", IRON, None, **G)
-    def s2(k): stall(k, ("4a3a62", "5a4a72", HIDE_), "EGGS"); [egg(k.sub((x, -0.1, 2.1), scale=0.42), 1.5, 2.2, a, (b, a)) for x, a, b in ((-1.6, "4f6a38", "6a8848"), (0, "8a6a2c", "b08a3c"), (1.6, "4a3866", "6a5490"))]
-    def s3(k):  # a cave where eggs hatch
-        for i, (x, y, z, w, h) in enumerate(((-2.2, 0.4, 2, 2, 4.4), (2.2, 0.4, 1.9, 2.1, 4.2), (0, 1.2, 4.4, 5, 2.2), (-1.4, 0.8, 5.2, 2.4, 1.8), (1.3, 1, 5.0, 2.6, 1.6), (0, 2.6, 2.4, 5, 5))): k.box((x, y, z), (w, 2.6, h), ("63656c", "55575e", "70706f")[i % 3], rot=(i * 7 % 12 - 6, i * 11 % 16 - 8, i * 9), bevel=0.3)
-        k.box((0, 1.0, 1.8), (2.8, 0.6, 3.4), "17130f", bevel=0.1); k.cyl((0, 0.2, 0.2), 1.3, 0.3, "ff8a2a", glow=2, sides=9); egg(k.sub((0, 0, 0.2), scale=0.6), 1.7, 2.4, "8a6a2c", ("b08a3c", "8a6a2c")); [k.cyl((x, -0.9, 3.5), 0.22, 1.1, "d9c9a4", rot=(180, 0, 0), top=0.01, sides=5, bevel=0) for x in (-1.0, -0.4, 0.3, 0.9)]; board(k, 5.4, "EGG CAVE", -1.5, 4.4)
-    def s4(k):  # a smith's house of stone and timber
-        k.box((0, 1, 1.9), (5, 3.4, 3.8), "77736c", bevel=0.12); [k.box((s * 2.45, -0.7, 1.9), (0.4, 0.4, 4), "4a3424", bevel=0.04) for s in (-1, 1)]; k.box((0, -0.75, 3.7), (5.4, 0.4, 0.4), "4a3424", bevel=0.04)
-        for r in range(4):
-            for i in range(7): k.box((-2.7 + i * 0.9, -1.1 + r * 0.6, 4.0 + r * 0.6), (0.86, 1.0, 0.18), ("4a4550", "3d3944", "57505a")[(i + r) % 3], rot=(42, i * 3 % 5 - 2, 0), bevel=0.03)
-        k.box((0, -0.8, 1.3), (1.5, 0.25, 2.6), "5a3d28", bevel=0.05); [k.box((0, -0.95, z), (1.5, 0.1, 0.2), IRON, bevel=0.02, **G) for z in (0.6, 2.0)]; [k.box((s * 1.65, -0.75, 2.2), (0.9, 0.1, 0.9), "ffb050", glow=1.3) for s in (-1, 1)]; k.box((1.8, 1.8, 6.0), (0.9, 0.9, 2.4), "5d5f66", bevel=0.08); board(k, 4.7, "SHOP", -1.6, 2.6)
-    return [("EGG: NEST", e1), ("EGG: IRON CAGE", e2), ("EGG: EMBER ROCK", e3), ("SHOP: TRADER STALL", s1), ("EGG SHOP: STALL", s2), ("EGG SHOP: CAVE", s3), ("SHOP: SMITH HOUSE", s4)], 4, 7.4, 8.6, 3.6, 12
+    RAINBOW = ("ff4a4a", "ff9a2a", "ffd92e", "4fd35a", "2fa8ff", "a45cff")
+
+    def egg(k, bands, s=1.0, spots=None, glow=0):
+        """An egg of stacked twelve-sided blocks; each layer has its own colour."""
+        k = k.sub(scale=s)
+        cuts = (0.78, 1.2, 1.42, 1.46, 1.36, 1.16, 0.86, 0.46)
+        for i in range(7):
+            k.cyl((0, 0, 0.29 + i * 0.58), cuts[i], 0.58, bands[i % len(bands)], top=cuts[i + 1], sides=12, bevel=0.035, glow=glow)
+        for turn, z, r, c, big_ in spots or ():
+            k.sub(rot=(0, 0, turn)).box((0, -r, z), (big_, 0.24, big_), c, rot=(-8 if z > 2 else 8, 45, 0), bevel=0.05)
+
+    def pad(k, c, trim, r=2.2):
+        k.cyl((0, 0, 0.25), r, 0.5, c, sides=8, bevel=0.08)
+        k.cyl((0, 0, 0.6), r * 0.86, 0.24, trim, sides=8, bevel=0.05, **G)
+
+    def e1(k):  # one egg kind, one bold pattern
+        pad(k, "4fd35a", "ffd92e")
+        for i in range(8): k.sub((0, 0, 0.7), (0, 0, i * 45)).box((0, -1.5, 0.3), (1.2, 0.35, 0.5), ("ffd92e", "ffb02e")[i % 2], rot=(-20, 0, i % 3 * 5 - 5), bevel=0.06)
+        egg(k.sub((0, 0, 0.75)), ("ff5aa8", "ffffff", "ff5aa8", "ffd92e", "ff5aa8", "ffffff", "ff5aa8"))
+
+    def e2(k):  # the clone inside shows through
+        pad(k, "2fa8ff", "f2f3f3")
+        person(k.sub((0, 0, 1.0), scale=0.52), "8fe9ff", "2fc4ff", "1f8fe0", None)
+        k.cyl((0, 0, 2.55), 1.55, 3.6, "8fe9ff", sides=12, bevel=0.1, see=0.28)
+        for z in (0.95, 4.35): k.ring((0, 0, z), 1.56, 0.17, GOLD, **G)
+        k.cyl((0, 0, 4.85), 1.5, 0.9, "2fa8ff", top=0.6, sides=12, bevel=0.06); k.cyl((0, 0, 5.45), 0.3, 0.4, GOLD, sides=8, **G)
+
+    def e3(k):  # hatching
+        pad(k, "7a2f2f", "ff9a2a")
+        q = k.sub((0, 0, 0.75)); egg(q, ("c4281c", "ff5a2a", "c4281c", "ff5a2a", "c4281c", "ff9a2a", "ffd92e"))
+        for x, z, a in ((-0.5, 2.6, 50), (-0.12, 2.35, -45), (0.3, 2.65, 50), (0.68, 2.4, -45)): q.box((x, -1.42 + abs(x) * 0.28, z), (0.62, 0.16, 0.16), "ffe95a", rot=(0, a, 0), bevel=0, glow=1.6)
+        for i in range(6): k.sub((0, 0, 0.7), (0, 0, i * 60 + 30)).cyl((0, -1.75, 0.45), 0.24, 1.0, "ff9a2a", top=0.02, sides=5, bevel=0, glow=1.2)
+
+    def e4(k):  # the rare one
+        pad(k, "6225d1", GOLD)
+        egg(k.sub((0, 0, 0.85)), ("6225d1", "7a3cf0", "6225d1", "7a3cf0", "6225d1", "7a3cf0", "b480ff"), spots=((-28, 1.5, 1.42, "ffd92e", 0.42), (22, 2.3, 1.36, "7af0ff", 0.5), (-14, 3.1, 1.1, "ff66cc", 0.34), (40, 1.0, 1.3, "ff66cc", 0.36)))
+        k.ring((0, 0, 2.7), 2.05, 0.13, GOLD, rot=(14, 10, 0), **G)
+        for a in (30, 150, 270): flat(k.sub((2.05 * math.cos(R(a)), 2.05 * math.sin(R(a)), 2.7 + 0.35 * math.sin(R(a)))), star(0.36, 0.16), 0.1, "ffe95a", 0.02, glow=1.2)
+
+    def sign(k, z, text, c, y=-1.7, wide=4.0):
+        k.box((0, y, z), (wide, 0.3, 1.2), "f8f8f8", bevel=0.1); k.box((0, y - 0.12, z), (wide - 0.3, 0.2, 0.92), c, bevel=0.06)
+        k.text((0, y - 0.28, z), text, 0.72, "ffffff")
+
+    def awning(k, colors, z=5.0, wide=5.8):
+        n = 8
+        for i in range(n):
+            x = (i - (n - 1) / 2) * wide / n
+            k.box((x, -0.5, z), (wide / n, 3.6, 0.2), colors[i % len(colors)], rot=(20, 0, 0), bevel=0.03)
+            k.box((x, -2.2, z - 0.85), (wide / n, 0.18, 0.55), colors[i % len(colors)], bevel=0.05)
+
+    def counter(k, c, trim, wood="c98f58"):
+        k.box((0, 0.2, 0.2), (6.0, 3.8, 0.4), "cdcdcd", bevel=0.06)
+        for i in range(5): k.box((-2.16 + i * 1.08, -0.9, 1.2), (1.0, 0.3, 1.7), c, bevel=0.06)
+        k.box((0, -0.5, 2.15), (5.8, 1.5, 0.26), trim, bevel=0.06)
+        for s_ in (-1, 1): k.box((s_ * 2.65, 0.9, 2.8), (0.36, 0.36, 4.8), wood, bevel=0.05); k.box((s_ * 2.65, -0.9, 2.5), (0.3, 0.3, 4.2), wood, bevel=0.05)
+
+    def s1(k):  # striped market stall with the goods on show
+        counter(k, "0d8bff", "f5cd30"); k.box((0, 1.0, 3.0), (5.0, 0.2, 2.6), "1f5fae", bevel=0.05)
+        awning(k, ("ff4a4a", "ffffff")); sign(k, 6.25, "SHOP", "ff4a4a", -0.4)
+        shield(k.sub((-1.5, 0.75, 3.1), scale=0.55), "ff4a4a", GOLD); shield(k.sub((1.5, 0.75, 3.1), scale=0.55), "4fd35a", GOLD)
+        swords()[0][3][1](k.sub((0, 0.7, 2.75), scale=0.42))
+        for i, (x, h) in enumerate(((-2.0, 3), (-1.5, 2), (2.0, 4))):
+            for j in range(h): k.cyl((x, -0.7, 2.38 + j * 0.17), 0.24, 0.15, GOLD, sides=12, bevel=0.02, **G)
+
+    def s2(k):  # an armoury with a sword over the door
+        k.box((0, 0.6, 0.2), (6.2, 4.4, 0.4), "a3a2a5", bevel=0.06); k.box((0, 1, 2.2), (5, 3.2, 3.8), "f2f3f3", bevel=0.08)
+        for s_ in (-1, 1):
+            k.box((s_ * 2.4, -0.55, 2.2), (0.5, 0.5, 3.9), "0d69ac", bevel=0.06); k.box((s_ * 1.55, -0.65, 2.3), (0.95, 0.16, 1.2), "ffe28a", glow=0.9, bevel=0.03)
+            for x in (-0.5, 0, 0.5): k.box((s_ * 1.55 + x, -0.76, 2.3), (0.1, 0.12, 1.3), "0d69ac", bevel=0.02)
+            k.box((s_ * 1.55, -0.76, 1.65), (1.2, 0.3, 0.16), "0d69ac", bevel=0.03)
+        for r in range(4): k.box((0, 0.9, 4.25 + r * 0.46), (5.9 - r * 1.2, 4.0 - r * 0.7, 0.5), ("0d8bff", "0d69ac")[r % 2], bevel=0.07)
+        k.box((0, -0.7, 1.5), (1.4, 0.3, 2.4), "a05f35", bevel=0.06); k.box((0.4, -0.88, 1.5), (0.16, 0.12, 0.3), GOLD, bevel=0.03, **G)
+        sign(k, 4.35, "SHOP", "ff9a2a", -1.5, 3.4)
+        for s_ in (-1, 1): swords()[0][3][1](k.sub((s_ * -0.75, -0.5, 5.5), (0, s_ * 38, 0), 0.42))
+        shield(k.sub((0, -0.8, 6.0), scale=0.62), "ff4a4a", GOLD, "ffffff")
+
+    def h1(k):  # every egg in its own window
+        counter(k, "ff5aa8", "f8f8f8"); awning(k, RAINBOW); sign(k, 6.25, "EGGS", "a45cff", -0.4)
+        for x, bands in ((-1.8, ("ff5aa8", "ffffff")), (0, ("2fa8ff", "ffd92e")), (1.8, ("4fd35a", "ffffff"))):
+            k.cyl((x, -0.5, 2.38), 0.72, 0.2, GOLD, sides=12, bevel=0.03, **G); egg(k.sub((x, -0.5, 2.45)), bands, 0.37)
+
+    def h2(k):  # a giant egg you walk into
+        k.cyl((0, 0.4, 0.2), 3.2, 0.4, "4fd35a", sides=12, bevel=0.06)
+        egg(k.sub((0, 0.6, 0.3)), ("ffd92e", "ff9a2a", "ffd92e", "ff5aa8", "ffd92e", "2fa8ff", "ffd92e"), 1.62, ((-40, 1.75, 1.44, "ffffff", 0.36), (40, 1.75, 1.44, "ffffff", 0.36)))
+        k.box((0, -1.75, 1.35), (1.9, 0.6, 2.3), "f8f8f8", bevel=0.1); k.box((0, -2.0, 1.25), (1.4, 0.3, 2.0), "ffe28a", bevel=0.04, glow=0.9)
+        sign(k, 3.3, "EGG HOUSE", "a45cff", -2.2, 4.6)
+        for x, bands in ((-2.5, ("ff4a4a", "ffffff")), (2.5, ("2fa8ff", "ffffff"))): egg(k.sub((x, -1.2, 0.4)), bands, 0.36)
+    return [("EGG: STRIPES", e1), ("EGG: CLONE TUBE", e2), ("EGG: LAVA HATCHER", e3), ("EGG: STAR (RARE)", e4), ("SHOP: MARKET STALL", s1), ("SHOP: ARMOURY", s2), ("EGG SHOP: RAINBOW STALL", h1), ("EGG SHOP: EGG HOUSE", h2)], 4, 7.4, 8.6, 3.6, 12
 
 
 designs, columns, wide, tall, middle, tilt = globals()[WANT]()
@@ -693,14 +700,12 @@ for i, (name, draw) in enumerate(designs):
     spot = Vector(((column - (columns - 1) / 2) * wide, 0, 0)) + up * (((rows - 1) / 2 - row) * step)
     face = Kit(); face.m = Matrix.Translation(spot) @ Matrix.Rotation(-e, 4, "X")  # its card looks at the camera
     deep = wide * 0.9
-    face.box((0, deep, 0), (wide * 0.96, 0.2, step * 0.95), ("3b4650", "4a3f3a", "46503c", "3a4454", "54483a", "444049")[column % 6], glow=0.35, bevel=0.1)
-    before = set(bpy.data.objects)
+    face.box((0, deep, 0), (wide * 0.96, 0.2, step * 0.95), ("3f7fb8", "b8743a", "4a8f58", "6a5ab0", "a8536e", "3a8a88")[column % 6], glow=0.2, bevel=0.1)
     draw(Kit(spot.x, spot.y - middle * math.sin(e) * 0, spot.z - middle * math.cos(e) + 0.35).sub(rot=(0, 0, 0 if WANT in ("camps", "lairs", "signs", "shops") else 20)))
     print("drawn", i, round(time.perf_counter() - BEGUN, 1), flush=True)
-    weather([o for o in bpy.data.objects if o not in before and o.type == "MESH"])
     label = name if WANT == "enemies" else f"{i + 1}. {name}"
     face.text((0, -deep, -step * 0.43), label, min(tall * 0.085, wide * 1.45 / max(len(label), 1)), "ffffff", glow=1)
-for turn, power, tint, shade in (((50, 8, -30), 3.2, (1, 0.97, 0.92), True), ((62, 0, 130), 1.8, (0.65, 0.8, 1), False), ((80, 0, 8), 0.9, (1, 1, 1), False)):
+for turn, power, tint, shade in (((50, 8, -30), 2.3, (1, 0.97, 0.92), True), ((62, 0, 130), 0.7, (0.75, 0.85, 1), False), ((80, 0, 8), 0.45, (1, 1, 1), False)):
     bpy.ops.object.light_add(type="SUN", rotation=tuple(R(a) for a in turn))
     lamp = bpy.context.object.data
     lamp.energy, lamp.color, lamp.use_shadow, lamp.angle = power, tint, shade, 0.2
@@ -708,7 +713,7 @@ scene = bpy.context.scene
 scene.world = bpy.data.worlds.new("w")
 scene.world.use_nodes = True
 bg = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
-bg.inputs[0].default_value, bg.inputs[1].default_value = (*lin("a9b6c4"), 1), 0.55
+bg.inputs[0].default_value, bg.inputs[1].default_value = (*lin("dbe8f6"), 1), 0.5
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 scene.camera = cam
@@ -721,8 +726,22 @@ scene.render.resolution_x, scene.render.resolution_y = 1500, int(1500 * height /
 scene.render.engine = "CYCLES"
 scene.cycles.samples, scene.cycles.use_denoising = 20, True
 scene.cycles.max_bounces = 3
-scene.cycles.device = "CPU"  # the graphics card hung on these surfaces
-scene.render.threads_mode, scene.render.threads = "FIXED", 7
+scene.cycles.device = "CPU"
+if not os.environ.get("ART_CPU"):  # the graphics card is several times faster
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.get_devices()
+        cards = [d for d in prefs.devices if d.type == kind]
+        if cards:
+            for d in prefs.devices:
+                d.use = d in cards
+            scene.cycles.device = "GPU"
+            break
+scene.render.threads_mode, scene.render.threads = "FIXED", int(os.environ.get("ART_THREADS", 7))
 print("RENDER ON", scene.cycles.device, "built in", round(time.perf_counter() - BEGUN), flush=True)
 scene.view_settings.view_transform = "Standard"
 os.makedirs(os.path.join(OUT, "picks"), exist_ok=True)
