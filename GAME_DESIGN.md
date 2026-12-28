@@ -67,7 +67,7 @@ world: irregular loops with separate centres instead of rings, and scattered cam
 Eight homes stand on the outer meadow; woods and canyon, then snow, then the crater with the boss lie
 further in. Mountain loops are too steep to climb, so the passes matter, and the arrow leads
 through one. Players run faster on open roads. `scripts/layout.py` draws the plan into
-`src/shared/Island.luau`. The look is bright and storybook, not realistic.
+`src/shared/Island.luau`.
 
 ## Fighting (built 2026-12-27)
 
