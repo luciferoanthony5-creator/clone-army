@@ -1,5 +1,5 @@
 --!strict
--- Fighting styles, their moves, the finishing moves and the loot box: every number and name.
+-- Fighting styles, their moves, and the finishing moves: every number and name.
 -- Damage is a multiple of the player's sword damage, so the sword upgrade helps every style.
 local rgb = Color3.fromRGB
 
@@ -157,14 +157,14 @@ function Powers.passEnd(from: Vector3, index: number, out: number): Vector3
 end
 
 -- Finishing moves all hit equally hard and wide: a rarer one is a better show, not a stronger one.
-Powers.Ult = { mult = 10, radius = 42, ahead = 16, windup = 2.2, length = 3.3 }
+Powers.Ult = { mult = 10, radius = 42, ahead = 16, least = 13, windup = 2.2, length = 3.3 }
 Powers.Ults = {
 	SkyCut = {
 		order = 1,
 		name = "Sky Cut",
 		line = "One cut across the whole sky",
 		icon = "slashes",
-		style = "Sword", -- comes with that style; the others come out of boxes
+		style = "Sword", -- comes with that style
 		rarity = "Uncommon",
 	},
 	GiantYou = {
@@ -183,39 +183,12 @@ Powers.Ults = {
 		style = "Wizard",
 		rarity = "Uncommon",
 	},
-	BubblePop = {
-		order = 4,
-		name = "Bubble Pop",
-		line = "Up they float... POP!",
-		icon = "bubbles",
-		rarity = "Common",
-	},
-	CandyCrash = {
-		order = 5,
-		name = "Candy Crash",
-		line = "A giant pinata lands on them",
-		icon = "candy",
-		rarity = "Common",
-	},
-	ThunderDrum = {
-		order = 6,
-		name = "Thunder Drum",
-		line = "Three beats, three bolts",
-		icon = "drum",
-		rarity = "Uncommon",
-	},
-	CloneWave = {
-		order = 7,
-		name = "Clone Wave",
-		line = "A wave made of you",
-		icon = "wave",
-		rarity = "Rare",
-	},
 	BlackSun = {
-		order = 8,
+		order = 4,
 		name = "Black Sun",
 		line = "It eats the light, then bursts",
 		icon = "eclipse",
+		unlock = 5, -- the prize for beating the crater
 		rarity = "Mythic",
 		windup = 4.8, -- the longest film: the build-up is the show
 		length = 6.4,
@@ -231,33 +204,24 @@ end
 Powers.Rarity = {
 	Common = {
 		order = 1,
-		chance = 55,
 		colors = { rgb(196, 202, 214), rgb(118, 126, 146) },
 		pattern = "dots",
 	},
 	Uncommon = {
 		order = 2,
-		chance = 28,
 		colors = { rgb(140, 222, 255), rgb(44, 138, 236) },
 		pattern = "stripes",
 	},
 	Rare = {
 		order = 3,
-		chance = 13,
 		colors = { rgb(255, 224, 92), rgb(240, 138, 16) },
 		pattern = "hatch",
 	},
 	Mythic = {
 		order = 4,
-		chance = 4,
 		colors = { rgb(204, 120, 255), rgb(92, 22, 190) },
 		pattern = "burst",
 	},
 } :: { [string]: any }
-
--- Boxes cost coins, never Robux (owner, 2026-12-27). The shop shows the odds. A finishing move the
--- player already has gives some coins back, and every `sure`th box in a row without a new one
--- holds a new one for certain.
-Powers.Box = { price = 400, back = 150, sure = 5 }
 
 return Powers

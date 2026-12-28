@@ -104,8 +104,6 @@ local function push(player: Player, session: Session)
 		style = profile.style,
 		ult = profile.ult,
 		ults = profile.ults,
-		boxes = profile.boxes,
-		sure = Powers.Box.sure - profile.dry,
 	})
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -348,16 +346,7 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 			session.dirty = true
 			tell(player, "Picked", Powers.Ults[name].name)
 		else
-			tell(player, "No", "Find it in a loot box first")
-		end
-	end,
-	Box = function(player, session)
-		local found, problem = Rules.buyBox(session.profile, random:NextNumber())
-		if found then
-			session.dirty = true
-			tell(player, "Box", found)
-		else
-			tell(player, "No", problem)
+			tell(player, "No", "Beat harder camps to unlock it")
 		end
 	end,
 	Test = function(player, session, line)
@@ -438,6 +427,11 @@ Camps.onCleared = function(camp, player)
 				unlocked = style.name
 			end
 		end
+		for _, ult in Powers.Ults do
+			if first and ult.unlock == camp.level then
+				unlocked = ult.name
+			end
+		end
 		local clones = nil
 		for kind, info in Config.Kinds :: any do
 			if first and info.unlock == camp.level then
@@ -449,7 +443,7 @@ Camps.onCleared = function(camp, player)
 			coins = coins,
 			first = first,
 			unlocked = if unlocked and clones
-				then `{unlocked} style and {clones}`
+				then `{unlocked} and {clones}`
 				else unlocked or clones,
 			camp = camp.model.Name,
 		})

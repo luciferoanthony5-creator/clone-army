@@ -122,12 +122,11 @@ function Fight.swing(player: Player, profile: Rules.Profile, fight: State, direc
 	if not way or not mayFight(player, fight) or not ready(fight, "attack", attack.cooldown) then
 		return
 	end
-	if profile.style == "Sword" then -- the player's own screen shows it already
-		local cut = { user = player.UserId, dx = way.X, dz = way.Z, size = fight.size }
-		for other in Army.leaders do
-			if other ~= player then
-				Wire.get("Fx"):FireClient(other, "Swing", cut)
-			end
+	local hit =
+		{ user = player.UserId, style = profile.style, dx = way.X, dz = way.Z, size = fight.size }
+	for other in Army.leaders do -- the player's own screen shows it already
+		if other ~= player then
+			Wire.get("Fx"):FireClient(other, "Swing", hit)
 		end
 	end
 	local range = attack.range * (1 + fight.grow * Powers.Grow.size)
@@ -262,7 +261,17 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 	local ult = Powers.Ult
 	local windup, length = Powers.ultTime(profile.ult)
 	local leader = Army.leaders[player]
-	local at = Vector3.new(leader.x, 0, leader.z) + way * ult.ahead
+	-- aimed at whoever is nearest ahead, so the moment is about them
+	local ahead, near = ult.ahead, 45
+	for _, unit in Army.inFront(player, way.X, way.Z, near) do
+		local far = Army.distance(unit.x, unit.z, leader.x, leader.z)
+		if far < near then
+			near = far
+			ahead = math.max(far, ult.least)
+			way = flat(Vector3.new(unit.x - leader.x, 0, unit.z - leader.z)) or way
+		end
+	end
+	local at = Vector3.new(leader.x, 0, leader.z) + way * ahead
 	profile.power = 0
 	fight.noGainUntil = os.clock() + length + 0.5
 	fight.safeUntil = os.clock() + length
@@ -285,6 +294,8 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 		z = at.Z,
 		dx = way.X,
 		dz = way.Z,
+		fx = leader.x,
+		fz = leader.z,
 		foes = foes,
 	})
 	local damage = Rules.swordDamage(profile) * ult.mult

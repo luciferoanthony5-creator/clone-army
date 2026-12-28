@@ -43,7 +43,6 @@ end
 local style = "Sword" -- also when the state has not come yet
 local swungAt = 0
 local dashing = false -- in the middle of a dash cut
-local swings: { [Humanoid]: AnimationTrack } = {}
 
 -- The player's body, when it may fight: alive, hands free, not in the middle of a film.
 local function fighter(): (BasePart?, Humanoid?)
@@ -76,21 +75,6 @@ local function aimAt(root: BasePart, reach: number): (Vector3, any)
 	return way, foe
 end
 
-local function arms(human: Humanoid, speed: number)
-	local track = swings[human]
-	if not track then
-		local animation = Instance.new("Animation")
-		animation.AnimationId = if human.RigType == Enum.HumanoidRigType.R15
-			then "rbxassetid://522635514"
-			else "rbxassetid://129967390"
-		local animator = human:WaitForChild("Animator") :: Animator
-		track = animator:LoadAnimation(animation)
-		track.Priority = Enum.AnimationPriority.Action
-		swings[human] = track
-	end
-	track:Play(0.05, 1, speed)
-end
-
 local function sizeOf(): number
 	return if player.Character then math.max(1, player.Character:GetScale()) else 1
 end
@@ -103,9 +87,6 @@ local function swing()
 	end
 	swungAt = os.clock()
 	local way, foe = aimAt(root, attack.range + 5)
-	if style ~= "Sword" then -- a sword cut moves the body itself, along its slash
-		arms(human, 0.7 / attack.cooldown)
-	end
 	Show.attack(style, root, way, sizeOf(), foe and Ground.point(foe.x, foe.z, 3))
 	Sounds.play(
 		if style == "Giant" then "GiantSwing" elseif style == "Wizard" then "WizardShot" else "Swing"
@@ -277,8 +258,6 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif input.KeyCode == Enum.KeyCode.G then
 		PowerWindows.toggleMoves()
-	elseif input.KeyCode == Enum.KeyCode.H then
-		PowerWindows.toggleBoxes()
 	elseif input.KeyCode == Enum.KeyCode.T and Config.isTester(player) then
 		TestMenu.toggle()
 	elseif input.KeyCode == Enum.KeyCode.B and Config.isTester(player) then
@@ -532,7 +511,6 @@ local FX: { [string]: (any) -> () } = {
 		end
 	end,
 	Ult = Show.ult,
-	Box = PowerWindows.opened,
 	TestHelp = TestMenu.help,
 	Picked = function(name)
 		Hud.say(name .. "!", GREEN)

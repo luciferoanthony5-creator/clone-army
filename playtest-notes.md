@@ -13,19 +13,34 @@ Heard on a voice call, so single words may be off.
 - [ ] Every finishing move: a bigger, more intense build-up.
 - [ ] The player's body must move in the finishing moves too (Giant You above all). Done for the six moves on Q and E.
 - [x] Dash Cut: sword held up to charge, dash through the enemy, then many cuts appear on the enemy (shing, shing, shing).
+- [ ] The passes of Dash Cut and the swing need the owner's eye in motion; Claude only measured them and saw still pictures.
 - [ ] Sky Cut: many separate sword sounds, one after the other.
-- [ ] Remove Candy Crash, Thunder Drum, Clone Wave and Bubble Pop. First decide what loot boxes hold: only Black Sun would be left. (Bubble Pop: first "pop them one by one", later "getting rid of".)
+- [x] Removed Candy Crash, Thunder Drum, Clone Wave and Bubble Pop, and with them the loot boxes. Eggs do that job; Black Sun is the prize for beating the crater.
 - [ ] Whole outfits for sword hero (armour), giant and wizard. Giant: a larger body rather than giant fists.
 - [ ] Magic Ring: more falling lines, more intense.
-- [ ] Loot boxes: rework the opening, animation and screen. The owner may bring reference games.
+- [ ] Egg opening: a bigger show. The owner may bring reference games.
 - [ ] Wind-Up Rex: the owner may not want the wind-up theme.
 - [ ] Gift sounds: the owner chooses them later.
+
+### Said while playing, 2026-12-28 (nothing of this is live until the owner says "publish")
+- [x] The sword follows its slash; Dash Cut goes back and forth through one enemy; no raised hands.
+- [x] The arrow no longer stops at the base entrance.
+- [x] After the first cage: a quest, its reward buys an egg, the guide comes back for that egg, then stays quiet. Level 2 camps are harder.
+- [x] The guide shows how to make a strong worker a fighter.
+- [x] More player health, and an upgrade for it.
+- [x] Finishing moves are one glide of the camera with a performance of the whole body, no cuts.
+- [x] The giant really punches.
+- [ ] Classes: Swordsman, Tank, Archer, Wizard, Giant, each with its own look. No giant fists and no wizard hat.
+- [ ] Clones fight with as much sparkle and movement as the player; their limbs move.
+- [ ] Enemies that look different from each other; camps, boss places, signs, winter trees, clone looks: the owner picks from pictures.
+- [ ] Boss places need a rework.
 
 ### Map layout (said at the end of the call, not started)
 The look and style of the map are going in a great direction; only the layout should change.
 - [ ] Green fields as far as you can see instead of an island, with a world border.
 - [ ] All homes on one side, in the large green half, not in a circle round the map. Keep them as far apart as now, so the green part must grow.
 - [ ] Battle loops near the homes.
+- [ ] A main place near all homes with the shop and the egg shop; players cannot fight each other there.
 
 ## Not tested yet
 Bosses, carrying a cage home, home upgrades, volume sliders, phone, gamepad.

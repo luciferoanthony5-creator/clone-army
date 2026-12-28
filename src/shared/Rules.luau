@@ -14,10 +14,8 @@ export type Profile = {
 	volume: { [string]: number }, -- the Music and Effects sliders, 0 to 1
 	style: string, -- a key of Powers.Styles
 	ult: string, -- the chosen finishing move
-	ults: { [string]: boolean }, -- finishing moves out of boxes
-	boxes: number, -- opened
+	ults: { [string]: boolean }, -- finishing moves given by testers, or found in the old loot boxes
 	power: number, -- how full the finishing move is, 0 to 100
-	dry: number, -- boxes in a row without anything new
 	step: string, -- "first" (guided to a cage), "quest", "egg" (guided to an egg), then "done"
 	did: { [string]: number }, -- how far the quest is
 	taught: boolean, -- has made a worker a fighter once
@@ -37,8 +35,6 @@ function Rules.newProfile(): Profile
 		style = "Sword",
 		ult = "SkyCut",
 		ults = {},
-		boxes = 0,
-		dry = 0,
 		power = 0,
 		step = "first",
 		did = { upgrades = 0, camps = 0 },
@@ -61,8 +57,6 @@ function Rules.repair(profile: Profile)
 		end
 	end
 	profile.ults = if type(profile.ults) == "table" then profile.ults else {}
-	profile.boxes = math.max(0, tonumber(profile.boxes) or 0)
-	profile.dry = math.max(0, tonumber(profile.dry) or 0)
 	profile.power = math.clamp(tonumber(profile.power) or 0, 0, 100)
 	profile.taught = profile.taught == true
 	if type(profile.did) ~= "table" then
@@ -298,7 +292,7 @@ function Rules.health(profile: Profile): number
 	return Config.Health.start + Config.Health.step * profile.levels.Health
 end
 
--- Styles, finishing moves and boxes ---------------------------------------------------------
+-- Styles and finishing moves ---------------------------------------------------------
 
 function Rules.hasStyle(profile: Profile, name: any): boolean
 	local style = if type(name) == "string" then Powers.Styles[name] else nil
@@ -310,67 +304,9 @@ function Rules.hasUlt(profile: Profile, name: any): boolean
 	if not ult then
 		return false
 	end
-	return profile.ults[name] == true or (ult.style ~= nil and Rules.hasStyle(profile, ult.style))
-end
-
--- The finishing moves a box can hold, in order, and each one's chance out of 100.
-function Rules.boxOdds(): { { name: string, chance: number } }
-	local inside, total = {}, {}
-	for name, ult in Powers.Ults do
-		if not ult.style then
-			table.insert(inside, name)
-			total[ult.rarity] = (total[ult.rarity] or 0) + 1
-		end
-	end
-	table.sort(inside, function(a, b)
-		return Powers.Ults[a].order < Powers.Ults[b].order
-	end)
-	local odds = {}
-	for _, name in inside do
-		local rarity = Powers.Ults[name].rarity
-		table.insert(odds, { name = name, chance = Powers.Rarity[rarity].chance / total[rarity] })
-	end
-	return odds
-end
-
--- Opens a box without asking for coins. `roll` is a random number from 0 up to 1.
-function Rules.openBox(profile: Profile, roll: number): { ult: string, new: boolean, back: number }
-	local odds, total = Rules.boxOdds(), 0
-	if profile.dry >= Powers.Box.sure - 1 then -- this one is new for certain, if any are left
-		local fresh = {}
-		for _, each in odds do
-			if not profile.ults[each.name] then
-				table.insert(fresh, each)
-			end
-		end
-		odds = if #fresh > 0 then fresh else odds
-	end
-	for _, each in odds do
-		total += each.chance
-	end
-	local found, left = odds[#odds].name, roll * total
-	for _, each in odds do
-		left -= each.chance
-		if left < 0 then
-			found = each.name
-			break
-		end
-	end
-	local new = not profile.ults[found]
-	profile.boxes += 1
-	profile.dry = if new then 0 else profile.dry + 1
-	profile.ults[found] = true
-	local back = if new then 0 else Powers.Box.back
-	profile.coins += back
-	return { ult = found, new = new, back = back }
-end
-
-function Rules.buyBox(profile: Profile, roll: number): (any, string?)
-	if profile.coins < Powers.Box.price then
-		return nil, `You need {Powers.Box.price} coins`
-	end
-	profile.coins -= Powers.Box.price
-	return Rules.openBox(profile, roll)
+	return profile.ults[name] == true
+		or (ult.unlock ~= nil and profile.best >= ult.unlock)
+		or (ult.style ~= nil and Rules.hasStyle(profile, ult.style))
 end
 
 -- The first quest and eggs -----------------------------------------------------------------

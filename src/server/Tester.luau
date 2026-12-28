@@ -208,16 +208,6 @@ local COMMANDS: { [string]: Command } = {
 			return if session.fight.safe then "Nothing hurts you: ON" else "Nothing hurts you: OFF"
 		end,
 	},
-	box = {
-		use = "/box 5",
-		help = "opens free loot boxes",
-		run = function(player, session, words)
-			for _ = 1, math.clamp(math.floor(tonumber(words[1]) or 1), 1, 10) do
-				game_.tell(player, "Box", Rules.openBox(session.profile, math.random()))
-			end
-			return ""
-		end,
-	},
 	cage = {
 		use = "/cage galaxy tank",
 		help = "opens a cage with any mutation and clone type",

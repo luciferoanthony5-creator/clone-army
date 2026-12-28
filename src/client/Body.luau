@@ -7,14 +7,22 @@ local RunService = game:GetService("RunService")
 -- right, left: how far that arm is raised (0 hangs, 1.6 straight ahead, 3 straight up).
 -- A sword points forward out of a hanging hand, so it stands straight up at 1.6.
 -- out: the blade turned to the right, away from the body. lean: forward. drop: studs into the knees. turn: round, like a spinning top.
+-- rx, lx: that arm swung to the left. re, le: the elbow bent. twist: the chest to the left.
+-- blade: the hand turned down, so that at 1.4 a sword goes on from the arm.
 type Pose = {
 	at: number,
 	right: number?,
 	left: number?,
+	rx: number?,
+	lx: number?,
+	re: number?,
+	le: number?,
 	lean: number?,
+	twist: number?,
 	drop: number?,
 	turn: number?,
 	out: number?,
+	blade: number?,
 }
 
 local Body = {}
@@ -67,7 +75,176 @@ local MOVES: { [string]: { Pose } } = {
 	},
 }
 
-local FIELDS = { "right", "left", "lean", "drop", "turn", "out" }
+-- The plain hits. A punch is a step into it: the fist is pulled back, then the whole chest turns.
+MOVES.PunchRight = {
+	{ at = 0 },
+	{
+		at = 0.11,
+		right = -0.5,
+		re = 1.9,
+		left = 1.1,
+		le = 1.2,
+		twist = -0.75,
+		lean = -0.05,
+		drop = 0.35,
+	},
+	{ at = 0.18, right = 1.6, rx = 0.3, left = 0.3, le = 1.7, twist = 0.7, lean = 0.4, drop = 0.6 },
+	{
+		at = 0.34,
+		right = 1.55,
+		rx = 0.3,
+		left = 0.3,
+		le = 1.7,
+		twist = 0.75,
+		lean = 0.4,
+		drop = 0.6,
+	},
+	{ at = 0.6 },
+}
+MOVES.PunchLeft = {
+	{ at = 0 },
+	{
+		at = 0.11,
+		left = -0.5,
+		le = 1.9,
+		right = 1.1,
+		re = 1.2,
+		twist = 0.75,
+		lean = -0.05,
+		drop = 0.35,
+	},
+	{
+		at = 0.18,
+		left = 1.6,
+		lx = -0.3,
+		right = 0.3,
+		re = 1.7,
+		twist = -0.7,
+		lean = 0.4,
+		drop = 0.6,
+	},
+	{
+		at = 0.34,
+		left = 1.55,
+		lx = -0.3,
+		right = 0.3,
+		re = 1.7,
+		twist = -0.75,
+		lean = 0.4,
+		drop = 0.6,
+	},
+	{ at = 0.6 },
+}
+MOVES.Cast = { -- the staff is drawn in, then pushed at the enemy
+	{ at = 0 },
+	{ at = 0.08, right = 0.5, re = 1.1, left = 0.7, twist = -0.4 },
+	{ at = 0.14, right = 1.35, rx = 0.2, left = -0.4, twist = 0.45, lean = 0.2 },
+	{ at = 0.28, right = 1.3, rx = 0.2, left = -0.4, twist = 0.45, lean = 0.2 },
+	{ at = 0.46 },
+}
+
+-- Finishing moves: a performance of the whole body. The hit is at 2.2 seconds (Powers.ultTime), the
+-- pose after it is held, and the last moment goes back to standing.
+MOVES.SkyCut =
+	{ -- the sword waits at the left hip, lower and lower, then one cut from there to the sky
+		{ at = 0 },
+		{
+			at = 0.45,
+			right = 0.9,
+			rx = 1.2,
+			blade = -0.9,
+			left = 0.5,
+			le = 1.1,
+			twist = 0.6,
+			lean = 0.3,
+			drop = 0.7,
+		},
+		{
+			at = 1.95,
+			right = 0.8,
+			rx = 1.4,
+			blade = -0.9,
+			left = 0.5,
+			le = 1.1,
+			twist = 0.9,
+			lean = 0.5,
+			drop = 1.2,
+		},
+		{
+			at = 2.06,
+			right = 0.8,
+			rx = 1.45,
+			blade = -0.9,
+			left = 0.4,
+			le = 1,
+			twist = 0.95,
+			lean = 0.55,
+			drop = 1.3,
+		},
+		{
+			at = 2.2,
+			right = 2.5,
+			rx = -0.7,
+			blade = 1.4,
+			left = -0.7,
+			twist = -0.8,
+			lean = -0.15,
+			drop = 0.3,
+		},
+		{
+			at = 2.95,
+			right = 2.6,
+			rx = -0.8,
+			blade = 1.4,
+			left = -0.8,
+			twist = -0.85,
+			lean = -0.2,
+			drop = 0.35,
+		},
+		{ at = 3.25 },
+	}
+MOVES.GiantYou =
+	{ -- fists clenched low, a roar with the arms thrown wide, then he slams with his giant
+		{ at = 0 },
+		{ at = 0.35, right = 0.5, re = 1.6, left = 0.5, le = 1.6, lean = 0.5, drop = 1.1 },
+		{ at = 0.75, right = 0.6, rx = -1.2, left = 0.6, lx = 1.2, lean = -0.35, drop = 0.1 },
+		{ at = 1.35, right = 0.7, rx = -1.3, left = 0.7, lx = 1.3, lean = -0.4, drop = 0.1 },
+		{ at = 2, right = 2.8, left = 2.8, lean = -0.4, drop = 0 },
+		{ at = 2.2, right = 0.8, left = 0.8, lean = 0.95, drop = 1.3 },
+		{ at = 2.95, right = 0.7, left = 0.7, lean = 0.9, drop = 1.3 },
+		{ at = 3.25 },
+	}
+MOVES.GiantBody = { -- the giant itself: a tucked jump, then both feet and both fists
+	{ at = 0 },
+	{ at = 0.9, right = 0.6, rx = -1.1, left = 0.6, lx = 1.1, lean = -0.3 },
+	{ at = 1.3, right = -0.4, left = -0.4, lean = 0.5, drop = 1 },
+	{ at = 1.75, right = 2.8, left = 2.8, lean = -0.35, drop = 0.9 },
+	{ at = 2.05, right = 2.9, left = 2.9, lean = -0.3, drop = 0.2 },
+	{ at = 2.22, right = 0.8, left = 0.8, lean = 0.9, drop = 1 },
+	{ at = 3.6, right = 0.7, left = 0.7, lean = 0.85, drop = 1 },
+}
+MOVES.StarFall = { -- draws a slow circle at the sky with the staff, then pulls the stars down
+	{ at = 0 },
+	{ at = 0.5, right = 1.2, rx = 0.8, left = 0.3, twist = 0.4, drop = 0.5 },
+	{ at = 1.1, right = 2.9, rx = -0.2, left = 1, lx = 0.6, lean = -0.35 },
+	{ at = 1.95, right = 3, rx = 0.1, left = 1.4, lx = 0.8, lean = -0.45 },
+	{ at = 2.2, right = 0.9, left = -0.6, twist = 0.4, lean = 0.65, drop = 0.9 },
+	{ at = 2.95, right = 0.8, left = -0.6, twist = 0.4, lean = 0.6, drop = 0.9 },
+	{ at = 3.25 },
+}
+MOVES.BlackSun = { -- kneels in the dark, raises it with one hand, and crushes it in his fist
+	{ at = 0 },
+	{ at = 0.6, right = 0.4, left = 0.8, le = 1.2, lean = 0.6, drop = 1.5 },
+	{ at = 1.1, right = 1, left = 0.6, le = 1, lean = 0.4, drop = 1.3 },
+	{ at = 3.2, right = 2.7, rx = 0.1, left = -0.5, lean = -0.35, drop = 0.2 },
+	{ at = 4.5, right = 2.95, rx = 0.1, left = -0.8, twist = -0.3, lean = -0.5, drop = 0.4 },
+	{ at = 4.8, right = 0.9, rx = 0.2, re = 0.9, left = -0.7, twist = 0.5, lean = 0.7, drop = 1.2 },
+	{ at = 6, right = 0.8, rx = 0.2, re = 0.9, left = -0.6, twist = 0.5, lean = 0.6, drop = 1.2 },
+	{ at = 6.35 },
+}
+
+local FIELDS =
+	{ "right", "left", "lean", "drop", "turn", "out", "rx", "lx", "re", "le", "twist", "blade" }
 
 local function poseAt(poses: { Pose }, now: number): { [string]: number }
 	local from, to = poses[1], poses[#poses]
@@ -174,11 +351,14 @@ function Body.swing(character: Model, roll: number, back: boolean)
 	swinging[character] = link
 end
 
-function Body.move(character: Model, name: string)
+local light: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+-- `plain`: a plain hit, which never breaks off a bigger move.
+function Body.move(character: Model, name: string, plain: boolean?)
 	local poses = MOVES[name]
-	if not poses then
+	if not poses or (plain and running[character] and not light[character]) then
 		return
 	end
+	light[character] = plain == true
 	if running[character] then
 		running[character]:Disconnect()
 	end
@@ -205,14 +385,16 @@ function Body.move(character: Model, name: string)
 			set("Left Shoulder", CFrame.Angles(0, 0, -pose.left))
 			return
 		end
-		set("RightShoulder", CFrame.Angles(pose.right, 0, 0.12))
-		set("LeftShoulder", CFrame.Angles(pose.left, 0, -0.12))
-		set("RightElbow", CFrame.Angles(0.15, 0, 0))
-		set("LeftElbow", CFrame.Angles(0.3, 0, 0))
-		set("RightWrist", CFrame.Angles(0, -pose.out, 0))
-		set("Waist", CFrame.Angles(-pose.lean, 0, 0))
-		set("Neck", CFrame.Angles(pose.lean * 0.6, 0, 0)) -- the eyes stay on the enemy
-		set("Root", CFrame.new(0, -pose.drop, 0) * CFrame.Angles(0, pose.turn, 0))
+		local size = character:GetScale()
+		set("RightShoulder", CFrame.Angles(0, pose.rx, 0) * CFrame.Angles(pose.right, 0, 0.12))
+		set("LeftShoulder", CFrame.Angles(0, pose.lx, 0) * CFrame.Angles(pose.left, 0, -0.12))
+		set("RightElbow", CFrame.Angles(0.15 + pose.re, 0, 0))
+		set("LeftElbow", CFrame.Angles(0.3 + pose.le, 0, 0))
+		set("RightWrist", CFrame.Angles(-pose.blade, -pose.out, 0))
+		set("Waist", CFrame.Angles(-pose.lean, pose.twist, 0))
+		-- the eyes stay on the enemy
+		set("Neck", CFrame.Angles(pose.lean * 0.6, -pose.twist * 0.8, 0))
+		set("Root", CFrame.new(0, -pose.drop * size, 0) * CFrame.Angles(0, pose.turn, 0))
 		if pose.drop > 0 then -- the knees bend, the feet stay down
 			local bend = math.acos(math.clamp(1 - pose.drop / 2.2, 0, 1))
 			for _, side in { "Right", "Left" } do

@@ -687,7 +687,6 @@ local function makeScreen(touch: boolean)
 				Theme.Pair.Cyan,
 			},
 			{ "slashes", "Moves", PowerWindows.toggleMoves, Theme.Pair.Red },
-			{ "box", "Boxes", PowerWindows.toggleBoxes, Theme.Pair.Gold },
 			{
 				"speaker",
 				"Sound",

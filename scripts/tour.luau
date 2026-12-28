@@ -1,4 +1,4 @@
--- Tries everything a tester can: every command, style, move, finishing move, box, cage and boss,
+-- Tries everything a tester can: every command, style, move, finishing move, egg, cage and boss,
 -- and checks what each one changed. In Play mode, as a new player (about 75 s):
 --   node scripts/steps.js "client @scripts/tour.luau" "wait 85000" "client return workspace:GetAttribute('BotLog')"
 local player = game.Players.LocalPlayer
@@ -43,13 +43,10 @@ task.spawn(function()
 	-- as a new player: nothing is open yet
 	test("reset") task.wait(0.4)
 	check("reset", function() return state.coins < 1000 and (seen.lastPower or 0) == 0 and state.style == "Sword" and count(state.ults) == 0 end)
-	act:FireServer("Style", "Giant") act:FireServer("PickUlt", "BlackSun") act:FireServer("Box") task.wait(0.6)
+	act:FireServer("Style", "Giant") act:FireServer("PickUlt", "BlackSun") task.wait(0.6)
 	check("locked things stay locked", function() return state.style == "Sword" and state.ult == "SkyCut" and count(state.ults) == 0 end)
 	test("coins 1200") check("coins", function() return state.coins >= 1200 end)
-	local before = state.coins
-	act:FireServer("Box") check("buy a box", function() return seen.Box == 1 and state.coins <= before - Powers.Box.price + 30 and count(state.ults) == 1 end)
-	test("give all") check("give all", function() return state.coins > 1e6 and count(state.ults) == 5 and #state.clones == state.army + state.work end)
-	test("box 5") check("five boxes", function() return seen.Box == 6 end)
+	test("give all") check("give all", function() return state.coins > 1e6 and count(state.ults) == 1 and #state.clones == state.army + state.work end)
 	test("upgrades 0") check("no upgrades", function() return state.upgrades.Sword > 0 end)
 	test("upgrades") check("best upgrades", function() return state.upgrades.Sword <= 0 end)
 	test("army lava") check("lava army", function() return state.clones[1].mut == "Lava" end)

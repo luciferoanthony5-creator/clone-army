@@ -2,6 +2,7 @@
 -- What the players' attacks look like: the plain hit, each move, and the finishing moves, which
 -- are little films. The server decides what is hit and when (server/Fight.luau, Powers.ultTime);
 -- this only draws. Everyone near sees the effects, only the one who does it gets the camera.
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -67,13 +68,13 @@ wall.Name = "FilmSky"
 wall.CastShadow = false
 local paint = Instance.new("UIGradient")
 paint.Rotation = 90
+local sheet = Instance.new("Frame")
 do
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
 	gui.LightInfluence = 0
 	gui.CanvasSize = Vector2.new(512, 256)
 	gui.Parent = wall
-	local sheet = Instance.new("Frame")
 	sheet.Size = UDim2.fromScale(1, 1)
 	sheet.BorderSizePixel = 0
 	sheet.BackgroundColor3 = WHITE
@@ -81,11 +82,15 @@ do
 	paint.Parent = sheet
 end
 
-local function paintSky(from: Pair, to: Pair, share: number)
+-- seen: how much of it there is; the world melts into it and comes back.
+local daylight = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient }
+local function paintSky(from: Pair, to: Pair, share: number, seen: number)
 	local top, low = from[1]:Lerp(to[1], share), from[2]:Lerp(to[2], share)
 	paint.Color = ColorSequence.new(top, low)
 	local light = top:Lerp(low, 0.5):Lerp(WHITE, 0.15)
-	Lighting.Ambient, Lighting.OutdoorAmbient = light, light
+	Lighting.Ambient = daylight.Ambient:Lerp(light, seen)
+	Lighting.OutdoorAmbient = daylight.OutdoorAmbient:Lerp(light, seen)
+	wall.Transparency, sheet.BackgroundTransparency = 1 - seen, 1 - seen
 	wall.Color = light -- seen for a moment, until the picture on it is drawn
 end
 
@@ -147,15 +152,24 @@ local function clearView(at: Vector3, reach: number): () -> ()
 	if scenery then
 		look(scenery:GetChildren())
 	end
+	-- walls and tents too: for this moment there is only him and them, on open ground
 	local signs: { BillboardGui } = {}
-	local camps = map and map:FindFirstChild("Camps")
-	for _, camp in if camps then camps:GetChildren() else {} do
-		local spot = camp:GetAttribute("At")
-		if typeof(spot) == "CFrame" and (spot.Position - at).Magnitude < 220 then
-			for _, each in camp:GetDescendants() do
-				if each:IsA("BillboardGui") and each.Enabled then
-					each.Enabled = false
-					table.insert(signs, each)
+	for _, kind in { "Camps", "Homes" } do
+		local places = map and map:FindFirstChild(kind)
+		for _, place in if places then places:GetChildren() else {} do
+			local spot = place:GetAttribute("At")
+			if typeof(spot) == "CFrame" and (spot.Position - at).Magnitude < 220 then
+				for _, each in place:GetDescendants() do
+					if each:IsA("BillboardGui") and each.Enabled then
+						each.Enabled = false
+						table.insert(signs, each)
+					elseif
+						not CollectionService:HasTag(each, "Floor")
+						and each.Name ~= "Ground"
+						and each.Name ~= "Slab"
+					then
+						hide(each)
+					end
 				end
 			end
 		end
@@ -169,31 +183,6 @@ local function clearView(at: Vector3, reach: number): () -> ()
 		for _, part in gone do
 			part.LocalTransparencyModifier = 0
 		end
-	end
-end
-
--- The arms go up while the power gathers and come down with the hit.
-local function pose(character: Model, land: number): () -> ()
-	local begun = os.clock()
-	local joints = {}
-	for _, each in character:GetDescendants() do
-		local side = string.match(each.Name, "^(%a+) ?Shoulder$")
-		if side and (each:IsA("Motor6D") or each:IsA("AnimationConstraint")) then
-			table.insert(joints, { joint = each :: any, side = if side == "Right" then 1 else -1 })
-		end
-	end
-	local link = RunService.PreSimulation:Connect(function()
-		local now = os.clock() - begun
-		local up = smooth(now / 0.4) * 2.75
-		local down = smooth((now - land + 0.12) / 0.14) * 1.5
-		for _, each in joints do
-			each.joint.Transform = if string.find(each.joint.Name, " ")
-				then CFrame.Angles(0, 0, each.side * (up - down)) -- the blocky body's joints lie sideways
-				else CFrame.Angles(up - down, 0, each.side * 0.25)
-		end
-	end)
-	return function()
-		link:Disconnect()
 	end
 end
 
@@ -231,7 +220,6 @@ local function film(
 		Brightness = Lighting.Brightness,
 	}
 	local character = Players.LocalPlayer.Character
-	local rest = if character then pose(character, land) else nil
 	if character then
 		shine(character, length)
 	end
@@ -248,14 +236,12 @@ local function film(
 		for key, value in before do
 			(Lighting :: any)[key] = value
 		end
-		if rest then
-			rest()
-		end
 		putBack()
 		Show.film(false)
 	end
 	Show.film(true)
-	paintSky(calm, hit, 0)
+	daylight.Ambient, daylight.OutdoorAmbient = before.Ambient, before.OutdoorAmbient
+	paintSky(calm, hit, 0, 0)
 	Lighting.Brightness = before.Brightness * 0.6
 	wall.Parent = Vfx.folder
 	camera.CameraType = Enum.CameraType.Scriptable
@@ -277,12 +263,13 @@ local function film(
 		wall.Size = Vector3.new(high * screen.X / math.max(screen.Y, 1), high, 1)
 		wall.CFrame = camera.CFrame * CFrame.new(0, 0, -BACK)
 		local turn = (now - land) / 0.15
-		if turn <= 0 and night then
-			paintSky(calm, night, smooth(now / (land * 0.85)))
-		elseif turn > 0 and turn < 1.5 then
-			paintSky(night or calm, hit, math.min(turn, 1))
+		local seen = math.min(smooth(now / 0.45), smooth((length - now) / 0.4))
+		if turn <= 0 then
+			paintSky(calm, night or calm, smooth(now / (land * 0.85)), seen)
+		else
+			paintSky(night or calm, hit, math.min(turn, 1), seen)
 		end
-		if now >= length and finish then
+		if now >= length - 0.02 and finish then
 			finish()
 		end
 	end)
@@ -291,7 +278,8 @@ end
 -- People --------------------------------------------------------------------------------------
 
 -- A still copy of a player, only on this screen.
-local function copyOf(user: number, seconds: number): Model?
+-- `alive`: its joints can still move (Body.move).
+local function copyOf(user: number, seconds: number, alive: boolean?): Model?
 	local player = Players:GetPlayerByUserId(user)
 	local character = player and player.Character
 	if not character then
@@ -303,7 +291,8 @@ local function copyOf(user: number, seconds: number): Model?
 	character.Archivable = before
 	for _, each in copy:GetDescendants() do
 		if each:IsA("BasePart") then
-			each.Anchored, each.CanCollide, each.CanQuery, each.CanTouch = true, false, false, false
+			each.Anchored = not alive or each.Name == "HumanoidRootPart"
+			each.CanCollide, each.CanQuery, each.CanTouch = false, false, false
 			if each.Name == "HumanoidRootPart" then
 				each.Transparency = 1
 			end
@@ -690,28 +679,36 @@ type Stage = {
 	mine: boolean,
 }
 
-local function look(at: Vector3, to: Vector3): CFrame
-	return CFrame.lookAt(at, to)
-end
-
--- Low behind the hero, who stands large at the side of the picture while it all goes off ahead.
-local function behind(s: Stage, till: number, back: number, aside: number, high: number): Shot
-	local eye = s.from - s.way * back + s.side * aside
+-- The camera of every finishing move is one glide without a cut, like watching an emote: from
+-- where the player was looking, close past the hero as he begins, to the side, where he and his enemies
+-- are both whole in the picture, and back again. far: how wide. aim: how high it looks.
+type View = { far: number, aim: number, high: number? }
+local function glide(s: Stage, view: View, land: number, length: number): { Shot }
+	local now = workspace.CurrentCamera.CFrame
+	local side = s.side * (if (now.Position - s.from):Dot(s.side) < 0 then -1 else 1)
+	local high = view.high or 7
+	-- turn: 0 is square from the side, more than 0 is round toward the front of the hero
+	local function eye(middle: Vector3, turn: number, far: number, up: number, aim: number): CFrame
+		local out = side * math.cos(turn) + s.way * math.sin(turn)
+		return CFrame.lookAt(middle + out * far + UP * up, middle + UP * aim)
+	end
+	local both = s.from:Lerp(s.at, 0.55)
+	local hero = eye(s.from + s.way * 2, 0.75, 13, 4, 3.6)
+	local wide = eye(both, 0.1, view.far, high, view.aim)
 	return {
-		till = till,
-		from = look(eye + UP * 3.5, s.at + UP * high),
-		to = look(eye - s.way * 5 + s.side * aside * 0.25 + UP * 6, s.at + UP * high),
-	}
-end
-
--- Close on the hero's face, sliding past.
-local function face(s: Stage, till: number): Shot
-	local head = s.from + UP * 5.5
-	return {
-		till = till,
-		from = look(head + s.way * 14 + s.side * 6 - UP * 2, head + UP),
-		to = look(head + s.way * 11 - s.side * 3 - UP * 3, head + UP * 1.5),
-		view = 55,
+		{ till = 0.55, from = now, to = hero },
+		{ till = math.min(1.5, land * 0.6), from = hero, to = wide },
+		{ till = land, from = wide, to = eye(both, -0.2, view.far * 0.9, high, view.aim) },
+		{
+			till = length - 0.45,
+			from = eye(both, -0.2, view.far * 0.9, high, view.aim),
+			to = eye(both, -0.35, view.far * 1.1, high + 2, view.aim * 0.8),
+		},
+		{
+			till = length,
+			from = eye(both, -0.35, view.far * 1.1, high + 2, view.aim * 0.8),
+			to = now,
+		},
 	}
 end
 
@@ -768,7 +765,7 @@ type Ult = {
 	calm: Pair,
 	night: Pair?,
 	hit: Pair,
-	film: (Stage) -> { Shot },
+	view: View,
 	run: (Stage) -> (),
 }
 local ULTS: { [string]: Ult } = {
@@ -777,9 +774,7 @@ local ULTS: { [string]: Ult } = {
 		color = rgb(255, 170, 214),
 		calm = { rgb(60, 16, 110), rgb(236, 92, 170) },
 		hit = { rgb(255, 96, 170), rgb(255, 206, 150) },
-		film = function(s)
-			return { face(s, 1.1), behind(s, 9, 13, 9, 8) }
-		end,
+		view = { far = 27, aim = 6 },
 		run = function(s)
 			local pink = { rgb(255, 160, 205), rgb(255, 214, 232), WHITE }
 			Vfx.petals(s.at, WIDE, 80, pink, 3.2)
@@ -816,22 +811,9 @@ local ULTS: { [string]: Ult } = {
 		color = rgb(255, 214, 90),
 		calm = { rgb(14, 96, 84), rgb(150, 214, 90) },
 		hit = { rgb(255, 150, 30), rgb(255, 232, 110) },
-		film = function(s)
-			return {
-				{
-					till = 1.35,
-					from = look(s.from + s.way * 16 + s.side * 4 + UP * 3, s.from + UP * 5),
-					to = look(s.from + s.way * 62 + s.side * 14 + UP * 5, s.from + UP * 34),
-				},
-				{
-					till = 9,
-					from = look(s.at + s.way * 58 + s.side * 22 + UP * 7, s.at + UP * 38),
-					to = look(s.at + s.way * 64 + s.side * 26 + UP * 12, s.at + UP * 22),
-				},
-			}
-		end,
+		view = { far = 66, aim = 24, high = 14 },
 		run = function(s)
-			local giant = copyOf(s.user, Powers.Ult.length + 0.4)
+			local giant = copyOf(s.user, Powers.Ult.length + 0.4, true)
 			local gear = giant and giant:FindFirstChild("Gear")
 			if gear then -- a staff as tall as a house would hide the face
 				gear:Destroy()
@@ -839,6 +821,7 @@ local ULTS: { [string]: Ult } = {
 			dust(s.from, 16, 10)
 			task.delay(1.35, shadow, s.at, WIDE * 0.6, LAND - 1.35)
 			if giant then
+				Body.move(giant, "GiantBody")
 				if s.mine then
 					shine(giant, Powers.Ult.length)
 				end
@@ -870,14 +853,7 @@ local ULTS: { [string]: Ult } = {
 		color = rgb(190, 225, 255),
 		calm = { rgb(14, 10, 66), rgb(86, 60, 214) },
 		hit = { rgb(70, 40, 200), rgb(130, 214, 255) },
-		film = function(s)
-			local top = s.from - s.way * 26 + UP * 62
-			return {
-				face(s, 0.75),
-				{ till = 1.35, from = look(top, s.at), to = look(top + UP * 12, s.at) },
-				behind(s, 9, 15, -10, 9),
-			}
-		end,
+		view = { far = 38, aim = 12 },
 		run = function(s)
 			local colors = { hot = rgb(230, 246, 255), glow = rgb(140, 110, 255) }
 			circle(s.at, WIDE * 0.92, colors, Powers.Ult.length)
@@ -909,348 +885,13 @@ local ULTS: { [string]: Ult } = {
 			task.delay(LAND, bang, s, colors, 16, "StarFallHit")
 		end,
 	},
-	BubblePop = {
-		words = "BUBBLE POP!",
-		color = rgb(130, 235, 255),
-		calm = { rgb(12, 96, 170), rgb(110, 226, 232) },
-		hit = { rgb(255, 120, 200), rgb(255, 226, 170) },
-		film = function(s)
-			return { face(s, 0.6), behind(s, 9, 15, 10, 8) }
-		end,
-		run = function(s)
-			local tints = {
-				rgb(130, 235, 255),
-				rgb(255, 170, 230),
-				rgb(190, 255, 170),
-				rgb(255, 235, 140),
-			}
-			Units.lift(s.at, WIDE, 16, 0.5, LAND)
-			local function bubble(at: Vector3, wide: number, tint: Color3, up: number)
-				local ball = Vfx.ball(at, 0.5, tint, LAND, 0.55, Enum.Material.Glass)
-				local gleam = Vfx.ball(at, 0.2, WHITE, LAND, 0.1)
-				during(LAND - 0.02, function(share)
-					local grow = smooth(share * 2.6) * wide
-					local rise = smooth((share * LAND - 0.5) / 1.1) * up
-					local spot = at
-						+ UP * (rise + grow * 0.45)
-						+ s.side * math.sin(share * 7 + at.X) * 0.8
-					ball.Size, ball.Position = Vector3.one * math.max(grow, 0.1), spot
-					gleam.Size, gleam.Position =
-						Vector3.one * math.max(grow * 0.14, 0.05),
-						spot + Vector3.new(-0.2, 0.3, -0.2) * grow
-				end)
-				task.delay(LAND, function()
-					local look_ = { hot = WHITE, glow = tint, shot = "glob" }
-					Vfx.streaks(look_, at + UP * up, wide * 1.6, 9)
-				end)
-			end
-			for index, foe in s.foes do
-				bubble(Ground.point(foe.x, foe.z), 9, tints[index % 4 + 1], 14)
-			end
-			for index = 1, 12 do
-				local angle, far = index * 2.4, WIDE * (0.3 + math.random() * 0.6)
-				bubble(
-					Ground.point(s.at.X + math.cos(angle) * far, s.at.Z + math.sin(angle) * far),
-					3 + math.random() * 5,
-					tints[index % 4 + 1],
-					10 + math.random() * 16
-				)
-			end
-			task.delay(LAND, Sounds.play, "BubblePop", if s.mine then nil else s.at)
-			task.delay(LAND, bang, s, { hot = WHITE, glow = rgb(90, 215, 255), shot = "glob" }, 20)
-		end,
-	},
-	CandyCrash = {
-		words = "CANDY CRASH!",
-		color = rgb(255, 150, 200),
-		calm = { rgb(120, 40, 170), rgb(255, 140, 190) },
-		hit = { rgb(255, 84, 130), rgb(255, 214, 90) },
-		film = function(s)
-			local eye = s.at - s.way * 54 + s.side * 24
-			return {
-				{
-					till = 1.2,
-					from = look(eye + UP * 5, s.at + UP * 70),
-					to = look(eye + UP * 8, s.at + UP * 50),
-				},
-				behind(s, 9, 15, 10, 9),
-			}
-		end,
-		run = function(s)
-			local tints = Vfx.Bright
-			local parts: { { part: Part, at: CFrame } } = {}
-			local function block(size: Vector3, at: Vector3, tint: Color3, turn: CFrame?)
-				local made = Vfx.effect("Part", size, CFrame.new(s.at + UP * 120), tint, LAND)
-				made.Material = Enum.Material.SmoothPlastic
-				table.insert(
-					parts,
-					{ part = made, at = CFrame.new(at) * (turn or CFrame.identity) }
-				)
-			end
-			for stripe = -2, 2 do -- a striped paper donkey
-				block(
-					Vector3.new(10, 11, 4),
-					Vector3.new(0, 0, stripe * 4),
-					tints[(stripe + 2) % #tints + 1]
-				)
-			end
-			for _, x in { -3.4, 3.4 } do
-				for _, z in { -7.5, 7.5 } do
-					block(Vector3.new(3, 9, 3), Vector3.new(x, -9, z), tints[2])
-				end
-			end
-			block(
-				Vector3.new(5, 12, 5),
-				Vector3.new(0, 8, -10),
-				tints[1],
-				CFrame.Angles(-0.5, 0, 0)
-			)
-			block(Vector3.new(6, 6, 10), Vector3.new(0, 14, -15), tints[3])
-			for _, x in { -2, 2 } do
-				block(Vector3.new(1.6, 6, 1.6), Vector3.new(x, 19, -12), tints[4])
-				block(Vector3.new(0.6, 1.8, 1.8), Vector3.new(x * 1.6, 15, -17), rgb(24, 24, 30))
-			end
-			during(LAND, function(share)
-				local swing = math.sin(share * 9) * (1 - share) * 0.7
-				local drop = smooth(math.clamp((share - 0.55) / 0.45, 0, 1)) ^ 1.6
-				local middle = CFrame.new(s.at + UP * (62 * (1 - drop) + 14))
-					* CFrame.lookAlong(Vector3.zero, s.side)
-					* CFrame.Angles(0, 0, swing)
-				for _, each in parts do
-					each.part.CFrame = middle * each.at
-				end
-			end)
-			task.delay(LAND, Sounds.play, "CandyCrash", if s.mine then nil else s.at)
-			task.delay(LAND, function()
-				bang(s, { hot = rgb(255, 226, 120), glow = rgb(255, 120, 190), shot = "toy" }, 20)
-				Vfx.petals(s.at + UP * 4, WIDE, 50, tints, 2)
-				for index = 1, 44 do -- sweets everywhere
-					local angle, far = math.random() * 6.3, WIDE * math.random()
-					local goal = Ground.point(
-						s.at.X + math.cos(angle) * far,
-						s.at.Z + math.sin(angle) * far,
-						1
-					)
-					local sweet = Vfx.ball(
-						s.at + UP * 8,
-						1.6 + math.random() * 1.6,
-						tints[index % #tints + 1],
-						1.3,
-						0,
-						Enum.Material.SmoothPlastic
-					)
-					local high = 14 + math.random() * 22
-					during(0.75, function(share)
-						sweet.Position = (s.at + UP * 8):Lerp(goal, share)
-							+ UP * math.sin(share * math.pi) * high
-					end)
-				end
-			end)
-		end,
-	},
-	ThunderDrum = {
-		words = "THUNDER DRUM!",
-		color = rgb(255, 236, 110),
-		calm = { rgb(20, 24, 70), rgb(70, 96, 190) },
-		hit = { rgb(60, 80, 220), rgb(255, 226, 110) },
-		film = function(s)
-			local eye = s.at + s.way * 50 + s.side * 36
-			return {
-				{
-					till = 1,
-					from = look(eye + UP * 34, s.at + UP * 26),
-					to = look(eye + UP * 26, s.at + UP * 22),
-				},
-				behind(s, 9, 22, -12, 12),
-			}
-		end,
-		run = function(s)
-			local yellow, blue = rgb(255, 240, 130), rgb(120, 190, 255)
-			local lie = CFrame.Angles(0, 0, math.pi / 2)
-			local hang = s.at + UP * 40
-			local drum: { Part } = {}
-			for _, piece in
-				{
-					{ 14, 30, rgb(206, 58, 62), 0 },
-					{ 1.6, 31.5, rgb(255, 200, 61), 6.6 },
-					{ 1.6, 31.5, rgb(255, 200, 61), -6.6 },
-					{ 0.8, 28, rgb(255, 246, 226), 7.4 },
-					{ 0.8, 28, rgb(255, 246, 226), -7.4 },
-				} :: { any }
-			do
-				local made = Vfx.effect(
-					"Part",
-					Vector3.new(piece[1], piece[2], piece[2]),
-					CFrame.new(hang + UP * piece[4]) * lie,
-					piece[3],
-					Powers.Ult.length
-				)
-				made.Shape = Enum.PartType.Cylinder
-				made.Material = Enum.Material.SmoothPlastic
-				table.insert(drum, made)
-			end
-			local function bolt(to: Vector3, thick: number)
-				local from = hang + Vector3.new(math.random(-8, 8), -8, math.random(-8, 8))
-				for step = 1, 5 do
-					local next = hang:Lerp(to, step / 5)
-						+ (
-							if step < 5
-								then Vector3.new(math.random(-7, 7), 0, math.random(-7, 7))
-								else Vector3.zero
-						)
-					Vfx.bar(from, next, thick, if step % 2 == 0 then WHITE else yellow, 0.24)
-					from = next
-				end
-				Vfx.streaks({ hot = yellow, glow = blue }, to, 10, 8)
-			end
-			for beat, at in { LAND - 1.4, LAND - 0.7, LAND } do
-				task.delay(at, function()
-					for _, part in drum do -- the drum jumps
-						local home = part.CFrame
-						part.CFrame = home - UP * 5
-						Vfx.tween(part, 0.3, { CFrame = home }, Enum.EasingStyle.Back)
-					end
-					for _, bar in Vfx.ring(hang - UP * 8, 14, 1.4, yellow, 0.5) do
-						Vfx.tween(bar, 0.45, {
-							CFrame = bar.CFrame + (bar.Position - hang) * Vector3.new(2, 0, 2),
-							Transparency = 1,
-						})
-					end
-					for index = 1, beat * 3 do
-						local foe = s.foes[(index - 1) % math.max(#s.foes, 1) + 1]
-						local angle = math.random() * 6.3
-						local far = WIDE * math.random() * 0.9
-						bolt(
-							if foe and index <= #s.foes
-								then Ground.point(foe.x, foe.z)
-								else Ground.point(
-									s.at.X + math.cos(angle) * far,
-									s.at.Z + math.sin(angle) * far
-								),
-							0.8 + beat * 0.4
-						)
-					end
-					Show.shake(0.5 + beat * 0.2)
-					Sounds.play("ThunderDrum", if s.mine then nil else s.at)
-				end)
-			end
-			task.delay(LAND, bang, s, { hot = yellow, glow = blue }, 16)
-		end,
-	},
-	CloneWave = {
-		words = "CLONE WAVE!",
-		color = rgb(120, 200, 255),
-		calm = { rgb(8, 40, 130), rgb(40, 160, 230) },
-		hit = { rgb(0, 140, 210), rgb(150, 250, 226) },
-		film = function(s)
-			local eye = s.at + s.way * 48 + s.side * 34
-			return {
-				{
-					till = 1.1,
-					from = look(s.from + s.way * 14 + UP * 4, s.from - s.way * 30 + UP * 16),
-					to = look(
-						s.from + s.way * 26 + s.side * 6 + UP * 5,
-						s.from - s.way * 20 + UP * 20
-					),
-				},
-				{
-					till = 9,
-					from = look(eye + UP * 9, s.from + UP * 22),
-					to = look(eye + s.way * 8 + UP * 15, s.at + UP * 10),
-				},
-			}
-		end,
-		run = function(s)
-			local sea = { hot = WHITE, glow = rgb(70, 170, 255), shot = "glob" }
-			local crowd = {}
-			for index = 1, 16 do
-				local copy = copyOf(s.user, Powers.Ult.length)
-				if copy then
-					copy:ScaleTo(copy:GetScale() * (1.6 + index % 3 * 0.5))
-					table.insert(crowd, {
-						model = copy,
-						lane = ((index - 1) % 8 - 3.5) * 9,
-						row = (index - 1) // 8,
-						spin = math.random() * 6,
-					})
-				end
-			end
-			local foam: { Part } = {}
-			for index = 1, 26 do
-				local ball = Vfx.ball(
-					s.from,
-					7 + index % 4 * 2,
-					if index % 3 == 0 then WHITE else rgb(70, 170, 255),
-					Powers.Ult.length,
-					0.15,
-					Enum.Material.SmoothPlastic
-				)
-				table.insert(foam, ball)
-			end
-			local start = s.from - s.way * 74
-			during(Powers.Ult.length - 0.4, function(share)
-				local now = share * (Powers.Ult.length - 0.4)
-				local run = smooth(now / LAND) * 0.75 + now / LAND * 0.25 -- reaches the middle at the hit
-				local middle = start:Lerp(s.at, math.min(run, 1))
-					+ s.way * math.max(0, now - LAND) * 30
-				local tall = 26
-					* math.min(1, now * 1.6)
-					* (if now > LAND then math.max(0, 1 - (now - LAND) * 2) else 1)
-				for index, each in crowd do
-					local bob = math.sin(now * 9 + each.spin) * 2
-					local spot = middle + s.side * each.lane + s.way * (each.row * 9)
-					local up = tall * (1 - each.row * 0.3) + bob + 4
-					each.model:PivotTo(
-						CFrame.lookAlong(Ground.point(spot.X, spot.Z, up), s.way)
-							* CFrame.Angles(
-								-0.7 - math.sin(now * 7 + index) * 0.3,
-								0,
-								math.sin(now * 5 + each.spin) * 0.4
-							)
-					)
-				end
-				for index, ball in foam do
-					local lane = (index / #foam - 0.5) * 78
-					local curl = (index % 4) / 4
-					local spot = middle + s.side * lane - s.way * (curl * 14)
-					ball.Position = Ground.point(
-						spot.X,
-						spot.Z,
-						tall * (1 - curl * 0.8) + math.sin(now * 8 + index) * 1.5
-					)
-				end
-			end)
-			Sounds.play("CloneWave", if s.mine then nil else s.from)
-			task.delay(LAND, function()
-				bang(s, sea, 26)
-				dust(s.at, WIDE, 14)
-			end)
-		end,
-	},
 	BlackSun = {
 		words = "BLACK SUN!",
 		color = rgb(205, 130, 255),
 		calm = { rgb(70, 24, 130), rgb(214, 92, 170) },
 		night = { rgb(5, 1, 16), rgb(46, 8, 84) },
 		hit = { rgb(90, 16, 190), rgb(255, 110, 190) },
-		film = function(s)
-			local far = s.at - s.way * 78 + s.side * 34
-			local low = s.from - s.way * 13 + s.side * 6
-			return {
-				face(s, 1),
-				{ -- from the grass, up past the hero, while it wakes
-					till = 2.7,
-					from = look(low + UP * 3, s.at + UP * 30),
-					to = look(low - s.way * 9 + UP * 4, s.at + UP * 33),
-				},
-				{ -- far off: how big it has become
-					till = 4.25,
-					from = look(far + UP * 16, s.at + UP * 30),
-					to = look(far - s.way * 12 + UP * 18, s.at + UP * 32),
-				},
-				behind(s, 9, 32, -14, 17),
-			}
-		end,
+		view = { far = 64, aim = 25, high = 9 },
 		run = function(s)
 			local land, length = Powers.ultTime("BlackSun")
 			local violet, pink = rgb(150, 60, 255), rgb(255, 130, 230)
@@ -1397,36 +1038,50 @@ local ULTS: { [string]: Ult } = {
 
 -- Called by the main script -----------------------------------------------------------------------
 
-local backhand: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local other: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- hand or side
 
--- A plain hit. `to` is where the foe is, for the wizard's star.
+-- A plain hit: the body and its light together. `to` is where the foe is, for the wizard's star.
 function Show.attack(style: string, root: BasePart, way: Vector3, size: number, to: Vector3?)
 	local info = Powers.Styles[style]
+	local character = root.Parent :: Model
+	local back = other[root] == true
+	other[root] = not back
 	if style == "Wizard" then
-		local from = root.Position + way * 2 + UP
-		local goal = to or from + way * info.attack.range * 0.7
-		local shot = Vfx.ball(from, 1.5, info.hot, 0.22)
-		local tail = Vfx.bar(from - way * 5, from, 0.7, info.glow, 0.22, 0.3)
-		local seconds = math.clamp((goal - from).Magnitude / 260, 0.05, 0.2)
-		Vfx.tween(shot, seconds, { Position = goal }, Enum.EasingStyle.Linear)
-		Vfx.tween(
-			tail,
-			seconds,
-			{ CFrame = CFrame.lookAt(from, goal).Rotation + goal },
-			Enum.EasingStyle.Linear
-		)
-		return
-	end
-	local flip = if math.random() < 0.5 then 1 else -1
-	local roll = flip * (0.25 + math.random() * 0.4)
-	local turn = CFrame.lookAlong(root.Position, way) * CFrame.Angles(0, 0, roll)
-	if style == "Sword" then -- the blade and its light go round together, to and fro
-		local back = backhand[root] == true
-		backhand[root] = not back
-		Body.swing(root.Parent :: Model, roll, back)
+		Body.move(character, "Cast", true)
+		task.delay(0.1, function()
+			local from = root.Position + way * 3 + UP
+			local goal = to or from + way * info.attack.range * 0.7
+			local shot = Vfx.ball(from, 1.5, info.hot, 0.22)
+			local tail = Vfx.bar(from - way * 5, from, 0.7, info.glow, 0.22, 0.3)
+			local seconds = math.clamp((goal - from).Magnitude / 260, 0.05, 0.2)
+			Vfx.tween(shot, seconds, { Position = goal }, Enum.EasingStyle.Linear)
+			Vfx.tween(
+				tail,
+				seconds,
+				{ CFrame = CFrame.lookAt(from, goal).Rotation + goal },
+				Enum.EasingStyle.Linear
+			)
+		end)
+	elseif style == "Giant" then -- one fist, then the other
+		Body.move(character, if back then "PunchLeft" else "PunchRight", true)
+		task.delay(0.15, function()
+			local from = root.Position + way * 2 * size + UP * 0.6 * size
+			local hit = from + way * info.attack.range * 0.5 * size
+			local push = Vfx.bar(from, hit, 2.2 * size, info.hot, 0.2, 0.35)
+			Vfx.tween(
+				push,
+				0.18,
+				{ Size = push.Size * Vector3.new(0.1, 0.1, 1.2), Transparency = 1 }
+			)
+			Vfx.streaks({ hot = info.hot, glow = info.glow }, hit, 6 * size, 8)
+		end)
+	else -- the blade and its light go round together, to and fro
+		local roll = (if math.random() < 0.5 then 1 else -1) * (0.25 + math.random() * 0.4)
+		local turn = CFrame.lookAlong(Vector3.zero, way) * CFrame.Angles(0, 0, roll)
+		Body.swing(character, roll, back)
 		task.delay(Body.Wind, function()
 			Vfx.slash(
-				turn.Rotation + root.Position + UP * 0.8 * size,
+				turn + root.Position + UP * 0.8 * size,
 				info.attack.range * 0.7 * size,
 				if back then -2.4 else 2.4,
 				1.1 * size,
@@ -1436,16 +1091,14 @@ function Show.attack(style: string, root: BasePart, way: Vector3, size: number, 
 				root
 			)
 		end)
-		return
 	end
-	Vfx.slash(turn, info.attack.range * 0.75 * size, 2.2, 1.1 * size, info.hot, 0.22)
 end
 
--- Someone else's sword cut.
+-- Someone else's plain hit.
 function Show.swing(data: any)
 	local root = Show.rootOf(data.user)
 	if root and near(root.Position, 140) then
-		Show.attack("Sword", root, Vector3.new(data.dx, 0, data.dz), data.size)
+		Show.attack(data.style, root, Vector3.new(data.dx, 0, data.dz), data.size)
 	end
 end
 
@@ -1486,10 +1139,9 @@ function Show.ult(data: any)
 	end
 	local way = Vector3.new(data.dx, 0, data.dz)
 	local land, length = Powers.ultTime(data.ult)
-	local from = at - way * Powers.Ult.ahead
 	local stage: Stage = {
 		at = at,
-		from = Ground.point(from.X, from.Z),
+		from = Ground.point(data.fx, data.fz),
 		way = way,
 		side = way:Cross(UP),
 		user = data.user,
@@ -1497,7 +1149,15 @@ function Show.ult(data: any)
 		mine = data.user == Players.LocalPlayer.UserId,
 	}
 	if stage.mine then
-		film(ult.film(stage), stage.at, land, length, ult.calm, ult.hit, ult.night)
+		film(
+			glide(stage, ult.view, land, length),
+			stage.at,
+			land,
+			length,
+			ult.calm,
+			ult.hit,
+			ult.night
+		)
 		task.delay(0.35, Show.shout, ult.words, ult.color, Powers.Ults[data.ult].icon)
 		local root = Show.rootOf(data.user)
 		if root then -- stands still for the film
@@ -1508,8 +1168,12 @@ function Show.ult(data: any)
 			end)
 		end
 	end
-	if data.ult ~= "GiantYou" and data.ult ~= "CloneWave" and data.ult ~= "BlackSun" then
-		Sounds.play("UltCharge", if stage.mine then nil else stage.from) -- those three have their own
+	if data.ult ~= "GiantYou" and data.ult ~= "BlackSun" then
+		Sounds.play("UltCharge", if stage.mine then nil else stage.from) -- those two have their own
+	end
+	local hero = Show.rootOf(data.user)
+	if hero then
+		Body.move(hero.Parent :: Model, data.ult)
 	end
 	Vfx.rise({ hot = WHITE, glow = ult.color }, stage.from, 20, 40, land - 0.3)
 	ult.run(stage)
