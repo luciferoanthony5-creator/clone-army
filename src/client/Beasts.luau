@@ -19,6 +19,7 @@ type Foot = {
 	since: number?, -- when it left the ground
 	held: boolean, -- up with the body, as when it rears
 	pair: number, -- feet of one pair may be up together
+	knee: { node: any, thigh: Vector3, shin: Vector3 }?, -- from hip to knee, from knee to the ground
 }
 type Node = { parent: Node?, rest: CFrame, turn: CFrame, now: CFrame, foot: Foot? }
 type Spring = { x: number, v: number }
@@ -55,6 +56,12 @@ local LOOKS: { [string]: Look } = {
 		mouth = Vector3.new(0, -0.8, -7),
 		shot = "rock",
 	},
+	["Bonejaw"] = {
+		glow = rgb(255, 92, 40),
+		hot = rgb(255, 196, 110),
+		mouth = Vector3.new(0, -1, -12),
+		shot = "rock",
+	},
 	["King Gloop"] = {
 		glow = rgb(40, 214, 140),
 		hot = rgb(200, 255, 130),
@@ -63,6 +70,9 @@ local LOOKS: { [string]: Look } = {
 		shot = "glob",
 	},
 }
+
+-- What the pieces of a beast are made of, by the name of their node.
+local SURFACES = { shell = Enum.Material.Rock, crown = Enum.Material.CorrodedMetal }
 
 local Beasts = {}
 -- Set by the game: a foot or a whole jelly comes down. `weight`: 1 for a plain step.
@@ -125,13 +135,23 @@ function Beasts.build(name: string): Beast
 	end
 	for _, piece in pieces do
 		local part = piece:Clone() :: BasePart
+		if piece:GetAttribute("Kind") == "plain" then
+			local surface = SURFACES[piece.Name]
+			if surface then
+				part.Material = surface
+			elseif not LOOKS[name].soft then
+				part.Material = Enum.Material.Leather -- a thick hide
+			end
+		end
 		hold(part, node(piece.Name), part.CFrame - piece:GetAttribute("Pivot") :: Vector3)
 	end
 	for index = 1, 4 do
 		local leg = from["leg" .. index] :: BasePart?
 		if leg then
 			local hip = leg:GetAttribute("Pivot") :: Vector3
-			local rest = Vector3.new(leg.Position.X, 0, leg.Position.Z)
+			local shin = from["shin" .. index] :: BasePart?
+			local under = shin or leg
+			local rest = Vector3.new(under.Position.X, 0, under.Position.Z)
 			local foot: Foot = {
 				rest = rest,
 				reach = rest - hip,
@@ -141,7 +161,13 @@ function Beasts.build(name: string): Beast
 				since = nil,
 				held = false,
 				pair = if index == 1 or index == 4 then 1 else 2,
+				knee = nil,
 			}
+			if shin then
+				local bend = shin:GetAttribute("Pivot") :: Vector3
+				foot.knee =
+					{ node = beast.nodes["shin" .. index], thigh = bend - hip, shin = rest - bend }
+			end
 			beast.nodes["leg" .. index].foot = foot
 			table.insert(beast.feet, foot)
 		end
@@ -247,13 +273,31 @@ local function walk(beast: Beast, at: CFrame, now: number)
 	end
 end
 
+local function onto(from: Vector3, to: Vector3): CFrame -- the turn that brings one way onto another
+	local axis = from:Cross(to)
+	return if axis.Magnitude > 0.01
+		then CFrame.fromAxisAngle(axis.Unit, from:Angle(to))
+		else CFrame.identity
+end
+
 -- Puts a leg between its hip and its foot, wherever the body has gone.
 local function stretch(node: Node, hip: CFrame, foot: Foot)
 	local want = hip:PointToObjectSpace(foot.at)
-	local axis = foot.reach:Cross(want)
-	local turn = if axis.Magnitude > 0.01
-		then CFrame.fromAxisAngle(axis.Unit, foot.reach:Angle(want))
-		else CFrame.identity
+	local knee = foot.knee
+	if knee then -- the knee gives way forward, as far as the distance asks
+		local a, b = knee.thigh.Magnitude, knee.shin.Magnitude
+		local far = math.clamp(want.Magnitude, math.abs(a - b) + 0.3, a + b - 0.05)
+		local along = (a * a - b * b + far * far) / (2 * far)
+		local out = math.sqrt(math.max(0, a * a - along * along))
+		local way = want.Unit
+		local ahead = -Vector3.zAxis
+		ahead = (ahead - way * ahead:Dot(way)).Unit
+		node.turn = onto(knee.thigh, way * along + ahead * out)
+		local joint = hip * node.turn * knee.node.rest
+		knee.node.turn = onto(knee.shin, joint:PointToObjectSpace(foot.at))
+		return
+	end
+	local turn = onto(foot.reach, want)
 	local more = math.clamp(want.Magnitude - foot.reach.Magnitude, -2, 2)
 	node.turn = CFrame.new(want.Unit * more) * turn
 end
@@ -288,7 +332,9 @@ function Beasts.pose(
 
 	-- rear: up on the hind legs. draw: head pulled back. roar: mouth open. crouch: weight dropped.
 	-- charge: how far along a wind-up is. fly: height of a leap. back: leaning away before a run.
+	-- whip: wound round for a blow with the tail. fore: nose down, less than 0 up.
 	local rear, draw, roar, crouch, charge, fly, back = 0, 0, 0, 0, 0, 0, 0
+	local whip, fore = 0, 0
 	local move = beast.move
 	if move then
 		local since = now - move.at
@@ -307,10 +353,22 @@ function Beasts.pose(
 			back = if after < -0.1 then ease(charge * 1.4) else 0
 			crouch = if after < 0.5 then 0.7 else 0
 			roar = if after > -0.1 and after < 0.6 then 1 else charge * 0.3
-		elseif move.name == "leap" then
+		elseif move.name == "sweep" then
+			whip = if after < -0.12
+				then -0.75 * ease(charge * 1.3)
+				else -0.75 + 1.75 * ease((after + 0.12) / 0.22) - ease((after - 0.35) / 0.5)
+			crouch = if after < 0.4 then 0.6 else 0
+			roar = if after > -0.2 and after < 0.5 then 1 else 0.2
+		elseif move.name == "split" then -- draws itself up, then stamps
+			fore = if after < -0.12
+				then -0.3 * ease(charge * 1.4)
+				else 0.22 * (1 - ease(after / 0.7))
+			roar = if after < 0.6 then ease(charge * 2) + (if after > 0 then 1 else 0) else 0
+		elseif move.name == "leap" or move.name == "pounce" then
 			local share = (since - move.travel.start) / move.travel.seconds
 			crouch = if share < 0 then ease(since / move.travel.start) * 1.5 else 0
 			fly = if share > 0 and share < 1 then 4 * share * (1 - share) else 0
+			fore = if share > 0 and share < 1 then 0.5 * share - 0.2 else 0
 			roar = if share > 0 and after < 0.3 then 1 else 0
 		elseif move.name == "ripple" then
 			rear = if after < 0 then ease(charge) * 0.75 else 0
@@ -325,6 +383,8 @@ function Beasts.pose(
 			local hard = if move.name == "stomp"
 					or move.name == "leap"
 					or move.name == "ripple"
+					or move.name == "pounce"
+					or move.name == "split"
 				then 1
 				else 0.35
 			push(beast, "drop", -26 * hard)
@@ -394,6 +454,7 @@ function Beasts.pose(
 		walk(beast, at, now)
 		-- the ground under the feet tilts the body, and a lifted foot lets it sag that way
 		local front, hind, left, right = 0, 0, 0, 0
+		local two = #beast.feet == 2
 		for _, foot in beast.feet do
 			local high = foot.at.Y - at.Y
 			if foot.held then
@@ -401,7 +462,11 @@ function Beasts.pose(
 			elseif foot.since then
 				high = -0.7
 			end
-			if foot.rest.Z * FRONT > 0 then
+			if two then
+				front += high / 2
+				hind += high / 2
+				high *= 2
+			elseif foot.rest.Z * FRONT > 0 then
 				front += high / 2
 			else
 				hind += high / 2
@@ -411,12 +476,17 @@ function Beasts.pose(
 			else
 				left += high / 2
 			end
-			foot.held = rear > 0.02 and foot.rest.Z * FRONT > 0
+			foot.held = fly > 0 or (rear > 0.02 and foot.rest.Z * FRONT > 0)
 		end
 		pitch = spring(
 			beast,
 			"pitch",
-			(front - hind) / 17 + rear * 0.42 + back * 0.1 - snap * 0.09 - pace * 0.003,
+			(front - hind) / 17
+				+ rear * 0.42
+				+ back * 0.1
+				- snap * (if two then 0.2 else 0.09)
+				- pace * (if two then 0.007 else 0.003)
+				- fore,
 			11,
 			0.3,
 			dt
@@ -425,17 +495,18 @@ function Beasts.pose(
 		drop = spring(
 			beast,
 			"drop",
-			(front + hind) / 2 + breathe * 0.12 - crouch * 1.7 + rear * 3.4,
+			(front + hind) / 2 + breathe * 0.12 - crouch * (if two then 2.6 else 1.7) + rear * 3.4,
 			14,
 			0.3,
 			dt
 		)
 		drop = math.max(drop, -3.4)
 		pitch, roll = math.clamp(pitch, -0.35, 0.6), math.clamp(roll, -0.3, 0.3)
-		set(
-			"body",
-			CFrame.new(shiver, drop, -snap * 1.4 + back * 3.4) * CFrame.Angles(pitch, 0, roll)
-		)
+		set("body", CFrame.new(
+			shiver - (if two then (right - left) * 0.9 else 0), -- on two legs: over the one that stands
+			drop + fly * 11,
+			-snap * 1.4 + back * 3.4
+		) * CFrame.Angles(0, whip, 0) * CFrame.Angles(pitch, 0, roll))
 		-- the shell is heavy and comes after
 		local shell = spring(beast, "shell", drop, 17, 0.25, dt)
 		set(
@@ -447,7 +518,8 @@ function Beasts.pose(
 
 	-- neck and head: held level, looking where it turns, with their own weight
 	local neck = spring(beast, "neck", draw * 0.2 - pitch * 0.55 - back * 0.22, 10, 0.3, dt)
-	local look = spring(beast, "look", math.clamp(beast.spin * 0.22, -0.5, 0.5), 7, 0.45, dt)
+	local look =
+		spring(beast, "look", math.clamp(beast.spin * 0.22, -0.5, 0.5) - whip * 0.7, 7, 0.45, dt)
 	local idle = math.sin(now * 0.9) * 0.07 * (1 - math.min(1, pace / 8))
 	set(
 		"neck1",
@@ -489,7 +561,7 @@ function Beasts.pose(
 	if bite > 0.95 then
 		beast.springs.fist = { x = if math.random() < 0.5 then 1 else -1, v = 0 }
 	end
-	local bend, dip = -beast.spin * 0.3, -pitch * 0.6 -- each piece of the tail follows the one before
+	local bend, dip = -beast.spin * 0.3 + whip * 0.55, -pitch * 0.6 -- each piece of the tail follows the one before
 	for index = 1, 4 do
 		if nodes["tail" .. index] then
 			bend = spring(
@@ -514,7 +586,8 @@ function Beasts.pose(
 		local foot = node.foot
 		if foot then
 			if foot.held then -- hangs from the raised body, and is planted again when it comes down
-				foot.at = hip * (foot.reach + Vector3.new(0, 1.2, 1.5) * rear)
+				foot.at = hip
+					* (foot.reach + Vector3.new(0, 1.2, 1.5) * rear + Vector3.new(0, 2.5, 3) * fly)
 				foot.since = nil
 			elseif foot.at.Y > at.Y + 5 then
 				foot.at = Ground.point(foot.at.X, foot.at.Z)
@@ -760,6 +833,26 @@ function Beasts.act(beast: Beast, data: any, close: boolean, landed: () -> ())
 					burst(look, Ground.point(x, z), 8, 7)
 				end)
 			end
+		elseif data.move == "split" then -- the ground opens along every line, from its foot outward
+			for index = 1, 5 do
+				task.delay((index - 1) * 0.05, function()
+					for _, line in data.marks do
+						local far = line.r * index / 5 - 3
+						local spot = Ground.point(line.x + line.dx * far, line.z + line.dz * far)
+						local low = CFrame.lookAlong(
+							spot - Vector3.yAxis * 6,
+							Vector3.new(line.dx, 0, line.dz)
+						) * CFrame.Angles(0.35, index * 2, 0)
+						local spike =
+							effect("WedgePart", Vector3.new(4.4, 9, 4.4), low, rgb(74, 66, 70), 1.5)
+						spike.Material = Enum.Material.Basalt
+						tween(spike, 0.12, { CFrame = low + Vector3.yAxis * 7 })
+						task.delay(0.9, tween, spike, 0.5, { CFrame = low })
+						Vfx.streaks(look, spot, 5, 3)
+					end
+				end)
+			end
+			burst(look, Ground.point(mark.x, mark.z), 10, 12)
 		elseif data.move == "ripple" then -- three walls of jelly run outward
 			for wave = 0, 2 do
 				task.delay(wave * 0.12, function()

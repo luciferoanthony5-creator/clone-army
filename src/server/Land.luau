@@ -214,25 +214,31 @@ local M = Enum.Material
 local TOP = { M.Grass, M.LeafyGrass, M.Sand, M.Snow, M.Basalt }
 local STEEP = { M.Rock, M.Rock, M.Sandstone, M.Glacier, M.Basalt }
 local COLORS: { [Enum.Material]: Color3 } = {
-	[M.Grass] = Color3.fromRGB(104, 190, 70),
-	[M.LeafyGrass] = Color3.fromRGB(222, 136, 52),
-	[M.Sand] = Color3.fromRGB(236, 196, 134),
-	[M.Sandstone] = Color3.fromRGB(210, 112, 70),
-	[M.Basalt] = Color3.fromRGB(66, 56, 72),
-	[M.CrackedLava] = Color3.fromRGB(255, 104, 30),
-	[M.Snow] = Color3.fromRGB(238, 246, 255),
-	[M.Glacier] = Color3.fromRGB(142, 194, 236),
-	[M.Ground] = Color3.fromRGB(255, 214, 150), -- roads
-	[M.Rock] = Color3.fromRGB(146, 142, 154),
+	[M.Grass] = Color3.fromRGB(98, 128, 66),
+	[M.LeafyGrass] = Color3.fromRGB(150, 98, 52),
+	[M.Sand] = Color3.fromRGB(188, 160, 118),
+	[M.Sandstone] = Color3.fromRGB(164, 96, 66),
+	[M.Basalt] = Color3.fromRGB(58, 52, 60),
+	[M.CrackedLava] = Color3.fromRGB(232, 92, 30),
+	[M.Snow] = Color3.fromRGB(222, 230, 238),
+	[M.Glacier] = Color3.fromRGB(126, 164, 192),
+	[M.Ground] = Color3.fromRGB(150, 122, 88), -- roads
+	[M.Rock] = Color3.fromRGB(122, 118, 114),
 }
+
+-- The colours of the land; the shape stays.
+function Land.paint()
+	local terrain = workspace.Terrain
+	for material, color in COLORS do
+		terrain:SetMaterialColor(material, color)
+	end
+	terrain.WaterColor = Color3.fromRGB(38, 110, 134)
+end
 
 function Land.build()
 	local terrain = workspace.Terrain
 	terrain:Clear()
-	for material, color in COLORS do
-		terrain:SetMaterialColor(material, color)
-	end
-	terrain.WaterColor = Color3.fromRGB(46, 160, 205)
+	Land.paint()
 	terrain.WaterTransparency = 0.4
 	terrain.WaterWaveSize = 0.12
 

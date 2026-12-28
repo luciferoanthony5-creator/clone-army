@@ -852,7 +852,7 @@ local function strike(view: View, foe: View)
 end
 
 -- A beast's big move, as the server sends it. `landed` gets where it hit.
-local ROAR = { ["Old Kaboom"] = "Kaboom", ["King Gloop"] = "Gloop" }
+local ROAR = { ["Old Kaboom"] = "Kaboom", ["King Gloop"] = "Gloop", ["Bonejaw"] = "Bonejaw" }
 function Units.beastMove(data: any, landed: (Vector3) -> ())
 	local view = views[data.id]
 	if view and view.beast then

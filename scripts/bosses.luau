@@ -10,7 +10,7 @@ local function test(line) act:FireServer("Test", line) end
 act:FireServer("Ready")
 task.spawn(function()
 	test("give all") task.wait(1) test("god") test("style sword") test("upgrades 5")
-	for _, boss in { "kaboom", "gloop" } do
+	for _, boss in { "kaboom", "gloop", "bonejaw" } do
 		seen = {}
 		test("army " .. (if boss == "kaboom" then "normal" else "golden")) task.wait(0.3) test("boss " .. boss) task.wait(2.5)
 		local from, power = os.clock(), 0

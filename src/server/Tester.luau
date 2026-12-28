@@ -268,7 +268,7 @@ local COMMANDS: { [string]: Command } = {
 	},
 	boss = {
 		use = "/boss gloop",
-		help = "kaboom or gloop: calls that boss and goes there",
+		help = "kaboom, gloop or bonejaw: calls that boss and goes there",
 		run = function(player, _, words)
 			local which = find(Config.Beasts, words[1])
 			local camp = nearestCamp(player, function(each)

@@ -53,6 +53,7 @@ local GROUPS: { any } = {
 		{ "Level 4 camp", "go 4", true },
 		{ "Old Kaboom", "boss kaboom", true },
 		{ "King Gloop", "boss gloop", true },
+		{ "Bonejaw", "boss bonejaw", true },
 	},
 	{
 		"Camps and cages",

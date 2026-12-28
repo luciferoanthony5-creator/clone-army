@@ -5,9 +5,9 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 
 | Folder | What is in it |
 | --- | --- |
-| `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Powers` (styles, moves, finishing moves, boxes), `Island` (written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
-| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Tester` (test commands), `Valley` (homes, camps, signs, scenery), `Land` (the shape of the island),  `Data` (saves), `Tests` |
-| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves in an attack), `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves and boxes), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
+| `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Powers` (styles, moves, finishing moves), `Island` (written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
+| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Tester` (test commands), `Valley` (homes, camps, signs, scenery), `Land` (the shape of the island), `Rugged` (materials, colours and light of the map),  `Data` (saves), `Tests` |
+| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves in an attack), `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
 | `art` | Blender scripts for the design sheets and home scene, and the UI mockups (`ui/shots.js`); all draw into `options/` |
 | `scripts` | Studio tools |
 
@@ -21,7 +21,7 @@ Studio that has it open.
     python scripts/layout.py 11                 plan the island into src/shared/Island.luau, then --rebuild-map --dress
     node scripts/steps.js play "wait 6000" "shot hud"   many Studio steps over one connection; also phones: "device iphone_7"
     node scripts/import-models.js               upload the home models that art/export.py wrote
-    node scripts/import-models.js beasts        upload the bosses that art/beasts.py wrote (uploaded now: 95520891428214)
+    node scripts/import-models.js beasts        upload the bosses that art/beasts.py wrote (uploaded now: 78888427673621)
     node scripts/import-models.js gear          upload the weapons that art/export_gear.py wrote (uploaded now: 102974709730187); Config.Gear says which are worn
     python art/sun.py                           paint the Black Sun's crown, then upload-image.js; the ids go in Show.luau
     node scripts/studio-sync.js --dress         put those models on the homes and trees

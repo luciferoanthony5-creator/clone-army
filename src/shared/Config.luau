@@ -133,10 +133,10 @@ Config.Camps = {
 }
 
 -- The beasts of the crater take turns. Big moves are marked on the ground before they land.
-Config.Beasts = { "Old Kaboom", "King Gloop" }
+Config.Beasts = { "Old Kaboom", "King Gloop", "Bonejaw" }
 Config.BeastRest = 3.5 -- seconds of ordinary biting between big moves
 -- Each beast has its own moves, in turn. shape: "circle" round itself, "fan" before it, "line" it runs
--- along, "leap" onto someone, "ring" that is safe close to it, "rain" where people stand.
+-- along, "cracks" that run out from it in several lines, "leap" onto someone, "ring" that is safe close to it, "rain" where people stand.
 -- wide: half the angle of a fan. across: half the width of a line. travel: seconds it is under way.
 Config.BeastMoves = {
 	["Old Kaboom"] = {
@@ -196,6 +196,36 @@ Config.BeastMoves = {
 			windup = 1.5,
 			radius = 9,
 			count = 5,
+			damage = 90,
+			toPlayer = 45,
+		},
+	},
+	["Bonejaw"] = {
+		{
+			name = "sweep",
+			shape = "circle",
+			windup = 1.2,
+			radius = 27,
+			damage = 70,
+			toPlayer = 35,
+		},
+		{
+			name = "pounce",
+			shape = "leap",
+			windup = 1.4,
+			radius = 13,
+			reach = 40,
+			travel = 0.55,
+			damage = 110,
+			toPlayer = 55,
+		},
+		{
+			name = "split",
+			shape = "cracks",
+			windup = 1.5,
+			radius = 44,
+			across = 4.5,
+			count = 6,
 			damage = 90,
 			toPlayer = 45,
 		},

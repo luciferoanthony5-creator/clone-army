@@ -259,87 +259,118 @@ for i, s in enumerate((-1, 1), 1):  # arms that end in heavy fists
     node(f"arm{i}", "body", (s * 8.4, -2, 8.2))
     sculpt(f"arm{i}", [cone((s * 7.6, -1.6, 8.4), (s * 12.6, -5.2, 5.6), 2.0, 1.7, 10), ball((s * 13.4, -6.2, 4.8), (3, 3, 2.7)), ball((s * 12.2, -8.6, 4.4), (1.2, 1.4, 1.2)), ball((s * 14, -8.8, 4.4), (1.2, 1.4, 1.2)), ball((s * 15.6, -8, 4.6), (1.1, 1.3, 1.2))], jelly, 420, 0.42, 0.3, 2, "jelly")
 
-# --- Wind-Up Rex: a tin toy dinosaur the size of a house ----------------------------------------
-beast, BROW = "Wind-Up Rex", "8e2333"
-TIN, TIN2, CREAM = rgb("e2453f"), rgb("a92a38"), rgb("ffe7b8")
-STEEL, GOLD, INK = "9aa6bd", "ffc83d", "2b2438"
+# --- Bonejaw: an old tyrant in armour of bone and basalt ------------------------------------------
+beast, BROW = "Bonejaw", "3b2f2c"
+SKIN, SKIN2, PALE = rgb("6a5444"), rgb("3a3030"), rgb("a58a68")
+BONE, BONE2, SLAB = rgb("d8c7a2"), rgb("8d7552"), rgb("393540")
 
 
-def tin(p, n):
-    if noise.noise(Vector((p.x * 0.9 + 7, p.y * 0.5, p.z * 0.5))) > 0.33 and n.y > -0.45:
-        return rgb("ffb63d")  # painted spots
-    return mix(TIN2, TIN, 0.55 + n.z * 0.6)
+def scales(p, n):
+    if n.z < -0.35:
+        return mix(PALE, SKIN, 0.3 + noise.noise(p / 1.5) * 0.6)  # a lighter belly
+    band = noise.noise(Vector((p.x * 0.25, p.y * 0.55, p.z * 0.2 + 3)))
+    dark = mix(SKIN, SKIN2, 0.35 + n.z * 0.4 + band * 1.1)
+    return mix(dark, rgb("7d3f30"), 0.8) if noise.noise(p * 0.8 + Vector((9, 0, 0))) > 0.52 else dark  # old scars
 
 
-node("body", None, (0, 1, 10))
-sculpt("body", [ball((0, 1.6, 11), (6.2, 6.4, 7), (18, 0, 0), 3), ball((0, -1.4, 14.5), (4.9, 4.6, 5.2), detail=3), ball((0, 4, 8.6), (5.6, 5.4, 4.8), detail=3)], tin, 1100, 0.5)
-sculpt("body", [ball((0, -2.3, 10.6), (4.3, 4.6, 5.9), (16, 0, 0), 3)], lambda p, n: CREAM if int(p.z * 0.8) % 2 else rgb("f3cf92"), 420, 0.45)
-for z, wide in ((6.6, 2.6), (9.6, 3.7), (12.8, 3.8)):  # rivets down the belly plate
+def bone(p, n):
+    return mix(BONE2, BONE, 0.55 + n.z * 0.4 + noise.noise(p * 1.4) * 0.7)
+
+
+def slab(p, n):
+    return mix(SLAB, rgb("6b6470"), 0.25 + n.z * 0.5 + noise.noise(p) * 0.6)
+
+
+def plate(on, at, way, wide, tall):
+    """A broken slab of basalt that has grown out of the hide, with a rim of bone."""
+    a, w = Vector(at), Vector(way).normalized()
+    keep(cone(a - w * 0.5, a + w * tall * 0.6, wide, wide * 0.72, 5), on, "plain", slab)
+    keep(cone(a + w * tall * 0.5, a + w * tall + Vector((rng.uniform(-0.3, 0.3), 0.5, 0)), wide * 0.74, wide * 0.12, 5), on, "plain", slab)
+    keep(cone(a - w * 0.5, a + w * 0.35, wide * 1.22, wide * 1.02, 6), on, "plain", bone)
+
+
+node("body", None, (0, 2.6, 11))
+sculpt("body", [ball((0, 3.4, 11.4), (4.7, 5.6, 4.9), detail=3), ball((0, -2.6, 12.4), (5.2, 5.8, 5.5), (10, 0, 0), 3), ball((0, -6.4, 14.2), (4.0, 3.6, 4.2), detail=3), ball((0, 0, 9), (3.8, 6, 3), detail=3),
+                ball((-4.2, -5, 12.6), (2, 2.4, 2.6)), ball((4.2, -5, 12.6), (2, 2.4, 2.6))], scales, 2400, 0.42, 0.9, 1.5)
+for i in range(6):  # great slabs down the spine, two rows of small ones beside them
+    y = -6.6 + i * 2.7
+    z = 17.6 - abs(i - 1.2) * 0.75
+    plate("body", (0, y, z - 0.7), (0, 0.35, 1), 1.35 - abs(i - 2) * 0.12, 3.6 - abs(i - 2) * 0.5)
     for s in (-1, 1):
-        keep(ball((s * wide, -5.4 + abs(z - 10.6) * 0.32, z), (0.42, 0.42, 0.42), detail=1), "body", "plain", STEEL)
-keep(cone((0, -6.6, 10.8), (0, -7.3, 10.8), 1.9, 1.7, 8), "body", "plain", GOLD)  # a glass gauge: the weak spot
-keep(cone((0, -7.2, 10.8), (0, -7.5, 10.8), 1.45, 1.4, 8), "body", "neon", "5ff2ff")
-for i in range(7):  # tin plates down the back
-    t = i / 6
-    y, z = 3.4 + t * 5.6, 18.4 - t * 9
-    keep(block((0, y + 1.1, z + 0.6), (0.7, 2.7 - abs(t - 0.4), 2.7 - abs(t - 0.4)), (45 + t * 20, 0, 0), 0.12), "body", "plain", ("ffc83d", "3fb6c9")[i % 2])
-node("key", "body", (4.6, 5.4, 13))
-keep(cone((4.2, 5, 12.9), (9.4, 8.2, 13.7), 0.8, 0.8, 8), "key", "plain", STEEL)
-way = Vector((5.2, 3.2, 0.8)).normalized()
-for s in (-1, 1):  # two loops of a great brass key
-    middle = Vector((10.2, 8.7, 13.8)) + Vector((0, 0, s * 2.5))
-    m = Matrix.Translation(middle) @ way.to_track_quat("Z", "Y").to_matrix().to_4x4()
-    bpy.ops.mesh.primitive_torus_add(major_segments=12, minor_segments=6, major_radius=2.0, minor_radius=0.62)
-    o = bpy.context.object
-    o.matrix_world = m
-    keep(o, "key", "plain", lambda p, n: mix(rgb("c98518"), rgb("ffd65a"), n.z + 0.6))
-keep(ball((10.2, 8.7, 13.8), (0.95, 0.95, 0.95), detail=1), "key", "plain", GOLD)
-node("neck1", "body", (0, -2.4, 17.4))
-for i in range(5):  # a spring for a neck
-    bpy.ops.mesh.primitive_torus_add(major_segments=12, minor_segments=5, major_radius=2.5, minor_radius=0.5, location=(0, -2.6 - i * 0.42, 17.6 + i * 0.95), rotation=(math.radians(18), 0, 0))
-    keep(bpy.context.object, "neck1", "plain", STEEL if i % 2 else "c4cde0")
-keep(cone((0, -2.4, 17), (0, -4.4, 22), 1.6, 1.6, 8), "neck1", "plain", INK)
-node("head1", "neck1", (0, -4.4, 22))
-sculpt("head1", [ball((0, -5, 24), (4.6, 4.7, 3.9), detail=3), block((0, -10, 23.6), (6.2, 8.4, 3.8), bevel=0.8), ball((0, -13.4, 24), (3, 1.8, 2))], tin, 760, 0.42)
-for s in (-1, 1):
-    eye("head1", (s * 3.5, -7.8, 26.4), 1.25, 26, "ffe95a")
-    keep(cone((s * 4.5, -5.4, 23), (s * 5.1, -5.4, 23), 1.35, 1.2, 8), "head1", "plain", GOLD)  # jaw bolts
-    keep(cone((s * 5.0, -5.4, 23), (s * 5.4, -5.4, 23), 0.6, 0.5, 6), "head1", "plain", INK)
-    keep(ball((s * 1.4, -14.8, 25), (0.55, 0.4, 0.45), detail=1), "head1", "plain", INK)
-    for i in range(5):  # saw teeth cut from tin
-        keep(cone((s * 2.8, -14 + i * 1.7, 22.4), (s * 2.8, -14 + i * 1.7, 20.7), 0.85, 0, 4), "head1", "plain", "f7f3e6")
-for x in (-1.5, 0, 1.5):
-    keep(cone((x, -14.3, 22.4), (x, -14.4, 20.7), 0.8, 0, 4), "head1", "plain", "f7f3e6")
+        plate("body", (s * 2.7, y + 1.1, z - 1.7), (s * 0.55, 0.3, 1), 0.85, 1.9 - abs(i - 2) * 0.2)
+for s in (-1, 1):  # ribs of older kills, worn as armour
+    for i in range(5):
+        y = -5.2 + i * 1.75
+        spots = [Vector((s * (2.4 + math.sin(t * 0.62) * 3.3), y + t * 0.28, 15.9 - t * 1.75)) for t in range(5)]
+        for a, b in zip(spots, spots[1:]):
+            k = spots.index(a)
+            keep(cone(a, b + (b - a) * 0.12, 0.52 - k * 0.07, 0.45 - k * 0.07, 6), "body", "plain", bone)
+for x, y, z in ((-3.6, -7.6, 14.8), (3.4, -7.8, 14.2), (1.2, -9.2, 12.8)):  # cracks in the chest that glow
+    keep(cone((x, y, z), (x * 0.6, y - 0.5, z - 1.9), 0.3, 0.05, 4), "body", "neon", "ff5a2a")
+node("neck1", "body", (0, -7, 15))
+sculpt("neck1", [cone((0, -5.6, 14.4), (0, -10.6, 18.6), 3.5, 2.7, 12), ball((0, -8.6, 15.4), (2.6, 2.4, 2.4))], scales, 700, 0.4, 0.7, 1.2)
 for i in range(3):
-    keep(block((0, -5.6 + i * 2, 28 - i * 0.9), (0.7, 2, 2), (45 + i * 14, 0, 0), 0.12), "head1", "plain", ("3fb6c9", "ffc83d")[i % 2])
-node("jaw1", "head1", (0, -5.6, 22.6))
-sculpt("jaw1", [block((0, -9.4, 20.4), (5.6, 8.6, 1.9), bevel=0.6), ball((0, -5.6, 21), (3.6, 2, 2))], lambda p, n: mix(TIN2, TIN, n.z), 260, 0.4)
-keep(block((0, -9.2, 21.4), (4, 7, 0.3), bevel=0), "jaw1", "neon", "ff8a2a")
+    plate("neck1", (0, -7.4 - i * 1.5, 18.2 + i * 0.95), (0, 0.5, 1), 0.8, 1.7)
+    for s in (-1, 1):
+        plate("neck1", (s * 1.8, -7.4 - i * 1.4, 17.3 + i * 0.9), (s * 0.7, 0.4, 0.9), 0.5, 1.1)
+node("head1", "neck1", (0, -10.8, 19))
+sculpt("head1", [ball((0, -12.4, 20.2), (3.1, 3.3, 2.9), detail=3), cone((0, -12, 20.2), (0, -20.4, 19.2), 2.9, 1.75, 12), ball((0, -20, 19.3), (1.9, 1.5, 1.5)), ball((-2.3, -13, 19), (1.4, 2.2, 1.9)), ball((2.3, -13, 19), (1.4, 2.2, 1.9)),
+                 ball((-1.7, -14.8, 21.9), (0.9, 2, 0.8)), ball((1.7, -14.8, 21.9), (0.9, 2, 0.8))], scales, 1500, 0.3, 0.5, 0.9)
+sculpt("head1", [block((0, -16.6, 21.5), (2.3, 6.6, 1.0), (-7, 0, 0), 0.3), ball((0, -12.6, 22.6), (2.3, 2.2, 0.9)), cone((0, -19.6, 20.5), (0, -20.3, 22.4), 0.95, 0.1, 6)], bone, 420, 0.24, 0.35, 0.8)  # his own skull shows
 for s in (-1, 1):
-    for i in range(4):
-        keep(cone((s * 2.4, -12.4 + i * 1.8, 21.1), (s * 2.4, -12.4 + i * 1.8, 22.5), 0.65, 0, 4), "jaw1", "plain", "f7f3e6")
+    eye("head1", (s * 2.35, -14.9, 21.0), 0.72, 30, "ffb030")
+    horn("head1", [(s * 2.3, -12.2, 22.2), (s * 3.7, -10.8, 23.4), (s * 4.3, -9.0, 25.2)], 0.95, bone)
+    horn("head1", [(s * 2.7, -11.6, 19.8), (s * 4.1, -10.2, 20), (s * 4.7, -8.8, 21)], 0.7, bone)
+    keep(ball((s * 0.85, -21.3, 19.8), (0.35, 0.3, 0.3), detail=1), "head1", "plain", "17120f")
+    for i in range(7):  # teeth of every length
+        y = -20.4 + i * 1.05
+        x = 1.35 + i * 0.13
+        keep(cone((s * x, y, 18.3), (s * (x + 0.05), y - 0.15, 18.3 - (1.7, 1.1, 1.9, 0.9, 1.4, 1.0, 0.7)[i]), 0.42, 0, 5), "head1", "plain", bone)
+for x in (-0.7, 0, 0.7):
+    keep(cone((x, -21, 18.4), (x, -21.2, 17.2), 0.36, 0, 5), "head1", "plain", bone)
+node("jaw1", "head1", (0, -12.4, 18.2))
+sculpt("jaw1", [cone((0, -12.2, 17.4), (0, -19.8, 16.5), 2.3, 1.35, 10), ball((0, -19.6, 16.4), (1.5, 1.2, 0.9)), ball((0, -12.4, 17.4), (2.6, 1.8, 1.6))], scales, 520, 0.3, 0.4, 0.9)
+keep(ball((0, -16, 17.55), (1.25, 3.4, 0.45)), "jaw1", "plain", "8a3a34")
+keep(ball((0, -12.7, 18), (1.5, 0.8, 0.9)), "jaw1", "neon", "ff6a2a")
+for s in (-1, 1):
+    for i in range(6):
+        keep(cone((s * (1.15 + i * 0.14), -19.8 + i * 1.1, 17.3), (s * (1.25 + i * 0.14), -19.9 + i * 1.1, 17.3 + (1.3, 0.9, 1.5, 0.8, 1.1, 0.7)[i]), 0.36, 0, 5), "jaw1", "plain", bone)
+    keep(cone((s * 1.6, -17.5, 16), (s * 1.9, -17, 14.8), 0.5, 0.05, 5), "jaw1", "plain", bone)
 for i, s in enumerate((-1, 1), 1):
-    node(f"arm{i}", "body", (s * 4.6, -3.6, 14.6))
-    keep(cone((s * 4.2, -3.4, 14.8), (s * 5.4, -3.8, 14.6), 1.4, 1.4, 8), f"arm{i}", "plain", GOLD)
-    sculpt(f"arm{i}", [cone((s * 5.2, -3.8, 14.6), (s * 5.2, -7, 12.8), 1.1, 0.9, 8), ball((s * 5.2, -7.4, 12.6), (1.2, 1.2, 1.2))], tin, 120, 0.35)
-    for t in (-1, 1):
-        keep(cone((s * 5.2 + t * 0.6, -8, 12.5), (s * 5.2 + t * 0.9, -9.7, 12), 0.45, 0, 5), f"arm{i}", "plain", "f7f3e6")
-    node(f"leg{i}", "body", (s * 4.8, 2.6, 9))
-    sculpt(f"leg{i}", [ball((s * 5.6, 2.4, 7.6), (2.9, 4, 4.4), (-14, 0, 0), 3)], tin, 300, 0.42)
-    keep(cone((s * 8.1, 2.4, 8), (s * 8.8, 2.4, 8), 1.6, 1.4, 8), f"leg{i}", "plain", GOLD)
-    node(f"shin{i}", f"leg{i}", (s * 5.6, 3.2, 4.6))
-    keep(cone((s * 5.6, 3.6, 5.4), (s * 5.6, 2.6, 1.4), 1.3, 1.6, 8), f"shin{i}", "plain", STEEL)
-    sculpt(f"shin{i}", [block((s * 5.8, 0.8, 1), (4.8, 7, 1.9), bevel=0.6)], lambda p, n: mix(TIN2, TIN, n.z), 140, 0.4)
+    node(f"arm{i}", "body", (s * 4.2, -6.6, 12.4))
+    sculpt(f"arm{i}", [cone((s * 4.2, -6.4, 12.6), (s * 5, -7.4, 10), 1.25, 0.8, 8), cone((s * 5, -7.4, 10), (s * 4.6, -10, 9.4), 0.85, 0.6, 8), ball((s * 4.6, -10.2, 9.4), (0.8, 0.9, 0.7))], scales, 300, 0.26, 0.3, 0.8)
+    for t in (-0.45, 0.45):
+        horn(f"arm{i}", [(s * 4.6 + t, -10.6, 9.3), (s * 4.6 + t * 1.3, -11.7, 8.9), (s * 4.6 + t * 1.3, -12.2, 7.9)], 0.38, bone, sides=5)
+    node(f"leg{i}", "body", (s * 4.6, 2.8, 11.4))
+    sculpt(f"leg{i}", [ball((s * 5.1, 2.4, 10.2), (2.8, 3.9, 4.3), (24, 0, 0), 3), cone((s * 5.3, 1.6, 9), (s * 5.6, -1, 6.4), 2.6, 1.7, 10)], scales, 800, 0.36, 0.7, 1.2)
+    plate(f"leg{i}", (s * 7.2, 2, 11.4), (s, 0, 0.5), 1.2, 1.5)
+    plate(f"leg{i}", (s * 7.1, 0.2, 9), (s, -0.3, 0.3), 0.8, 1.1)
+    node(f"shin{i}", f"leg{i}", (s * 5.6, -1, 6.4))
+    sculpt(f"shin{i}", [ball((s * 5.6, -0.9, 6.3), (1.6, 1.7, 1.7)), cone((s * 5.6, -0.6, 6.4), (s * 5.7, 3.6, 3.4), 1.6, 1.0, 9), cone((s * 5.7, 3.6, 3.5), (s * 5.7, 1.4, 1), 1.05, 1.1, 9), ball((s * 5.7, 0.4, 0.8), (1.9, 2.4, 0.95))], scales, 620, 0.3, 0.5, 1.0)
+    horn(f"shin{i}", [(s * 5.6, -2, 6.6), (s * 5.6, -3.1, 7.4)], 0.8, bone)
     for t in (-1, 0, 1):
-        keep(cone((s * 5.8 + t * 1.5, -2.2, 1), (s * 5.8 + t * 1.6, -4.2, 0.4), 0.75, 0.1, 5), f"shin{i}", "plain", "f7f3e6")
+        sculpt(f"shin{i}", [cone((s * 5.7 + t * 0.9, -0.6, 0.8), (s * 5.7 + t * 1.6, -2.9 + abs(t) * 0.5, 0.6), 0.85, 0.6, 7)], scales, 60, 0.3)
+        horn(f"shin{i}", [(s * 5.7 + t * 1.6, -2.7 + abs(t) * 0.5, 0.75), (s * 5.7 + t * 1.75, -4.0 + abs(t) * 0.5, 0.6), (s * 5.7 + t * 1.8, -4.7 + abs(t) * 0.5, 0.05)], 0.55, bone)
 before = "body"
-for i in range(1, 5):  # a jointed tail
-    y, z, r = 6.8 + (i - 1) * 3.6, 8.2 - (i - 1) * 0.9, 3.7 - (i - 1) * 0.85
+for i in range(1, 5):  # a tail that ends in a club of bone
+    y, z, r = 7.4 + (i - 1) * 4.2, 11.6 - (i - 1) * 1.2, 3.3 - (i - 1) * 0.68
     node(f"tail{i}", before, (0, y, z))
-    keep(cone((0, y, z), (0, y + 3.5, z - 0.85), r, r * 0.76, 10), f"tail{i}", "plain", tin)
-    keep(cone((0, y - 0.2, z + 0.05), (0, y + 0.5, z - 0.12), r * 1.07, r * 1.07, 10), f"tail{i}", "plain", GOLD if i % 2 else STEEL)
-    keep(block((0, y + 1.8, z + r * 0.8), (0.6, 1.8, 1.8), (45, 0, 0), 0.1), f"tail{i}", "plain", ("3fb6c9", "ffc83d")[i % 2])
+    sculpt(f"tail{i}", [cone((0, y - 0.8, z + 0.15), (0, y + 4.6, z - 1.3), r, r * 0.74, 12)], scales, 420, 0.32, 0.5, 1.1)
+    for k in range(2):
+        plate(f"tail{i}", (0, y + 0.8 + k * 2.1, z + r * 0.8 - k * 0.8), (0, 0.4, 1), 0.85 - i * 0.1, 2.1 - i * 0.28)
     before = f"tail{i}"
+sculpt("tail4", [ball((0, 25, 6.4), (1.9, 2.5, 1.7))], bone, 260, 0.32, 0.6, 0.8)
+for a in range(0, 360, 60):
+    x, z = math.cos(math.radians(a)), math.sin(math.radians(a))
+    keep(cone((x * 1.3, 25.2, 6.4 + z * 1.2), (x * 3.3, 26, 6.4 + z * 2.9), 0.65, 0, 5), "tail4", "plain", bone)
+
+BIGGER = 1.32  # he was drawn too small beside the others
+for on, info in nodes[beast].items():
+    info["at"] = tuple(v * BIGGER for v in info["at"])
+for (name, _, _), list_ in pieces.items():
+    if name == beast:
+        for o in list_:
+            o.data.transform(Matrix.Scale(BIGGER, 4))
 
 # --- export ---------------------------------------------------------------------------------------
 manifest, made = {}, []
@@ -401,7 +432,7 @@ if "picture" in sys.argv:
         o.data.materials[0] = looks[kind]
         i = list(nodes).index(name)
         o.location = ((i - 1) * 38, 0, 0)
-        o.rotation_euler = (0, 0, math.radians(-24))
+        o.rotation_euler = (0, 0, math.radians((-24, -24, -52)[i]))
     scene = bpy.context.scene
     floor = block((0, 0, -0.5), (400, 400, 1), bevel=0)
     m = bpy.data.materials.new("floor")
@@ -411,7 +442,7 @@ if "picture" in sys.argv:
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     sun.data.energy, sun.data.angle, sun.rotation_euler = 3.4, 0.1, (math.radians(48), 0, math.radians(-32))
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    cam.location = (0, -112, 26)
+    cam.location = (3, -124, 28)
     cam.rotation_euler = (math.radians(82.5), 0, 0)
     cam.data.lens = 31
     for o in (sun, cam):
@@ -422,7 +453,8 @@ if "picture" in sys.argv:
     back = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
     back.inputs[0].default_value, back.inputs[1].default_value = (0.45, 0.62, 0.95, 1), 0.8
     scene.render.engine = "CYCLES"
-    scene.cycles.samples, scene.cycles.use_denoising = 24, True
+    scene.cycles.samples, scene.cycles.use_denoising = 12, True
+    scene.render.threads_mode, scene.render.threads = "FIXED", 6
     scene.view_settings.view_transform = "Standard"
     scene.render.resolution_x, scene.render.resolution_y = 1800, 760
     scene.render.filepath = os.path.join(HERE, "..", "options", "bosses.png")

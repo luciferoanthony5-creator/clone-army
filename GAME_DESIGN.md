@@ -73,7 +73,7 @@ through one. Players run faster on open roads. `scripts/layout.py` draws the pla
 
 - Three styles: Sword Hero (from the start), Giant (level 2 camp; every hit makes you grow), Star
   Wizard (level 3 camp; fights from far). Each has two moves; everybody has a dash.
-- Finishing moves: one comes with each style, five more come out of loot boxes. All hit equally hard;
+- Finishing moves: one comes with each style, and Black Sun is the prize for beating the crater. All hit equally hard;
   a rarer one is a better show, not a stronger one. Each has its own short film.
 - **A finishing move is charged slowly by playing, never by waiting** (owner, 2026-12-27): hits, moves,
   beaten guards, beaten camps and cages carried home. One camp gives a quarter to a half. The charge
@@ -82,13 +82,13 @@ through one. Players run faster on open roads. `scripts/layout.py` draws the pla
   own): the world turns into one glowing two-colour sky, the hero has a white outline and stays in the
   picture, the hit is one blink of negative colours, a star of slivers and a second sky. No blink for
   players who ask their device for less motion.
-- Loot boxes cost coins, never Robux (owner). The odds are shown, and a new one is certain within five.
+- There are no loot boxes. Eggs hold clones, cost coins, never Robux (owner), and show their odds.
 - Attack buttons use the "VIP" look (owner's pick).
 
 ## Screens (owner, 2026-12-27)
 
 No large black rectangles: a window has no box, its pieces float over the blurred game, each shaped
-like what it is. Loot boxes is a gift with its prizes over it, moves are hero cards and medals, the
+like what it is. Moves are hero cards and medals, the
 army is clone badges, the test tools are a clipboard. Arcs are concentric (`Theme.plate`).
 
 ## Sound (2026-12-27)
@@ -107,11 +107,18 @@ Designs in `options/gear-*.png`, drawn by `art/gear.py`. The game still has the 
 Studio, and every place other than the live one, has a Test window (T) and chat commands (/commands)
 that reach every fight, move, box, cage and boss. It keeps its own saves. The live game has none of it.
 
+## Look (owner, 2026-12-28)
+
+Rugged, textured and detailed, never toy-like. No creature or tree built of plain balls and ovals. The
+owner likes Old Kaboom and King Gloop. `Rugged.luau` gives every surface of the map a real material
+(`node scripts/studio-sync.js --rugged`); models are drawn by `art/picks.py` and chosen by the owner on
+`options/picks/index.html` before they are built.
+
 ## Decided for the next steps
 
 - Players can fight each other everywhere except at home. (Suggested, not decided by the owner: new
   players are protected at first, and the game pays the winner, so nobody loses coins.)
 - The crater bosses are our own designs; the owner's reels are for feel only, never to be copied (owner,
   2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
-  clones) and Wind-Up Rex (a tin toy dinosaur) take turns. Built: stomp, breath and falling things,
-  each marked on the ground before it lands (`Config.BeastMoves`).
+  clones) and Bonejaw (a horned tyrant in bone and basalt) take turns. No two share an attack; each is
+  marked on the ground before it lands (`Config.BeastMoves`).

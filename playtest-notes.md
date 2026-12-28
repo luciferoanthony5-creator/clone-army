@@ -19,7 +19,7 @@ Heard on a voice call, so single words may be off.
 - [ ] Whole outfits for sword hero (armour), giant and wizard. Giant: a larger body rather than giant fists.
 - [ ] Magic Ring: more falling lines, more intense.
 - [ ] Egg opening: a bigger show. The owner may bring reference games.
-- [ ] Wind-Up Rex: the owner may not want the wind-up theme.
+- [x] Wind-Up Rex is gone; Bonejaw, a horned tyrant of bone and basalt, takes his place.
 - [ ] Gift sounds: the owner chooses them later.
 
 ### Said while playing, 2026-12-28 (nothing of this is live until the owner says "publish")
@@ -31,9 +31,13 @@ Heard on a voice call, so single words may be off.
 - [x] Finishing moves are one glide of the camera with a performance of the whole body, no cuts.
 - [x] The giant really punches.
 - [ ] Classes: Swordsman, Tank, Archer, Wizard, Giant, each with its own look. No giant fists and no wizard hat.
-- [ ] Clones fight with as much sparkle and movement as the player; their limbs move.
+- [x] Clones fight with their whole bodies, with slashes and sparks (not yet seen close up).
 - [ ] Enemies that look different from each other; camps, boss places, signs, winter trees, clone looks: the owner picks from pictures.
-- [ ] Boss places need a rework.
+- [ ] Boss places need a rework (choices are on the picking page).
+- [x] Each boss walks on planted feet and has its own attacks.
+- [x] The owner finished this playtest. Next: the owner picks models, they are built, then the release.
+- [x] "Too toy like": real materials, earthier colours and lower sun on the whole map; every model sheet redrawn.
+- [ ] The picks: `options/picks/index.html` (classes, clone looks, enemies, bosses, boss places, weapons, camps, signs, trees, eggs and shops).
 
 ### Map layout (said at the end of the call, not started)
 The look and style of the map are going in a great direction; only the layout should change.

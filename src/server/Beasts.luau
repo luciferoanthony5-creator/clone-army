@@ -56,6 +56,21 @@ local function marksFor(unit: Army.Unit, move: any, x: number, z: number): ({ Ru
 			{ x = unit.x, z = unit.z, r = move.radius, dx = dx, dz = dz, wide = move.wide },
 		},
 			nil
+	elseif move.shape == "cracks" then -- the first one runs at its foe
+		local marks: { Rules.Mark } = {}
+		for each = 0, move.count - 1 do
+			local turn = each * math.pi * 2 / move.count
+			local c, s = math.cos(turn), math.sin(turn)
+			table.insert(marks, {
+				x = unit.x,
+				z = unit.z,
+				r = move.radius,
+				dx = dx * c - dz * s,
+				dz = dx * s + dz * c,
+				across = move.across,
+			})
+		end
+		return marks, nil
 	elseif move.shape == "line" then
 		local run = room(unit, dx, dz, move.radius)
 		return {
