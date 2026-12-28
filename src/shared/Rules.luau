@@ -444,7 +444,8 @@ function Rules.placeAt(place: any): Vector3
 	return Vector3.new(place.x, Config.Lands[place.level].y, place.z) -- a land for each level
 end
 
--- A danger mark on the ground: a circle, or with `wide` a fan (half its angle, in radians).
+-- A danger mark on the ground: a circle; with `wide` a fan (half its angle, in radians); with
+-- `across` a strip `r` long (half its width); with `inner` a ring that is safe in the middle.
 export type Mark = {
 	x: number,
 	z: number,
@@ -452,12 +453,18 @@ export type Mark = {
 	dx: number?,
 	dz: number?,
 	wide: number?,
+	across: number?,
+	inner: number?,
 }
 
 function Rules.inMark(mark: Mark, x: number, z: number): boolean
 	local ox, oz = x - mark.x, z - mark.z
 	local far = math.sqrt(ox * ox + oz * oz)
-	if far > mark.r then
+	if mark.across then
+		local along = ox * mark.dx :: number + oz * mark.dz :: number
+		local aside = math.abs(ox * mark.dz :: number - oz * mark.dx :: number)
+		return along > -4 and along < mark.r and aside < mark.across
+	elseif far > mark.r or far < (mark.inner or 0) then
 		return false
 	elseif not mark.wide or far < 4 then
 		return true

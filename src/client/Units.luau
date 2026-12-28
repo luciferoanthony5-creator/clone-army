@@ -12,6 +12,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Beasts = require(script.Parent.Beasts)
 local Sounds = require(script.Parent.Sounds)
+local Vfx = require(script.Parent.Vfx)
 
 type View = {
 	info: any,
@@ -32,6 +33,9 @@ type View = {
 	flash: number,
 	beast: Beasts.Beast?,
 	lift: { from: number, till: number, height: number }?, -- floating during a finishing move
+	way: { from: number, seconds: number, at: Vector2, to: Vector2 }?, -- a boss under way in a big move
+	struck: number, -- when it last struck
+	blow: any?, -- how: one of BLOWS
 	hop: { from: number, height: number }?, -- thrown up a little by something heavy
 }
 
@@ -506,8 +510,349 @@ local function shoot(view: View, target: View)
 	tween:Play()
 end
 
+-- How they strike. Each blow is a few poses in time (seconds), eased from one to the next:
+-- right, left: how far an arm is raised forward. rightOut, leftOut: how far it is swung to the
+-- left (less than 0: to the right). twist: the chest to the left. lean: forward. step: studs
+-- ahead. up: off the ground. legs: right foot forward, left foot back.
+-- cut: when it lands, and the tilt of its light.
+type Pose = { [string]: number }
+type Blow = { poses: { Pose }, cut: number, tilt: number?, back: boolean?, slam: boolean? }
+local BLOWS: { [string]: { Blow } } = {
+	Brawler = {
+		{ -- down from over the shoulder
+			cut = 0.1,
+			tilt = 1.25,
+			poses = {
+				{
+					at = 0.09,
+					right = 2.9,
+					left = 0.9,
+					twist = -0.55,
+					lean = -0.2,
+					step = -0.4,
+					legs = -0.3,
+				},
+				{
+					at = 0.19,
+					right = 0.35,
+					left = -0.9,
+					twist = 0.6,
+					lean = 0.45,
+					step = 1.7,
+					legs = 0.9,
+				},
+				{
+					at = 0.3,
+					right = 0.1,
+					left = -0.7,
+					twist = 0.5,
+					lean = 0.4,
+					step = 1.5,
+					legs = 0.8,
+				},
+				{ at = 0.55 },
+			},
+		},
+		{ -- flat, right to left
+			cut = 0.09,
+			tilt = 0.12,
+			poses = {
+				{
+					at = 0.08,
+					right = 1.5,
+					rightOut = -1.4,
+					left = 0.8,
+					twist = -0.9,
+					step = -0.2,
+					legs = -0.4,
+				},
+				{
+					at = 0.18,
+					right = 1.4,
+					rightOut = 1,
+					left = -0.8,
+					twist = 0.95,
+					lean = 0.2,
+					step = 1.5,
+					legs = 0.8,
+				},
+				{
+					at = 0.3,
+					right = 1.2,
+					rightOut = 1.2,
+					left = -0.8,
+					twist = 1,
+					lean = 0.2,
+					step = 1.4,
+					legs = 0.7,
+				},
+				{ at = 0.55 },
+			},
+		},
+		{ -- flat, back again
+			cut = 0.09,
+			tilt = -0.25,
+			back = true,
+			poses = {
+				{
+					at = 0.08,
+					right = 1.4,
+					rightOut = 1.2,
+					left = -0.4,
+					twist = 0.9,
+					step = 0.2,
+					legs = 0.5,
+				},
+				{
+					at = 0.18,
+					right = 1.8,
+					rightOut = -1.3,
+					left = 1,
+					twist = -0.9,
+					lean = 0.15,
+					step = 1.6,
+					legs = -0.8,
+				},
+				{
+					at = 0.3,
+					right = 1.7,
+					rightOut = -1.5,
+					left = 0.9,
+					twist = -0.9,
+					lean = 0.1,
+					step = 1.4,
+					legs = -0.7,
+				},
+				{ at = 0.55 },
+			},
+		},
+		{ -- a leap, with both hands
+			cut = 0.2,
+			tilt = 1.5,
+			slam = true,
+			poses = {
+				{ at = 0.15, right = 3, left = 2.9, lean = -0.35, step = 0.6, up = 3, legs = 0.9 },
+				{ at = 0.25, right = 0.3, left = 0.3, lean = 0.75, step = 2.2, up = 0, legs = 0.6 },
+				{ at = 0.38, right = 0.2, left = 0.2, lean = 0.65, step = 2.1, legs = 0.5 },
+				{ at = 0.62 },
+			},
+		},
+	},
+	Tank = {
+		{ -- the shield first, with the whole shoulder behind it
+			cut = 0.1,
+			poses = {
+				{
+					at = 0.09,
+					left = 0.7,
+					leftOut = 0.5,
+					right = -0.6,
+					twist = 0.7,
+					lean = -0.1,
+					step = -0.6,
+					legs = 0.4,
+				},
+				{
+					at = 0.18,
+					left = 1.6,
+					right = -0.9,
+					twist = -0.7,
+					lean = 0.4,
+					step = 2.1,
+					legs = -0.9,
+				},
+				{
+					at = 0.32,
+					left = 1.5,
+					right = -0.7,
+					twist = -0.6,
+					lean = 0.35,
+					step = 1.9,
+					legs = -0.8,
+				},
+				{ at = 0.6, left = 0.9 },
+			},
+		},
+		{ -- the hammer, down on the ground
+			cut = 0.18,
+			tilt = 1.5,
+			slam = true,
+			poses = {
+				{
+					at = 0.15,
+					right = 3,
+					left = 0.9,
+					twist = -0.4,
+					lean = -0.4,
+					step = -0.3,
+					legs = -0.5,
+				},
+				{
+					at = 0.24,
+					right = 0.4,
+					left = 0.6,
+					twist = 0.4,
+					lean = 0.75,
+					step = 1.4,
+					legs = 0.9,
+				},
+				{
+					at = 0.4,
+					right = 0.3,
+					left = 0.6,
+					twist = 0.4,
+					lean = 0.7,
+					step = 1.3,
+					legs = 0.8,
+				},
+				{ at = 0.7, left = 0.9 },
+			},
+		},
+	},
+	Archer = {
+		{ -- side on, string to the cheek, and the arm flies back
+			cut = 0.02,
+			poses = {
+				{
+					at = 0.02,
+					left = 1.55,
+					leftOut = 0.7,
+					right = 1.5,
+					rightOut = 0.2,
+					twist = -0.8,
+					lean = -0.05,
+					legs = -0.5,
+				},
+				{
+					at = 0.1,
+					left = 1.65,
+					leftOut = 0.7,
+					right = 1.5,
+					rightOut = -1.3,
+					twist = -1,
+					lean = -0.22,
+					step = -0.7,
+					legs = -0.6,
+				},
+				{
+					at = 0.3,
+					left = 1.4,
+					leftOut = 0.6,
+					right = 1.1,
+					rightOut = -0.9,
+					twist = -0.8,
+					lean = -0.1,
+					step = -0.4,
+					legs = -0.5,
+				},
+				{ at = 0.55 },
+			},
+		},
+	},
+} :: any
+
+local STILL: Pose = { at = 0 }
+local function posed(view: View): Pose?
+	local blow = view.blow
+	local since = os.clock() - view.struck
+	if not blow then
+		return nil
+	end
+	local before = STILL
+	for _, pose in blow.poses do
+		if since < pose.at then
+			local share = (since - before.at) / (pose.at - before.at)
+			share = share * share * (3 - 2 * share)
+			local mixed: Pose = {}
+			for _, key in
+				{ "right", "left", "rightOut", "leftOut", "twist", "lean", "step", "up", "legs" }
+			do
+				local from, to = before[key] or 0, pose[key] or 0
+				mixed[key] = from + (to - from) * share
+			end
+			return mixed
+		end
+		before = pose
+	end
+	view.blow = nil
+	return nil
+end
+
+-- The light of a blow. A big fight has dozens a second, so only so many are drawn, the near ones.
+local lights, lit = 0, 0
+local function flash(view: View, foe: View, blow: Blow)
+	local now = os.clock()
+	lights = math.min(12, lights + (now - lit) * 22)
+	lit = now
+	local at = Ground.point(view.x, view.z, 3 * view.info.scale)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	if lights < 1 or (eye - at).Magnitude > 110 then
+		return
+	end
+	lights -= 1
+	local mut = (Config.Mutations :: any)[view.info.mut]
+	local color = if view.info.owner == 0
+		then Color3.fromRGB(255, 96, 84)
+		elseif view.info.mut == "Normal" or not mut then Color3.fromRGB(170, 222, 255)
+		else mut.color
+	local face = CFrame.lookAt(at, Vector3.new(foe.x, at.Y, foe.z))
+	local size = view.info.scale
+	if blow.tilt then
+		Vfx.slash(
+			face * CFrame.new(0, 0, -1) * CFrame.Angles(0, 0, blow.tilt),
+			4.6 * size,
+			if blow.back then -2.6 else 2.6,
+			1.5 * size,
+			color,
+			0.24,
+			0.07,
+			nil,
+			8
+		)
+	end
+	-- sparks fly off the one who is hit
+	local hit = Ground.point(foe.x, foe.z, 3 * math.min(foe.info.scale, 1.5))
+		- face.LookVector * 1.2 * foe.info.scale
+	for index = 1, if blow.slam then 7 else 5 do
+		local way = (face.LookVector * 0.5 + Vector3.new(
+			math.random() - 0.5,
+			math.random() * 0.9,
+			math.random() - 0.5
+		) * 1.6).Unit
+		local spark = Vfx.sliver(
+			CFrame.lookAlong(hit, way),
+			Vector3.new(0.35, 0.35, 0.8),
+			if index % 2 == 0 then color else Color3.fromRGB(255, 244, 200),
+			0.3
+		)
+		Vfx.tween(spark, 0.28, {
+			CFrame = CFrame.lookAlong(hit + way * (3.5 + math.random() * 3), way),
+			Size = Vector3.new(0.05, 0.05, 2.4),
+		})
+	end
+	if blow.slam then
+		local foot = Ground.point(foe.x, foe.z, 0.4)
+		for _, bar in Vfx.ring(foot, 1.6, 0.7, color, 0.32) do
+			Vfx.tween(bar, 0.3, {
+				CFrame = bar.CFrame.Rotation + foot + (bar.Position - foot) * 3,
+				Size = bar.Size * Vector3.new(3, 0.3, 0.4),
+				Transparency = 1,
+			})
+		end
+	end
+end
+
+local function strike(view: View, foe: View)
+	local list = BLOWS[view.info.kind] or BLOWS.Brawler
+	local blow = list[(view.info.id + view.hits) % #list + 1]
+	view.blow, view.struck = blow, os.clock()
+	if view.model and view.model.Parent and not view.beast then
+		task.delay(blow.cut, flash, view, foe, blow)
+	end
+end
+
 -- A beast's big move, as the server sends it. `landed` gets where it hit.
-local ROAR = { ["Old Kaboom"] = "Kaboom", ["King Gloop"] = "Gloop", ["Wind-Up Rex"] = "Rex" }
+local ROAR = { ["Old Kaboom"] = "Kaboom", ["King Gloop"] = "Gloop" }
 function Units.beastMove(data: any, landed: (Vector3) -> ())
 	local view = views[data.id]
 	if view and view.beast then
@@ -515,8 +860,17 @@ function Units.beastMove(data: any, landed: (Vector3) -> ())
 		local at = CFrame.new(Ground.point(view.x, view.z)) * CFrame.Angles(0, view.angle, 0)
 		local eye = workspace.CurrentCamera.CFrame.Position
 		Sounds.play(ROAR[view.info.beast], at.Position)
-		Beasts.act(view.beast, at, data, (eye - at.Position).Magnitude < 130, function()
-			landed(at.Position)
+		if data.travel then
+			local travel = data.travel
+			view.way = {
+				from = os.clock() + travel.start,
+				seconds = travel.seconds,
+				at = Vector2.new(travel.fromX, travel.fromZ),
+				to = Vector2.new(travel.x, travel.z),
+			}
+		end
+		Beasts.act(view.beast, data, (eye - at.Position).Magnitude < 130, function()
+			landed(Ground.point(view.x, view.z))
 		end)
 	end
 end
@@ -545,6 +899,7 @@ local function add(list: { any })
 			bar = nil,
 			flash = 0,
 			beast = nil,
+			struck = -9,
 		}
 		views[info.id] = view -- its body is made when it comes near
 	end
@@ -561,6 +916,7 @@ local function moved(packed: buffer)
 				local foe = Units.nearestFoe(view.x, view.z, 45, view.info.owner ~= 0)
 				if foe then
 					view.angle = math.atan2(-(foe.x - view.x), -(foe.z - view.z))
+					strike(view, foe)
 					if view.info.kind == "Archer" then
 						shoot(view, foe)
 						Sounds.play("Arrow", Ground.point(view.x, view.z, 3), 0.12)
@@ -613,6 +969,16 @@ local function step(dt: number)
 		local dx, dz = view.toX - view.x, view.toZ - view.z
 		local far = math.sqrt(dx * dx + dz * dz)
 		local blend = if far > 30 then 1 else math.min(1, dt * 11)
+		local way = view.way
+		if way and os.clock() > way.from then
+			local share = math.min(1, (os.clock() - way.from) / way.seconds)
+			local spot = way.at:Lerp(way.to, share)
+			dx, dz = spot.X - view.x, spot.Y - view.z
+			far, blend = math.sqrt(dx * dx + dz * dz), 1
+			if os.clock() > way.from + way.seconds + 0.4 then -- the server has caught up by now
+				view.way = nil
+			end
+		end
 		view.x += dx * blend
 		view.z += dz * blend
 		if
@@ -633,7 +999,7 @@ local function step(dt: number)
 			if near then
 				local pace = if dt > 0 then far * blend / dt else 0
 				view.pace += (math.min(pace, 40) - view.pace) * math.min(1, dt * 8)
-				if view.pace > 2 and view.swing < 0.3 then
+				if view.pace > 2 and view.swing < 0.3 and not view.way then
 					local want = math.atan2(-dx, -dz)
 					local turn = (want - view.angle + math.pi) % (math.pi * 2) - math.pi
 					view.angle += turn * math.min(1, dt * 10)
@@ -647,8 +1013,7 @@ local function step(dt: number)
 					Beasts.pose(
 						view.beast,
 						CFrame.new(Ground.point(view.x, view.z)) * CFrame.Angles(0, view.angle, 0),
-						view.phase * 0.45,
-						math.min(1, view.pace / 10),
+						dt,
 						view.swing,
 						view.flash,
 						parts,
@@ -659,7 +1024,9 @@ local function step(dt: number)
 				local scale = view.info.scale
 				local stride = math.min(1, view.pace / 14) * 0.85
 				local bob = math.abs(math.sin(view.phase)) * 0.25 * stride
-				local squash = view.flash * 0.35 -- jolts back when hit
+				local jolt = view.flash * 0.5 -- thrown back when hit
+				local pose = posed(view) or STILL
+				local up, lean = pose.up or 0, pose.lean or 0
 				table.insert(parts, root :: BasePart)
 				table.insert(
 					frames,
@@ -667,36 +1034,45 @@ local function step(dt: number)
 						Ground.point(
 							view.x,
 							view.z,
-							(3 + bob) * scale + lifted(view) + hopped(view)
+							(3 + bob + up) * scale + lifted(view) + hopped(view)
 						)
 					)
 						* CFrame.Angles(0, view.angle, 0)
-						* CFrame.new(0, 0, squash)
-						* CFrame.Angles(squash * 0.6, 0, 0)
+						* CFrame.new(0, 0, jolt - (pose.step or 0) * scale)
 				)
-				local legs = math.sin(view.phase) * stride
 				local joints = view.joints
-				local right, left = legs, legs
+				local walking = math.sin(view.phase) * stride
+				local breath = math.sin(os.clock() * 2.2 + view.phase) * 0.05
+				local right = walking + breath + (pose.right or 0)
+				local left = -walking + breath + (pose.left or 0)
 				if view.info.working then
 					right = 1.3 + math.sin(view.phase) * 0.9
-				elseif view.info.kind == "Archer" and view.swing > 0 then
-					left, right = -1.5, 1.5 - view.swing * 0.5
-				elseif view.swing > 0 then
-					right = 2.6 * view.swing
+					lean = math.sin(view.phase) * -0.12
+				elseif pose == STILL and view.info.kind == "Tank" then
+					left = 0.9
 				end
-				if joints["Right Shoulder"] then
-					joints["Right Shoulder"].Transform = CFrame.Angles(0, 0, right)
+				lean += stride * 0.12 - view.flash * 0.45
+				local function turn(name: string, to: CFrame)
+					local joint = joints[name]
+					if joint then
+						joint.Transform = to
+					end
 				end
-				if joints["Left Shoulder"] then
-					joints["Left Shoulder"].Transform =
-						CFrame.Angles(0, 0, if view.info.kind == "Tank" then -0.9 else left)
-				end
-				if joints["Right Hip"] then
-					joints["Right Hip"].Transform = CFrame.Angles(0, 0, -legs)
-				end
-				if joints["Left Hip"] then
-					joints["Left Hip"].Transform = CFrame.Angles(0, 0, -legs)
-				end
+				-- a joint of this rig turns forward round its own Z, the left ones the other way round
+				turn(
+					"Right Shoulder",
+					CFrame.Angles(0, pose.rightOut or 0, 0) * CFrame.Angles(0, 0, right)
+				)
+				turn(
+					"Left Shoulder",
+					CFrame.Angles(0, pose.leftOut or 0, 0) * CFrame.Angles(0, 0, -left)
+				)
+				local twist = (pose.twist or 0) + walking * 0.12
+				turn("RootJoint", CFrame.Angles(lean, 0, 0) * CFrame.Angles(0, 0, twist))
+				turn("Neck", CFrame.Angles(-lean * 0.6, 0, -twist * 0.8)) -- eyes on the enemy
+				local legs = pose.legs or 0
+				turn("Right Hip", CFrame.Angles(0, 0, -walking + legs + lean * 0.8))
+				turn("Left Hip", CFrame.Angles(0, 0, -walking + legs - lean * 0.8))
 			end
 		end
 	end

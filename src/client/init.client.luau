@@ -23,6 +23,7 @@ local SoundBoard = require(script.SoundBoard)
 local Sounds = require(script.Sounds)
 local TestMenu = require(script.TestMenu)
 local Units = require(script.Units)
+local Beasts = require(script.Beasts)
 
 local player = Players.LocalPlayer
 local act = Wire.get("Act")
@@ -617,6 +618,14 @@ Show.shake = function(amount)
 	shake = math.max(shake, amount)
 end
 Hud.start()
+Beasts.onStep = function(at, weight) -- you feel a boss walk before you see it
+	local root = rootPart()
+	local far = if root then (root.Position - at).Magnitude else math.huge
+	shake = math.max(shake, math.clamp(0.4 - far / 160, 0, 0.35) * weight)
+	Sounds.play("BossStep", at, 0.12)
+	Units.puff(at + Vector3.yAxis * 0.5, Color3.fromRGB(150, 128, 104), 5, 1.6 * weight)
+	Units.hop(at, 20, 0.9 * weight)
+end
 Units.start()
 Wire.get("State").OnClientEvent:Connect(function(now)
 	state = now

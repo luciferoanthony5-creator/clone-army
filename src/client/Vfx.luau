@@ -2,6 +2,7 @@
 -- Building blocks for every big effect: glowing parts that clean themselves up, rings, cracks,
 -- streaks and bursts of broken ground. Used by the bosses (Beasts) and the players' moves (Show).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -9,16 +10,26 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 -- hot and glow: the two colours. shot: what flies out of the ground.
 export type Look = { hot: Color3, glow: Color3, shot: string? }
 
-local rgb = Color3.fromRGB
-local TOYS = { rgb(255, 92, 82), rgb(63, 182, 201), rgb(255, 200, 61), rgb(126, 211, 90) }
 local PLASTIC, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
 
 local Vfx = {}
-Vfx.Bright = TOYS
 local effects = Instance.new("Folder")
 effects.Name = "Effects"
 effects.Parent = workspace
 Vfx.folder = effects
+
+-- Runs `step` every frame with how far along it is, 0 to 1.
+function Vfx.during(seconds: number, step: (number) -> ())
+	local begun = os.clock()
+	local link: RBXScriptConnection
+	link = RunService.PreRender:Connect(function()
+		local share = math.min(1, (os.clock() - begun) / seconds)
+		step(share)
+		if share >= 1 then
+			link:Disconnect()
+		end
+	end)
+end
 
 function Vfx.plain(class: string, size: Vector3, color: Color3, material: Enum.Material?): any
 	local made: any = Instance.new(class)
@@ -152,9 +163,7 @@ function Vfx.burst(look: Look, at: Vector3, r: number, rocks: number)
 		local tilt = CFrame.Angles(math.random() * 2, math.random() * 6, math.random() * 2)
 		local shade = 0.3 + math.random() * 0.25
 		local color = Color3.new(shade, shade, shade * 1.1)
-		if look.shot == "toy" then
-			color = TOYS[index % #TOYS + 1]
-		elseif look.shot == "glob" then
+		if look.shot == "glob" then
 			color = look.glow:Lerp(look.hot, math.random() * 0.6)
 		end
 		local rock = Vfx.effect("Part", size, CFrame.new(low) * tilt, color, 2.2)
@@ -193,9 +202,10 @@ function Vfx.slash(
 	color: Color3,
 	seconds: number,
 	sweep: number?,
-	on: BasePart?
+	on: BasePart?,
+	pieces: number?
 )
-	local count = 14
+	local count = pieces or 14
 	local begun = if on then on.Position else Vector3.zero
 	for index = 0, count - 1 do
 		local share = index / (count - 1)
@@ -253,6 +263,51 @@ function Vfx.nova(look: Look, at: Vector3, reach: number, count: number)
 			Size = Vector3.new(0.04, 0.04, long * 0.55),
 			CFrame = CFrame.lookAlong(at + way * long * 1.15, way),
 		})
+	end
+end
+
+-- A little sun: a ball of light that swells and thins out while tongues of fire bend off its skin.
+function Vfx.sun(look: Look, at: Vector3, reach: number, tongues: number, seconds: number)
+	local core = Vfx.ball(at, reach * 0.3, Color3.new(1, 1, 1), seconds * 0.6)
+	Vfx.tween(core, seconds * 0.55, { Size = Vector3.one * reach * 1.1, Transparency = 1 })
+	local skin = Vfx.ball(at, reach * 0.4, look.glow, seconds, 0.25)
+	Vfx.tween(skin, seconds, { Size = Vector3.one * reach * 2, Transparency = 1 })
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Range, lamp.Brightness = look.hot, math.min(60, reach * 4), 6
+	lamp.Parent = skin
+	TweenService:Create(lamp, TweenInfo.new(seconds), { Brightness = 0 }):Play()
+	local bits = 5
+	for index = 1, tongues do
+		local turn = index * 2.4 + math.random() * 0.5
+		local lift = 0.95 - 1.15 * ((index * 0.618) % 1)
+		local flat = math.sqrt(math.max(0, 1 - lift * lift))
+		local out = Vector3.new(math.cos(turn) * flat, lift, math.sin(turn) * flat).Unit
+		local bend = out:Cross(Vector3.new(math.random() - 0.5, 0.6, math.random() - 0.5)).Unit
+		local long = reach * (0.5 + math.random() * 0.55)
+		local start = seconds * (0.12 + math.random() * 0.3)
+		local function spot(share: number, grown: number): Vector3 -- along the tongue
+			local far = reach * grown + long * math.sin(share * 1.9) / 0.95
+			return at + out * far + bend * long * share * share * 1.1
+		end
+		for bit = 1, bits do
+			local from, to = (bit - 1) / bits, bit / bits
+			task.delay(start + bit * 0.03, function()
+				local a, b = spot(from, 0.55), spot(to, 0.55)
+				local thick = reach * 0.13 * (1.15 - to)
+				local lasts = seconds - start
+				local made = Vfx.sliver(
+					CFrame.lookAt((a + b) / 2, b),
+					Vector3.new(thick, thick, (b - a).Magnitude * 1.5),
+					if bit < 3 then look.hot else look.glow,
+					lasts
+				)
+				local c, d = spot(from, 1), spot(to, 1)
+				Vfx.tween(made, lasts * 0.95, {
+					CFrame = CFrame.lookAt((c + d) / 2, d),
+					Size = Vector3.new(0.05, 0.05, (d - c).Magnitude * 1.3),
+				})
+			end)
+		end
 	end
 end
 

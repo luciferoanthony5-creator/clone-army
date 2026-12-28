@@ -1,4 +1,4 @@
--- Fights the three beast bosses with the army a player usually has by then: plain and golden clones,
+-- Fights the beast bosses with the army a player usually has by then: plain and golden clones,
 -- upgrades half way (about 80 s). In a test version, in Play mode:
 --   node scripts/steps.js "client @scripts/bosses.luau" "wait 85000" "client return workspace:GetAttribute('BotLog')"
 local player = game.Players.LocalPlayer
@@ -10,7 +10,7 @@ local function test(line) act:FireServer("Test", line) end
 act:FireServer("Ready")
 task.spawn(function()
 	test("give all") task.wait(1) test("god") test("style sword") test("upgrades 5")
-	for _, boss in { "kaboom", "gloop", "rex" } do
+	for _, boss in { "kaboom", "gloop" } do
 		seen = {}
 		test("army " .. (if boss == "kaboom" then "normal" else "golden")) task.wait(0.3) test("boss " .. boss) task.wait(2.5)
 		local from, power = os.clock(), 0

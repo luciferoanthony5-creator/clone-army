@@ -14,7 +14,7 @@ local Camps = require(script.Parent.Camps)
 local Tester = {}
 local game_: any = nil -- what the main script lends: session, tell, muster, open, dress
 
--- The key of a table a tester means: "rex" finds "Wind-Up Rex", "black" finds "BlackSun".
+-- The key of a table a tester means: "gloop" finds "King Gloop", "black" finds "BlackSun".
 local function find(list: { [any]: any }, word: string?): any
 	local wanted = string.gsub(string.lower(word or ""), "%W", "")
 	if wanted == "" then
@@ -267,8 +267,8 @@ local COMMANDS: { [string]: Command } = {
 		end,
 	},
 	boss = {
-		use = "/boss rex",
-		help = "kaboom, gloop or rex: calls that boss and goes there",
+		use = "/boss gloop",
+		help = "kaboom or gloop: calls that boss and goes there",
 		run = function(player, _, words)
 			local which = find(Config.Beasts, words[1])
 			local camp = nearestCamp(player, function(each)

@@ -133,14 +133,74 @@ Config.Camps = {
 }
 
 -- The beasts of the crater take turns. Big moves are marked on the ground before they land.
-Config.Beasts = { "Old Kaboom", "King Gloop", "Wind-Up Rex" }
-Config.BeastOrder = { "stomp", "breath", "stars" }
+Config.Beasts = { "Old Kaboom", "King Gloop" }
 Config.BeastRest = 3.5 -- seconds of ordinary biting between big moves
+-- Each beast has its own moves, in turn. shape: "circle" round itself, "fan" before it, "line" it runs
+-- along, "leap" onto someone, "ring" that is safe close to it, "rain" where people stand.
+-- wide: half the angle of a fan. across: half the width of a line. travel: seconds it is under way.
 Config.BeastMoves = {
-	stomp = { windup = 1.3, radius = 24, damage = 70, toPlayer = 35 },
-	breath = { windup = 1.4, radius = 50, wide = 0.5, damage = 90, toPlayer = 45 }, -- wide: half its angle
-	stars = { windup = 1.7, radius = 8, count = 6, damage = 90, toPlayer = 45 },
-}
+	["Old Kaboom"] = {
+		{ name = "stomp", shape = "circle", windup = 1.3, radius = 24, damage = 70, toPlayer = 35 },
+		{
+			name = "rush",
+			shape = "line",
+			windup = 1.3,
+			radius = 40,
+			across = 9,
+			travel = 0.6,
+			damage = 90,
+			toPlayer = 45,
+		},
+		{
+			name = "erupt",
+			shape = "rain",
+			windup = 1.7,
+			radius = 8,
+			count = 7,
+			damage = 90,
+			toPlayer = 45,
+		},
+		{
+			name = "breath",
+			shape = "fan",
+			windup = 1.4,
+			radius = 50,
+			wide = 0.5,
+			damage = 90,
+			toPlayer = 45,
+		},
+	},
+	["King Gloop"] = {
+		{
+			name = "leap",
+			shape = "leap",
+			windup = 1.6,
+			radius = 18,
+			reach = 38,
+			travel = 0.85,
+			damage = 90,
+			toPlayer = 45,
+		},
+		{
+			name = "ripple",
+			shape = "ring",
+			windup = 1.5,
+			radius = 36,
+			inner = 15,
+			damage = 70,
+			toPlayer = 35,
+		},
+		{
+			name = "spit",
+			shape = "rain",
+			windup = 1.5,
+			radius = 9,
+			count = 5,
+			damage = 90,
+			toPlayer = 45,
+		},
+	},
+} :: { [string]: { any } }
 
 -- After the first cage the guide goes quiet and this quest starts. Its reward buys one egg.
 Config.Quest = { upgrades = 2, camps = 2, reward = 150 }

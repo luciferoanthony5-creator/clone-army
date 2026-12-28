@@ -18,6 +18,8 @@ export type Unit = {
 	boss: boolean,
 	beast: string?, -- which of Config.Beasts
 	busy: number?, -- a beast stands still for its big move until then
+	-- a beast on its way during a big move: between two moments from one spot to another
+	slide: { x: number, z: number, toX: number, toZ: number, from: number, till: number }?,
 	nextMove: number?,
 	moves: number?,
 	scale: number,
@@ -278,6 +280,15 @@ end
 
 local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 	unit.cool -= dt
+	local slide = unit.slide
+	if slide then
+		local share = math.clamp((os.clock() - slide.from) / (slide.till - slide.from), 0, 1)
+		unit.x = slide.x + (slide.toX - slide.x) * share
+		unit.z = slide.z + (slide.toZ - slide.z) * share
+		if share == 1 then
+			unit.slide = nil
+		end
+	end
 	if unit.busy and os.clock() < unit.busy then
 		return
 	end

@@ -32,36 +32,59 @@ local function foes(unit: Army.Unit): { { x: number, z: number } }
 	return near
 end
 
-local function marksFor(unit: Army.Unit, name: string, x: number, z: number): { Rules.Mark }
-	local move = (Config.BeastMoves :: any)[name]
-	if name == "stomp" then
-		return { { x = unit.x, z = unit.z, r = move.radius } }
-	elseif name == "breath" then
-		local far = math.max(Army.distance(unit.x, unit.z, x, z), 0.1)
+-- How far a beast may go along a way without leaving its place.
+local ROOM = 40
+local function room(unit: Army.Unit, dx: number, dz: number, far: number): number
+	while
+		far > 0
+		and Army.distance(unit.x + dx * far, unit.z + dz * far, unit.camp.x, unit.camp.z) > ROOM
+	do
+		far -= 2
+	end
+	return math.max(far, 0)
+end
+
+-- Where a move lands, and where it takes the beast itself.
+local function marksFor(unit: Army.Unit, move: any, x: number, z: number): ({ Rules.Mark }, any)
+	local away = Army.distance(unit.x, unit.z, x, z)
+	local far = math.max(away, 0.1)
+	local dx, dz = (x - unit.x) / far, (z - unit.z) / far
+	if move.shape == "circle" or move.shape == "ring" then
+		return { { x = unit.x, z = unit.z, r = move.radius, inner = move.inner } }, nil
+	elseif move.shape == "fan" then
+		return {
+			{ x = unit.x, z = unit.z, r = move.radius, dx = dx, dz = dz, wide = move.wide },
+		},
+			nil
+	elseif move.shape == "line" then
+		local run = room(unit, dx, dz, move.radius)
 		return {
 			{
 				x = unit.x,
 				z = unit.z,
-				r = move.radius,
-				dx = (x - unit.x) / far,
-				dz = (z - unit.z) / far,
-				wide = move.wide,
+				r = run + 16, -- its head reaches past its feet
+				dx = dx,
+				dz = dz,
+				across = move.across,
 			},
-		}
+		}, { x = unit.x + dx * run, z = unit.z + dz * run }
+	elseif move.shape == "leap" then
+		local run = room(unit, dx, dz, math.min(away, move.reach))
+		local to = { x = unit.x + dx * run, z = unit.z + dz * run }
+		return { { x = to.x, z = to.z, r = move.radius } }, to
 	end
 	local marks, near = {}, foes(unit)
-	for _ = 1, math.min(move.count, #near) do -- stars fall where people stand
+	for _ = 1, math.min(move.count, #near) do -- it falls where people stand
 		local aim = table.remove(near, math.random(#near)) :: any
 		table.insert(marks, { x = aim.x, z = aim.z, r = move.radius })
 	end
-	return marks
+	return marks, nil
 end
 
-local function strike(unit: Army.Unit, name: string, marks: { Rules.Mark })
+local function strike(unit: Army.Unit, move: any, marks: { Rules.Mark })
 	if unit.dead then
 		return
 	end
-	local move = (Config.BeastMoves :: any)[name]
 	local function inside(x: number, z: number): boolean
 		for _, mark in marks do
 			if Rules.inMark(mark, x, z) then
@@ -92,21 +115,43 @@ Army.onBeastTurn = function(unit: Army.Unit, x: number, z: number): boolean
 		return false
 	end
 	unit.moves = (unit.moves or 0) + 1
-	local name = Config.BeastOrder[(unit.moves :: number - 1) % #Config.BeastOrder + 1]
-	local move = (Config.BeastMoves :: any)[name]
-	local marks = marksFor(unit, name, x, z)
-	unit.busy = now + move.windup + 0.5
+	local moves = Config.BeastMoves[unit.beast :: string]
+	local move = moves[(unit.moves :: number - 1) % #moves + 1]
+	local marks, to = marksFor(unit, move, x, z)
+	local start = 0 -- seconds until it sets off: a leap ends with the hit, a run starts with it
+	if to then
+		start = if move.shape == "leap" then move.windup - move.travel else move.windup - 0.1
+		unit.slide = {
+			x = unit.x,
+			z = unit.z,
+			toX = to.x,
+			toZ = to.z,
+			from = now + start,
+			till = now + start + move.travel,
+		}
+	end
+	unit.busy = now + math.max(move.windup + 0.5, start + (move.travel or 0) + 0.3)
 	unit.nextMove = now + move.windup + Config.BeastRest
 	Wire.get("Fx"):FireAllClients("Beast", {
 		id = unit.id,
-		move = name,
+		move = move.name,
 		marks = marks,
 		windup = move.windup,
+		travel = if to
+			then {
+				fromX = unit.x,
+				fromZ = unit.z,
+				x = to.x,
+				z = to.z,
+				start = start,
+				seconds = move.travel,
+			}
+			else nil,
 		name = if unit.moves == 1 then unit.beast else nil, -- its first move: introduce it
 		x = x,
 		z = z,
 	})
-	task.delay(move.windup, strike, unit, name, marks)
+	task.delay(move.windup, strike, unit, move, marks)
 	return true
 end
 

@@ -270,8 +270,18 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.inMark(fan, 0, 45) and Rules.inMark(fan, 10, 30))
 		check(not Rules.inMark(fan, 30, 30) and not Rules.inMark(fan, 0, -20))
 		check(not Rules.inMark(fan, 0, 51))
-		for _, name in Config.BeastOrder do
-			check((Config.BeastMoves :: any)[name], name)
+		local strip = { x = 0, z = 0, r = 40, dx = 1, dz = 0, across = 9 }
+		check(Rules.inMark(strip, 38, 8) and not Rules.inMark(strip, 38, 10))
+		check(not Rules.inMark(strip, -10, 0) and not Rules.inMark(strip, 41, 0))
+		local ring = { x = 0, z = 0, r = 36, inner = 15 }
+		check(Rules.inMark(ring, 20, 0) and not Rules.inMark(ring, 10, 0))
+		local seen = {}
+		for _, name in Config.Beasts do
+			check(#Config.BeastMoves[name] >= 3, name)
+			for _, move in Config.BeastMoves[name] do
+				check(not seen[move.name], "two bosses share " .. move.name)
+				seen[move.name] = true
+			end
 		end
 	end,
 	["the arrow uses the front gate"] = function()

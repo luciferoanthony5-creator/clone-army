@@ -30,18 +30,7 @@ local UP = Vector3.yAxis
 local LAND = Powers.Ult.windup
 local WIDE = Powers.Ult.radius
 
--- Runs `step` every frame with how far along it is, 0 to 1.
-local function during(seconds: number, step: (number) -> ())
-	local begun = os.clock()
-	local link: RBXScriptConnection
-	link = RunService.PreRender:Connect(function()
-		local share = math.min(1, (os.clock() - begun) / seconds)
-		step(share)
-		if share >= 1 then
-			link:Disconnect()
-		end
-	end)
-end
+local during = Vfx.during
 
 local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
@@ -644,23 +633,36 @@ local MOVES: { [string]: (Move) -> () } = {
 		local lasts = info.delay + info.times * info.every
 		circle(move.at, info.radius, move.look, lasts)
 		Sounds.play("MagicRing", move.at)
-		for each = 0, info.times - 1 do
-			task.delay(info.delay + each * info.every, function()
-				for _ = 1, 3 do
-					local angle, far = math.random() * 6.3, math.random() * info.radius
+		Vfx.rise(move.look, move.at, info.radius, 26, lasts)
+		for each = 1, info.times do
+			task.delay(info.delay + (each - 1) * info.every, function()
+				if each == info.times then -- the last one is the whole ring
+					Vfx.sun(move.look, move.at + UP * 3, info.radius, 20, 1.1)
+					Vfx.nova(move.look, move.at + UP * 2, info.radius * 1.2, 24)
+					landed(move.at, info.radius)
+					return
+				end
+				for bolt = 1, 3 do
+					local angle, far = math.random() * 6.3, math.sqrt(math.random()) * info.radius
 					local at = Ground.point(
 						move.at.X + math.cos(angle) * far,
 						move.at.Z + math.sin(angle) * far
 					)
 					local beam = Vfx.bar(
 						at,
-						at + UP * 22,
-						1.5,
-						if math.random() < 0.5 then move.look.hot else move.look.glow,
+						at + UP * 34,
+						2.2,
+						if bolt == 1
+							then WHITE
+							elseif bolt == 2 then move.look.hot
+							else move.look.glow,
 						0.35,
-						0.2
+						0.1
 					)
-					Vfx.tween(beam, 0.33, { Size = Vector3.new(0.05, 0.05, 22) })
+					Vfx.tween(beam, 0.33, { Size = Vector3.new(0.05, 0.05, 34) })
+					if bolt == 1 then
+						Vfx.sun(move.look, at + UP, 5.5, 7, 0.65)
+					end
 				end
 			end)
 		end
@@ -811,7 +813,7 @@ local ULTS: { [string]: Ult } = {
 		color = rgb(255, 214, 90),
 		calm = { rgb(14, 96, 84), rgb(150, 214, 90) },
 		hit = { rgb(255, 150, 30), rgb(255, 232, 110) },
-		view = { far = 66, aim = 24, high = 14 },
+		view = { far = 92, aim = 31, high = 14 },
 		run = function(s)
 			local giant = copyOf(s.user, Powers.Ult.length + 0.4, true)
 			local gear = giant and giant:FindFirstChild("Gear")
