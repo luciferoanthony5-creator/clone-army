@@ -20,5 +20,11 @@ Heard on a voice call, so single words may be off.
 - [ ] Wind-Up Rex: the owner may not want the wind-up theme.
 - [ ] Gift sounds: the owner chooses them later.
 
+### Map layout (said at the end of the call, not started)
+The look and style of the map are going in a great direction; only the layout should change.
+- [ ] Green fields as far as you can see instead of an island, with a world border.
+- [ ] All homes on one side, in the large green half, not in a circle round the map. Keep them as far apart as now, so the green part must grow.
+- [ ] Battle loops near the homes.
+
 ## Not tested yet
 Bosses, carrying a cage home, home upgrades, volume sliders, phone, gamepad.
