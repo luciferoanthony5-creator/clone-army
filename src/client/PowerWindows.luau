@@ -474,10 +474,10 @@ local function playNext()
 		task.wait(0.11)
 		whole.Rotation = (if beat % 2 == 0 then 1 else -1) * beat * 1.6
 		if beat % 3 == 1 then
-			Sounds.play("Click")
+			Sounds.play("BoxShake")
 		end
 	end
-	Sounds.play("Opened")
+	Sounds.play(if rarity.order > 2 then "BoxRare" else "BoxOpen")
 	TweenService
 		:Create(lid, TweenInfo.new(0.25), { Position = UDim2.fromOffset(60, -260), Rotation = 70 })
 		:Play()

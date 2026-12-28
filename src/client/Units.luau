@@ -420,6 +420,17 @@ local function lifted(view: View): number
 end
 
 -- The closest unit of the other side, for facing, arrows and the player's aim.
+function Units.bossNear(at: Vector3, within: number): boolean
+	for _, view in views do
+		if view.info.boss and view.info.owner == 0 and view.hp > 0 then
+			if (Vector3.new(view.x, at.Y, view.z) - at).Magnitude < within then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function Units.nearestFoe(x: number, z: number, within: number, mine: boolean): View?
 	local best, bestFar = nil, within
 	for _, view in views do
@@ -460,12 +471,14 @@ local function shoot(view: View, target: View)
 end
 
 -- A beast's big move, as the server sends it. `landed` gets where it hit.
+local ROAR = { ["Old Kaboom"] = "Kaboom", ["King Gloop"] = "Gloop", ["Wind-Up Rex"] = "Rex" }
 function Units.beastMove(data: any, landed: (Vector3) -> ())
 	local view = views[data.id]
 	if view and view.beast then
 		view.angle = math.atan2(-(data.x - view.x), -(data.z - view.z))
 		local at = CFrame.new(Ground.point(view.x, view.z)) * CFrame.Angles(0, view.angle, 0)
 		local eye = workspace.CurrentCamera.CFrame.Position
+		Sounds.play(ROAR[view.info.beast], at.Position)
 		Beasts.act(view.beast, at, data, (eye - at.Position).Magnitude < 130, function()
 			landed(at.Position)
 		end)

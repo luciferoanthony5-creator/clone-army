@@ -912,32 +912,36 @@ function Hud.film(on: boolean)
 	gui.Enabled = not on
 end
 
-function Hud.shout(words: string, color: Color3)
+-- The name of a finishing move: its icon on a tile in its own colour, then the words.
+function Hud.shout(words: string, color: Color3, icon: string)
 	local screen = new("ScreenGui", Players.LocalPlayer:WaitForChild("PlayerGui"), {
 		Name = "Shout",
 		IgnoreGuiInset = true,
 		ResetOnSpawn = false,
 		DisplayOrder = 20,
 	})
-	for _, y in { 0, 1 } do -- film bars
-		local bar = new("Frame", screen, {
-			BackgroundColor3 = Color3.new(),
-			AnchorPoint = Vector2.new(0, y),
-			Position = UDim2.fromScale(0, y),
-			Size = UDim2.fromScale(1, 0),
-		})
-		TweenService:Create(bar, TweenInfo.new(0.25), { Size = UDim2.fromScale(1, 0.09) }):Play()
-	end
-	local label = text(screen, words, {
+	local tall = math.clamp(workspace.CurrentCamera.ViewportSize.Y * 0.11, 44, 96)
+	local row = new("Frame", screen, {
+		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 0.89),
-		Size = UDim2.fromScale(0.8, 0.17),
-		TextColor3 = color,
+		Position = UDim2.fromScale(0.5, 0.94),
 	})
-	local stroke = label:FindFirstChildOfClass("UIStroke")
-	stroke.Thickness = 5
-	local scale = new("UIScale", label, { Scale = 2.6 })
-	TweenService:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local pair =
+		{ color:Lerp(Color3.new(1, 1, 1), 0.2), color:Lerp(Color3.new(0.3, 0.1, 0.5), 0.35) }
+	local tile = Theme.plate(row, pair, tall * 0.26, {
+		Size = UDim2.fromOffset(tall, tall),
+		Rotation = -6,
+	})
+	Theme.icon(tile.face, icon, tall * 0.66)
+	local label = Theme.label(row, words, tall * 0.92, {
+		TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(tall * 1.2, 0),
+	})
+	label:FindFirstChildOfClass("UIStroke").Thickness = math.max(3, tall * 0.06)
+	row.Size = UDim2.fromOffset(tall * 1.2 + Theme.width(label), tall)
+	local scale = new("UIScale", row, { Scale = 2.2 })
+	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	task.delay(2.75, screen.Destroy, screen)
 end
 

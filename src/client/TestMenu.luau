@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Wire = require(ReplicatedStorage.Shared.Wire)
+local SoundBoard = require(script.Parent.SoundBoard)
 local Theme = require(script.Parent.Theme)
 
 local TestMenu = {}
@@ -28,6 +29,7 @@ local help: any
 local GROUPS: { any } = {
 	{
 		"Quick start",
+		{ "Sound board", "@sounds" },
 		{ "Give me EVERYTHING", "give all" },
 		{ "+10,000 coins", "coins 10000" },
 		{ "Unlock everything", "unlock" },
@@ -127,13 +129,17 @@ function TestMenu.start()
 		for index = 2, #group do
 			local each = group[index]
 			local slot = new("Frame", grid, { BackgroundTransparency = 1, LayoutOrder = index })
-			local usual = if order == 1 and index == 2 then Theme.Pair.Gold else pair
+			local usual = if order == 1 and index == 3 then Theme.Pair.Gold else pair
 			local _, plate = Theme.candy(slot, usual, 14, {
 				Name = each[2],
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromScale(1, 1),
 			}, function()
+				if each[2] == "@sounds" then
+					SoundBoard.toggle()
+					return
+				end
 				Wire.get("Act"):FireServer("Test", each[2])
 				if each[3] then
 					window.toggle(false)

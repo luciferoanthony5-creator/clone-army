@@ -336,7 +336,9 @@ function Theme.button(
 		end)
 	end
 	made.Activated:Connect(function()
-		Sounds.play("Click")
+		if not made:GetAttribute("Quiet") then
+			Sounds.play("Click")
+		end
 		run()
 	end)
 	return made
@@ -506,6 +508,9 @@ function Theme.window(
 			open.toggle(false)
 		end
 		gui.Enabled = show
+		if show then
+			Sounds.play("Window")
+		end
 		open = if show then window else nil
 		Theme.onWindow(show)
 		TweenService:Create(blur, TweenInfo.new(0.2), { Size = if show then 16 else 0 }):Play()

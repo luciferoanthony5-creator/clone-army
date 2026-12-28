@@ -2,6 +2,7 @@
 //   node scripts/steps.js "play" "wait 6000" "shot hud" "key G" "client return 1" "sheet all hud moves"
 // play | stop | wait <ms> | key <KeyCode> [hold ms] | log [lines] | test <tester command>
 // client/server/edit <luau code, or @file> | shot <name> [x,y,z lx,ly,lz]
+// record <name> <seconds> [client code]   films the game view of a maximised Studio (15 pictures a second, 2560 px screen) while the code runs
 // sheet <name> <shot names...>   puts shots together in one picture. Pictures go to $TEMP/clone-shots.
 const { spawn, execFileSync } = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const dir = path.join(os.tmpdir(), "clone-shots");
@@ -34,6 +35,17 @@ const STEP = {
 		const image = (r.result?.content || []).find((c) => c.type === "image");
 		if (!image) return "no picture: " + text(r);
 		fs.writeFileSync(path.join(dir, name + ".png"), Buffer.from(image.data, "base64"));
+	},
+	record: async (a) => {
+		const [name, seconds, ...code] = a.split(" ");
+		const file = path.join(dir, name + ".mp4");
+		const film = spawn("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "ddagrab=framerate=15:draw_mouse=0:offset_y=250:video_size=2560x1090,hwdownload,format=bgra", "-t", seconds, "-vf", "scale=1280:-2", "-r", "15", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", file], { stdio: ["ignore", "ignore", "pipe"] });
+		let wrong = ""; film.stderr.on("data", (d) => { wrong += d; });
+		const done = new Promise((r) => film.on("exit", r));
+		await sleep(500);
+		if (code.length) await lua("Client", code.join(" "));
+		await done;
+		return wrong || file;
 	},
 	sheet: (a) => {
 		const [name, ...shots] = a.split(" ");

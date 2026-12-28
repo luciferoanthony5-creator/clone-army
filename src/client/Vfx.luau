@@ -212,6 +212,61 @@ function Vfx.slash(
 	end
 end
 
+-- One sharp sliver of light, thin at both ends.
+function Vfx.sliver(at: CFrame, size: Vector3, color: Color3, seconds: number): Part
+	local made = Vfx.effect("Part", size, at, color, seconds)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = made
+	return made
+end
+
+-- A star of slivers that snaps open from one point, hangs there, then thins out.
+function Vfx.nova(look: Look, at: Vector3, reach: number, count: number)
+	for index = 1, count do
+		local turn = index * 2.4 + math.random() * 0.4
+		local lift = -0.08 + 1.05 * ((index * 0.618) % 1)
+		local flat = math.sqrt(math.max(0, 1 - lift * lift))
+		local way = Vector3.new(math.cos(turn) * flat, lift, math.sin(turn) * flat).Unit
+		local long = reach * (0.45 + math.random() * 0.6)
+		local thick = 0.5 + math.random() * 1.1
+		-- mostly the deep colour: neon this bright turns pale by itself
+		local color = if index % 7 == 0
+			then Color3.new(1, 1, 1)
+			elseif index % 7 < 5 then look.glow
+			else look.hot
+		local made = Vfx.sliver(CFrame.lookAlong(at, way), Vector3.one * 0.5, color, 0.95)
+		Vfx.tween(made, 0.1, {
+			Size = Vector3.new(thick, thick, long),
+			CFrame = CFrame.lookAlong(at + way * long * 0.7, way),
+		})
+		task.delay(0.14 + math.random() * 0.12, Vfx.tween, made, 0.65, {
+			Size = Vector3.new(0.04, 0.04, long * 0.55),
+			CFrame = CFrame.lookAlong(at + way * long * 1.15, way),
+		})
+	end
+end
+
+-- Thin lines of light that shoot up from the ground while something gathers.
+function Vfx.rise(look: Look, at: Vector3, reach: number, count: number, seconds: number)
+	for index = 1, count do
+		task.delay(index / count * seconds, function()
+			local turn, far = math.random() * 6.3, reach * (0.35 + math.random() * 0.65)
+			local foot = Ground.point(at.X + math.cos(turn) * far, at.Z + math.sin(turn) * far, 2)
+			local made = Vfx.sliver(
+				CFrame.lookAlong(foot, Vector3.yAxis, Vector3.xAxis),
+				Vector3.new(0.3, 0.3, 1),
+				if index % 3 == 0 then look.glow else look.hot,
+				0.5
+			)
+			Vfx.tween(made, 0.48, {
+				Size = Vector3.new(0.12, 0.12, 10 + math.random() * 8),
+				CFrame = made.CFrame + Vector3.yAxis * (16 + math.random() * 12),
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end)
+	end
+end
+
 function Vfx.ball(
 	at: Vector3,
 	wide: number,

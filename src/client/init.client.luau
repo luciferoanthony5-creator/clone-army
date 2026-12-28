@@ -17,6 +17,7 @@ local Battle = require(script.Battle)
 local Hud = require(script.Hud)
 local PowerWindows = require(script.PowerWindows)
 local Show = require(script.Show)
+local SoundBoard = require(script.SoundBoard)
 local Sounds = require(script.Sounds)
 local TestMenu = require(script.TestMenu)
 local Units = require(script.Units)
@@ -25,6 +26,7 @@ local player = Players.LocalPlayer
 local act = Wire.get("Act")
 local state: any = nil
 local shake = 0
+local filming = false -- a finishing move has the camera
 local YELLOW = Color3.fromRGB(255, 215, 70)
 local RED = Color3.fromRGB(255, 80, 80)
 local GREEN = Color3.fromRGB(110, 235, 120)
@@ -99,7 +101,9 @@ local function swing()
 	local way, foe = aimAt(root, attack.range + 5)
 	arms(human, 0.7 / attack.cooldown)
 	Show.attack(style, root, way, sizeOf(), foe and Ground.point(foe.x, foe.z, 3))
-	Sounds.play("Swing")
+	Sounds.play(
+		if style == "Giant" then "GiantSwing" elseif style == "Wizard" then "WizardShot" else "Swing"
+	)
 	act:FireServer("Swing", way)
 end
 
@@ -162,7 +166,7 @@ local function press(slot: string)
 			else (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
 		rush(root, way, Powers.Dash.speed, Powers.Dash.seconds)
 		Units.puff(root.Position - Vector3.new(0, 2, 0), Color3.fromRGB(150, 245, 240), 7, 1.3)
-		Sounds.play("Swing")
+		Sounds.play("Dash")
 		Battle.used(slot, if quick then 0 else Powers.Dash.cooldown)
 		return
 	end
@@ -213,8 +217,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		PowerWindows.toggleBoxes()
 	elseif input.KeyCode == Enum.KeyCode.T and Config.isTest() then
 		TestMenu.toggle()
-	elseif input.KeyCode == Enum.KeyCode.B and RunService:IsStudio() then
-		(require(script.SoundBoard) :: any)()
+	elseif input.KeyCode == Enum.KeyCode.B and Config.isTest() then
+		SoundBoard.toggle()
 	elseif
 		input.UserInputType == Enum.UserInputType.MouseButton1
 		or input.KeyCode == Enum.KeyCode.ButtonR2
@@ -389,7 +393,7 @@ local FX: { [string]: (any) -> () } = {
 	TestHelp = TestMenu.help,
 	Picked = function(name)
 		Hud.say(name .. "!", GREEN)
-		Sounds.play("Upgraded")
+		Sounds.play("Style")
 	end,
 	Upgraded = function(name)
 		Hud.say((Config.Upgrades :: any)[name].name .. "!", GREEN)
@@ -419,8 +423,7 @@ local FX: { [string]: (any) -> () } = {
 			local root = rootPart()
 			local far = if root then (root.Position - at).Magnitude else math.huge
 			shake = math.max(shake, math.clamp(1.6 - far / 80, 0, 1.3))
-			Sounds.play("KnockedOut", at)
-			Sounds.play("Hit", at)
+			Sounds.play("BossSlam", at)
 		end)
 	end,
 	Kill = function(data)
@@ -482,7 +485,10 @@ Wire.get("Fx").OnClientEvent:Connect(function(name: string, data: any)
 	end
 end)
 
-Show.film = Hud.film
+Show.film = function(on)
+	filming = on
+	Hud.film(on)
+end
 Show.shout = Hud.shout
 Show.shake = function(amount)
 	shake = math.max(shake, amount)
@@ -526,7 +532,12 @@ task.spawn(function()
 			if not target or not shown or (target - shown).Magnitude > 150 then
 				shown = target
 			end
-			Sounds.music(if homeDistance(root) > 75 then "Battle" else "Home")
+			Sounds.music(
+				if Units.bossNear(root.Position, 110)
+					then "Boss"
+					elseif homeDistance(root) > 75 then "Battle"
+					else "Home"
+			)
 		end
 	end
 end)
@@ -539,9 +550,13 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 		beam.Attachment0 = root:FindFirstChild("RootAttachment") :: Attachment?
 			or root:FindFirstChildOfClass("Attachment")
 	end
-	beam.Enabled = target ~= nil and root ~= nil
+	beam.Enabled = target ~= nil and root ~= nil and not filming
 	local close = target and root and (target - root.Position).Magnitude < 26
-	marker.Transparency = if target and not (close and state.goal == "camp") then 0 else 1
+	marker.Transparency = if target
+			and not filming
+			and not (close and state.goal == "camp")
+		then 0
+		else 1
 	if target and shown then
 		shown = shown:Lerp(target, 1 - math.exp(-dt * 7)) -- glides from spot to spot
 		marker.CFrame = CFrame.new(

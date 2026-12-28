@@ -78,6 +78,10 @@ through one. Players run faster on open roads. `scripts/layout.py` draws the pla
 - **A finishing move is charged slowly by playing, never by waiting** (owner, 2026-12-27): hits, moves,
   beaten guards, beaten camps and cages carried home. One camp gives a quarter to a half. The charge
   is saved. Numbers: `Powers.Gain`.
+- A finishing film (feel taken from the owner's reel of seven ultimates, 2026-12-27; the ideas are our
+  own): the world turns into one glowing two-colour sky, the hero has a white outline and stays in the
+  picture, the hit is one blink of negative colours, a star of slivers and a second sky. No blink for
+  players who ask their device for less motion.
 - Loot boxes cost coins, never Robux (owner). The odds are shown, and a new one is certain within five.
 - Attack buttons use the "VIP" look (owner's pick).
 
@@ -86,6 +90,17 @@ through one. Players run faster on open roads. `scripts/layout.py` draws the pla
 No large black rectangles: a window has no box, its pieces float over the blurred game, each shaped
 like what it is. Loot boxes is a gift with its prizes over it, moves are hero cards and medals, the
 army is clone badges, the test tools are a clipboard. Arcs are concentric (`Theme.plate`).
+
+## Sound (2026-12-27)
+
+Every attack, move, finishing move, boss and action has its own sound; home, island and boss each have
+their own music. The sound board (B, or the Test window) has four pads for each: a tap plays it and the
+game uses it at once. The owner has not chosen yet; option 1 is what plays now. Lists:
+`src/shared/SoundList.luau`, licensed libraries only.
+
+## Weapons and stands (waiting for the owner's choice)
+
+Designs in `options/gear-*.png`, drawn by `art/gear.py`. The game still has the plain block versions.
 
 ## Test version
 

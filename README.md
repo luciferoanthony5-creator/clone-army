@@ -5,7 +5,7 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 
 | Folder | What is in it |
 | --- | --- |
-| `src/shared` | `Config` (every number and sound), `Powers` (styles, moves, finishing moves, boxes), `Island` (written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
+| `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Powers` (styles, moves, finishing moves, boxes), `Island` (written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
 | `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Tester` (test commands), `Valley` (homes, camps, signs, scenery), `Land` (the shape of the island),  `Data` (saves), `Tests` |
 | `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves and boxes), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
 | `art` | Blender scripts for the design sheets and home scene, and the UI mockups (`ui/shots.js`); all draw into `options/` |
@@ -26,6 +26,7 @@ Studio that has it open.
     blender --background --factory-startup --python art/thumbnail.py -- thumbnail   (or icon) the store pictures, into options/
     node scripts/test.js      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode (tour.luau tries everything a tester can, bosses.luau fights the bosses)
+    node scripts/steps.js … "record ults 34 @scripts/ults.luau"   films all finishing moves; with a simulated phone the whole picture is seen
     blender --background --factory-startup --python art/maps.py -- rings       map ideas (also steps, islands), into options/.map
     blender --background --factory-startup --python art/styles.py -- sword     fighting style ideas, into options/.map
     node scripts/check.mjs                      format and lint
@@ -35,7 +36,8 @@ Studio that has it open.
 place; `--rebuild-map` replaces the map and the terrain, including edits made in Studio;
 follow it with `--dress`.
 
-In Play mode in Studio, **B** opens the sound board.
+In a test version, **B** opens the sound board: four choices for every sound and song.
+`art/gear.py` draws the weapon and stand designs into `options/`.
 
 ## A version for playtesters
 
