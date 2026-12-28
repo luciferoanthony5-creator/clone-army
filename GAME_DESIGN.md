@@ -95,7 +95,7 @@ army is clone badges, the test tools are a clipboard. Arcs are concentric (`Them
 
 Every attack, move, finishing move, boss and action has its own sound; home, island and boss each have
 their own music. The sound board (B, or the Test window) has four pads for each: a tap plays it and the
-game uses it at once. The owner has not chosen yet; option 1 is what plays now. Lists:
+game uses it at once. The owner's picks are option 1, which is what plays now; gift sounds are still to be chosen. Lists:
 `src/shared/SoundList.luau`, licensed libraries only.
 
 ## Weapons and stands (waiting for the owner's choice)
@@ -105,14 +105,8 @@ Designs in `options/gear-*.png`, drawn by `art/gear.py`. The game still has the 
 ## Test version
 
 Studio, and every place other than the live one, has a Test window (T) and chat commands (/commands)
-that reach every fight, move, box, cage and boss. It keeps its own saves. The live game has none of it.
-
-## Look (owner, 2026-12-28)
-
-Rugged, textured and detailed, never toy-like. No creature or tree built of plain balls and ovals. The
-owner likes Old Kaboom and King Gloop. `Rugged.luau` gives every surface of the map a real material
-(`node scripts/studio-sync.js --rugged`); models are drawn by `art/picks.py` and chosen by the owner on
-`options/picks/index.html` before they are built.
+that reach every fight, move, cage and boss. It keeps its own saves. In the live game only the owner and
+`Config.Testers` see it.
 
 ## Decided for the next steps
 

@@ -17,7 +17,7 @@ configuration (`selene.toml` `exclude`, `.styluaignore`), not by changes to the 
 | Vendored | 2026-11-13 |
 | Modifications | None. The file is byte-identical to the upstream commit. |
 
-Used only by `src/server/PlayerData.luau`. Behaviour relied on, confirmed from the source
+Used only by `src/server/Data.luau`. Behaviour relied on, confirmed from the source
 at this commit:
 
 - `ProfileStore.New(name, template)`; `store:StartSessionAsync(key, { Cancel = fn })` returns a
@@ -27,7 +27,6 @@ at this commit:
   `ProfileStore.OnError`, `ProfileStore.IsClosing`. The module registers its own `BindToClose`
   that saves and releases every active profile.
 - In Studio the module probes DataStore access. Without API access it keeps everything in
-  memory. With API access it writes to live keys, so `PlayerData` uses `store.Mock`
-  (in-memory, isolated from the real store) in Studio unless live data is explicitly requested,
-  and then under a separate Studio-only store name.
+  memory. With API access it writes to live keys, so `Data` uses `store.Mock`
+  (in-memory, isolated from the real store) in Studio.
 - `store.Mock:StartSessionAsync` does not forward the params table, so `Cancel` is ignored there.

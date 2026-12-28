@@ -22,7 +22,7 @@ Heard on a voice call, so single words may be off.
 - [x] Wind-Up Rex is gone; Bonejaw, a horned tyrant of bone and basalt, takes his place.
 - [ ] Gift sounds: the owner chooses them later.
 
-### Said while playing, 2026-12-28 (nothing of this is live until the owner says "publish")
+### Said while playing, 2026-12-28 (not live yet; publishing does not wait for the owner's word)
 - [x] The sword follows its slash; Dash Cut goes back and forth through one enemy; no raised hands.
 - [x] The arrow no longer stops at the base entrance.
 - [x] After the first cage: a quest, its reward buys an egg, the guide comes back for that egg, then stays quiet. Level 2 camps are harder.
