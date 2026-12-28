@@ -17,8 +17,8 @@ Long goals: five camp levels, Archer and Tank unlocks, five mutations, the beast
 - Clones are copies of the player's avatar.
 - A clone fights or works. Workers earn coins but are not there to protect you.
 - Raids are walked in the shared world, and the prize is carried home by hand.
-- Clones are never lost in battle: they are back after ten seconds.
-- One mutation per clone, one visible multiplier (income, health, damage; never speed), no hidden rolls.
+- Clones beaten in battle are back after ten seconds.
+- One mutation per clone, one visible multiplier (income, health or damage; speed stays the same), no hidden rolls.
 
 ## Left out of this first version
 
@@ -37,8 +37,8 @@ the boss. Each style is a function in `STYLES` in `Valley.luau`, chosen by `styl
 Units ignore walls, so every style has a door at the back for the chasers and an open front, and the
 floor arrow leads through that front.
 
-Clones are exact copies of the avatar; guards are shadow copies. Cosmetics change looks only, never
-strength. Each machine is one builder in `Valley.luau` that must provide `Tray` and `Out`; each pod
+Clones are exact copies of the avatar; guards are shadow copies. Cosmetics change looks; strength
+stays the same. Each machine is one builder in `Valley.luau` that provides `Tray` and `Out`; each pod
 is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets: `options/`.
 
 ## Why this loop
@@ -51,7 +51,7 @@ is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets
 - "Here's Why Roblox Games Blow Up" (AlvinBlox): explainable in one sentence, fun at once, a reason
   to come back. <https://www.youtube.com/watch?v=Y93DRfB-Deo>
 - "How to Improve Your Roblox Game Stats FAST" (Tizzy RBLX): every action needs a sound and a visual
-  answer; show, don't tell. <https://www.youtube.com/watch?v=HFcegpPPvpI>
+  answer; show rather than tell. <https://www.youtube.com/watch?v=HFcegpPPvpI>
 - "Command an Army pro guide" (Chrisu): new players stand and watch their units. So the player
   fights, and is the only one who can carry. <https://www.youtube.com/watch?v=fyT3Dj2yK0o>
 - "Spending $100,000 for biggest clone army" (MongoBlox): the fun parts of an existing clone tycoon
@@ -63,9 +63,9 @@ is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets
 ## The island
 
 The owner picked "One island, danger in the middle", then asked for it to be bigger, like an open
-world: irregular loops that do not share a centre instead of rings, and scattered camps (2026-12-27).
+world: irregular loops with separate centres instead of rings, and scattered camps (2026-12-27).
 Eight homes stand on the outer meadow; woods and canyon, then snow, then the crater with the boss lie
-further in. Mountain loops are too steep to climb, so the passes matter, and the arrow always leads
+further in. Mountain loops are too steep to climb, so the passes matter, and the arrow leads
 through one. Players run faster on open roads. `scripts/layout.py` draws the plan into
 `src/shared/Island.luau`. The look is bright and storybook, not realistic.
 
@@ -75,20 +75,20 @@ through one. Players run faster on open roads. `scripts/layout.py` draws the pla
   Wizard (level 3 camp; fights from far). Each has two moves; everybody has a dash.
 - Finishing moves: one comes with each style, and Black Sun is the prize for beating the crater. All hit equally hard;
   a rarer one is a better show, not a stronger one. Each has its own short film.
-- **A finishing move is charged slowly by playing, never by waiting** (owner, 2026-12-27): hits, moves,
+- **A finishing move is charged slowly, by playing rather than waiting** (owner, 2026-12-27): hits, moves,
   beaten guards, beaten camps and cages carried home. One camp gives a quarter to a half. The charge
   is saved. Numbers: `Powers.Gain`.
 - A finishing film (feel taken from the owner's reel of seven ultimates, 2026-12-27; the ideas are our
   own): the world turns into one glowing two-colour sky, the hero has a white outline and stays in the
   picture, the hit is one blink of negative colours, a star of slivers and a second sky. No blink for
   players who ask their device for less motion.
-- There are no loot boxes. Eggs hold clones, cost coins, never Robux (owner), and show their odds.
+- There are no loot boxes. Eggs hold clones, cost coins rather than Robux (owner), and show their odds.
 - Attack buttons use the "VIP" look (owner's pick).
 
 ## Screens (owner, 2026-12-27)
 
-No large black rectangles: a window has no box, its pieces float over the blurred game, each shaped
-like what it is. Moves are hero cards and medals, the
+Windows are open instead of large black rectangles: their pieces float over the blurred game, each
+shaped like what it is. Moves are hero cards and medals, the
 army is clone badges, the test tools are a clipboard. Arcs are concentric (`Theme.plate`).
 
 ## Sound (2026-12-27)
@@ -118,7 +118,7 @@ owner likes Old Kaboom and King Gloop. `Rugged.luau` gives every surface of the 
 
 - Players can fight each other everywhere except at home. (Suggested, not decided by the owner: new
   players are protected at first, and the game pays the winner, so nobody loses coins.)
-- The crater bosses are our own designs; the owner's reels are for feel only, never to be copied (owner,
-  2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
+- The crater bosses are our own designs; the owner's reels give the feel, and the designs stay
+  original (owner, 2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
   clones) and Bonejaw (a horned tyrant in bone and basalt) take turns. No two share an attack; each is
   marked on the ground before it lands (`Config.BeastMoves`).

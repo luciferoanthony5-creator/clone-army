@@ -11,7 +11,7 @@ Heard on a voice call, so single words may be off.
 
 ## Still to do
 - [ ] Every finishing move: a bigger, more intense build-up.
-- [ ] The player's body must move in the finishing moves too (Giant You above all). Done for the six moves on Q and E.
+- [ ] The player's body moves in the finishing moves too (Giant You above all). Done for the six moves on Q and E.
 - [x] Dash Cut: sword held up to charge, dash through the enemy, then many cuts appear on the enemy (shing, shing, shing).
 - [ ] The passes of Dash Cut and the swing need the owner's eye in motion; Claude only measured them and saw still pictures.
 - [ ] Sky Cut: many separate sword sounds, one after the other.
@@ -42,7 +42,7 @@ Heard on a voice call, so single words may be off.
 ### Map layout (said at the end of the call, not started)
 The look and style of the map are going in a great direction; only the layout should change.
 - [ ] Green fields as far as you can see instead of an island, with a world border.
-- [ ] All homes on one side, in the large green half, not in a circle round the map. Keep them as far apart as now, so the green part must grow.
+- [ ] All homes on one side, in the large green half, not in a circle round the map. Keep them as far apart as now, so the green part grows.
 - [ ] Battle loops near the homes.
 - [ ] A main place near all homes with the shop and the egg shop; players cannot fight each other there.
 
