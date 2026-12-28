@@ -14,6 +14,7 @@ local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Battle = require(script.Battle)
+local Body = require(script.Body)
 local Hud = require(script.Hud)
 local PowerWindows = require(script.PowerWindows)
 local Show = require(script.Show)
@@ -174,9 +175,10 @@ local function press(slot: string)
 	local move = Powers.Moves[Powers.Styles[style].moves[index]]
 	local way, foe = aimAt(root, move.reach or 40)
 	act:FireServer("Move", index, way, pointed(root, way, foe, move.reach or 40))
-	arms(human, 1.4)
+	Body.move(root.Parent :: Model, Powers.Styles[style].moves[index])
 	if move.shape == "line" then
-		rush(root, way, move.long / 0.2, 0.2)
+		rush(root, way, 0, move.charge) -- stands and gathers, then is through them
+		task.delay(move.charge, rush, root, way, move.long / 0.2, 0.2)
 	end
 	Battle.used(slot, if quick then 0 else move.cooldown)
 end

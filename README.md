@@ -7,7 +7,7 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 | --- | --- |
 | `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Powers` (styles, moves, finishing moves, boxes), `Island` (written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
 | `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Tester` (test commands), `Valley` (homes, camps, signs, scenery), `Land` (the shape of the island),  `Data` (saves), `Tests` |
-| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves and boxes), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
+| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves in an attack), `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves and boxes), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
 | `art` | Blender scripts for the design sheets and home scene, and the UI mockups (`ui/shots.js`); all draw into `options/` |
 | `scripts` | Studio tools |
 

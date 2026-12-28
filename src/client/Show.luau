@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Powers = require(ReplicatedStorage.Shared.Powers)
+local Body = require(script.Parent.Body)
 local Sounds = require(script.Parent.Sounds)
 local Units = require(script.Parent.Units)
 local Vfx = require(script.Parent.Vfx)
@@ -406,33 +407,105 @@ local function circle(at: Vector3, reach: number, look: Vfx.Look, seconds: numbe
 	end
 end
 
+-- The dark spot under something that falls: it grows, so the blow is felt before it lands.
+local function shadow(at: Vector3, reach: number, seconds: number)
+	local spot = Vfx.effect(
+		"Part",
+		Vector3.new(0.15, 1, 1),
+		CFrame.new(Ground.point(at.X, at.Z, 0.35)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color3.new(),
+		seconds + 0.05,
+		0.85
+	)
+	spot.Shape = Enum.PartType.Cylinder
+	spot.Material = Enum.Material.SmoothPlastic
+	Vfx.tween(
+		spot,
+		seconds,
+		{ Size = Vector3.new(0.15, reach * 2, reach * 2), Transparency = 0.35 },
+		Enum.EasingStyle.Quad,
+		Enum.EasingDirection.In
+	)
+end
+
+-- What every heavy landing does to the place: a ring of dust, and everyone near is thrown up.
+local function landed(at: Vector3, reach: number)
+	dust(at, reach, 18)
+	Units.hop(at, reach * 3, 5)
+end
+
 local MOVES: { [string]: (Move) -> () } = {
+	-- Held high, gone, and only then the cuts open on everyone he went through, faster and faster.
 	DashCut = function(move)
-		local long = move.info.long
-		local low, high = move.from + UP * 3, move.from + move.way * long + UP * 3
-		for index, lane in { 0, -2.6, 2.6 } do
-			local side = move.way:Cross(UP) * lane
-			local bar = Vfx.bar(
-				low + side,
-				high + side,
-				if index == 1 then 1.2 else 0.4,
-				if index == 1 then WHITE else move.look.glow,
-				0.45
-			)
-			Vfx.tween(
-				bar,
-				0.42,
-				{ Size = bar.Size * Vector3.new(0.05, 0.05, 1.1), Transparency = 0.6 }
-			)
+		local info, pink = move.info, move.look.glow
+		local root = Show.rootOf(info.user)
+		local chest = move.from + UP * 3
+		for index = 1, 10 do -- light runs up into the raised blade
+			task.delay(index / 10 * info.charge * 0.7, function()
+				local angle = math.random() * 6.3
+				local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 6
+				local tip = (if root then root.Position else chest) + UP * 6
+				local bit = Vfx.sliver(
+					CFrame.lookAt(chest + out, tip),
+					Vector3.new(0.25, 0.25, 2.5),
+					if index % 3 == 0 then WHITE else pink,
+					0.2
+				)
+				Vfx.tween(bit, 0.18, { CFrame = bit.CFrame.Rotation + tip })
+			end)
 		end
-		Vfx.petals(
-			move.from + move.way * long / 2 - UP * 2,
-			12,
-			16,
-			{ move.look.hot, move.look.glow, WHITE },
-			0.9
-		)
-		Sounds.play("DashCut", move.from)
+		task.delay(info.charge, function()
+			for index, lane in { 0, -1.8, 1.8 } do
+				local side = move.way:Cross(UP) * lane
+				local bar = Vfx.bar(
+					chest + side,
+					chest + side + move.way * info.long,
+					if index == 1 then 0.7 else 0.2,
+					if index == 1 then WHITE else pink,
+					0.5
+				)
+				Vfx.tween(bar, 0.45, { Size = bar.Size * Vector3.new(0.05, 0.05, 1.1) })
+			end
+			dust(move.from, 7, 6)
+			Sounds.play("DashCut", move.from)
+		end)
+		for cut = 1, info.times do
+			task.delay(info.delay + (cut - 1) * info.every, function()
+				local last = cut == info.times
+				for index, foe in Units.along(move.from, move.way, info.long, info.radius) do
+					if index > 6 then
+						break
+					end
+					local big = if foe.info.boss then 2.6 else 1
+					local at = Ground.point(foe.x, foe.z, if foe.info.boss then 11 else 3)
+					if foe.info.boss then -- on its skin, not inside it
+						at += (workspace.CurrentCamera.CFrame.Position - at).Unit * 17
+					end
+					local turn = cut * 2.4 + index -- each cut crosses the one before
+					local way =
+						Vector3.new(math.cos(turn), math.sin(turn * 1.7) * 0.7, math.sin(turn)).Unit
+					local long = (if last then 17 else 9 + cut) * big
+					local line = Vfx.sliver(
+						CFrame.lookAlong(at - way * long * 0.4, way),
+						Vector3.new(0.5, 0.5, 1),
+						if last or cut % 2 == 0 then WHITE else pink,
+						0.3
+					)
+					Vfx.tween(line, 0.07, {
+						Size = Vector3.new(if last then 0.9 else 0.45, 0.45, long / big) * big,
+						CFrame = CFrame.lookAlong(at, way),
+					})
+					task.delay(0.1, Vfx.tween, line, 0.18, { Size = Vector3.new(0.04, 0.04, long) })
+					if last then
+						Vfx.streaks(move.look, at, 7, 6)
+					end
+				end
+				Sounds.play("CutStorm", move.from + move.way * info.long * 0.5)
+				if last and info.user == Players.LocalPlayer.UserId then
+					Show.shake(0.6)
+				end
+			end)
+		end
 	end,
 	CutStorm = function(move)
 		for each = 0, 7 do
@@ -460,26 +533,41 @@ local MOVES: { [string]: (Move) -> () } = {
 		task.delay(move.info.delay, function()
 			local reach = move.info.radius * move.size
 			Vfx.burst(move.look, move.from, reach, 14)
-			dust(move.from, reach, 10)
+			landed(move.from, reach)
 			Sounds.play("Stomp", move.from)
 		end)
 	end,
 	BigFist = function(move)
-		local reach = move.info.radius * move.size
-		local over = CFrame.lookAlong(move.at + UP * 34, -UP, move.way)
-		local parts = fist(over, reach * 1.1, 0.95)
-		for _, part in parts do
-			Vfx.tween(
-				part,
-				move.info.delay,
-				{ CFrame = part.CFrame - UP * (34 - reach * 0.5) },
-				Enum.EasingStyle.Quad,
-				Enum.EasingDirection.In
-			)
+		local reach, fall = move.info.radius * move.size, move.info.delay
+		local low = reach * 0.5
+		local over = CFrame.lookAlong(move.at, -UP, move.way)
+		shadow(move.at, reach, fall)
+		local parts = fist(over + UP * 46, reach * 1.1, fall + 1.15)
+		local rest: { { part: BasePart, at: CFrame, size: Vector3 } } = {}
+		for index, part in parts do
+			rest[index] = { part = part, at = part.CFrame - UP * (46 - low), size = part.Size }
 		end
-		task.delay(move.info.delay, function()
+		during(fall + 1.1, function(share)
+			local now = share * (fall + 1.1)
+			local up, press = 0, 0
+			if now < fall then -- slow at the top, fastest at the ground
+				up = (46 - low) * (1 - (now / fall) ^ 3)
+			else
+				local after = now - fall
+				press = 0.18 * math.exp(-after * 9) -- flat for a moment
+				up = -low * 1.6 * smooth((after - 0.6) / 0.5) -- stays, then sinks away
+			end
+			for _, each in rest do
+				local off = each.at.Position - move.at
+				off = Vector3.new(off.X * (1 + press), off.Y * (1 - press), off.Z * (1 + press))
+				each.part.CFrame = each.at.Rotation + move.at + off + UP * up
+				-- the model lies on its knuckles: its own Z is what points down
+				each.part.Size = each.size * Vector3.new(1 + press, 1 + press, 1 - press)
+			end
+		end)
+		task.delay(fall, function()
 			Vfx.burst(move.look, move.at, reach * 1.1, 16)
-			dust(move.at, reach, 8)
+			landed(move.at, reach * 1.2)
 			Sounds.play("BigFist", move.at)
 		end)
 	end,
@@ -678,6 +766,7 @@ local ULTS: { [string]: Ult } = {
 				gear:Destroy()
 			end
 			dust(s.from, 16, 10)
+			task.delay(1.35, shadow, s.at, WIDE * 0.6, LAND - 1.35)
 			if giant then
 				if s.mine then
 					shine(giant, Powers.Ult.length)
@@ -701,7 +790,7 @@ local ULTS: { [string]: Ult } = {
 			Sounds.play("GiantYou", if s.mine then nil else s.from)
 			task.delay(LAND, function()
 				bang(s, { hot = rgb(255, 232, 150), glow = rgb(120, 214, 90) }, 34, "GiantYouHit")
-				dust(s.at, WIDE, 16)
+				landed(s.at, WIDE)
 			end)
 		end,
 	},
@@ -1282,8 +1371,14 @@ function Show.move(data: any)
 		look = { hot = info.colors[1]:Lerp(WHITE, 0.4), glow = info.colors[1] },
 		info = info,
 	})
-	if data.user == Players.LocalPlayer.UserId then
-		task.delay(info.delay, Show.shake, 0.45)
+	if data.user ~= Players.LocalPlayer.UserId then
+		local root = Show.rootOf(data.user)
+		if root then
+			Body.move(root.Parent :: Model, data.move)
+		end
+	elseif data.move ~= "DashCut" then -- that one shakes with its last cut
+		local heavy = data.move == "Stomp" or data.move == "BigFist"
+		task.delay(info.delay, Show.shake, if heavy then 0.9 else 0.45)
 	end
 end
 

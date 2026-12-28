@@ -7,11 +7,12 @@ Heard on a voice call, so single words may be off.
 - Sound picks from the sound board are in the game; rejected sounds have new choices.
 - Music: home, walking the island, near a camp, near a boss.
 - Weapon, fist, staff and hat models are in the game; Big Fist drops the fist model.
+- Heavy landings (Stomp, Big Fist, Giant You), after a reel the owner sent: growing shadow, faster and faster fall, a squash, a dust ring, everyone near hops.
 
 ## Still to do
 - [ ] Every finishing move: a bigger, more intense build-up.
-- [ ] The player's body must move in every attack and finishing move (sword moves, Big Fist, Giant You, Star Drop).
-- [ ] Dash Cut: sword held up to charge, dash through the enemy, then many cuts appear on the enemy (shing, shing, shing).
+- [ ] The player's body must move in the finishing moves too (Giant You above all). Done for the six moves on Q and E.
+- [x] Dash Cut: sword held up to charge, dash through the enemy, then many cuts appear on the enemy (shing, shing, shing).
 - [ ] Sky Cut: many separate sword sounds, one after the other.
 - [ ] Remove Candy Crash, Thunder Drum, Clone Wave and Bubble Pop. First decide what loot boxes hold: only Black Sun would be left. (Bubble Pop: first "pop them one by one", later "getting rid of".)
 - [ ] Whole outfits for sword hero (armour), giant and wizard. Giant: a larger body rather than giant fists.

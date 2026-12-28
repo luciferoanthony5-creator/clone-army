@@ -32,6 +32,7 @@ type View = {
 	flash: number,
 	beast: Beasts.Beast?,
 	lift: { from: number, till: number, height: number }?, -- floating during a finishing move
+	hop: { from: number, height: number }?, -- thrown up a little by something heavy
 }
 
 local Units = {}
@@ -403,6 +404,47 @@ function Units.lift(at: Vector3, reach: number, height: number, from: number, ti
 	end
 end
 
+-- Something heavy lands: everyone near hops, the closest first and highest. Also the own clones.
+local HOP = 0.42
+function Units.hop(at: Vector3, reach: number, height: number)
+	for _, view in views do
+		local far = math.sqrt((view.x - at.X) ^ 2 + (view.z - at.Z) ^ 2)
+		if far < reach and not view.info.boss then
+			view.hop = {
+				from = os.clock() + far / 110,
+				height = height * (1 - far / reach),
+			}
+		end
+	end
+end
+
+-- The guards along a line, for effects on them.
+function Units.along(from: Vector3, way: Vector3, long: number, radius: number): { View }
+	local found = {}
+	for _, view in views do
+		if view.info.owner == 0 and view.hp > 0 then
+			local ox, oz = view.x - from.X, view.z - from.Z
+			local along = math.clamp(ox * way.X + oz * way.Z, 0, long)
+			if math.sqrt((ox - way.X * along) ^ 2 + (oz - way.Z * along) ^ 2) < radius then
+				table.insert(found, view)
+			end
+		end
+	end
+	return found
+end
+
+local function hopped(view: View): number
+	local hop = view.hop
+	local share = if hop then (os.clock() - hop.from) / HOP else 0
+	if not hop or share <= 0 then
+		return 0
+	elseif share >= 1 then
+		view.hop = nil
+		return 0
+	end
+	return hop.height * 4 * share * (1 - share)
+end
+
 local function lifted(view: View): number
 	local lift = view.lift
 	if not lift then
@@ -627,7 +669,13 @@ local function step(dt: number)
 				table.insert(parts, root :: BasePart)
 				table.insert(
 					frames,
-					CFrame.new(Ground.point(view.x, view.z, (3 + bob) * scale + lifted(view)))
+					CFrame.new(
+						Ground.point(
+							view.x,
+							view.z,
+							(3 + bob) * scale + lifted(view) + hopped(view)
+						)
+					)
 						* CFrame.Angles(0, view.angle, 0)
 						* CFrame.new(0, 0, squash)
 						* CFrame.Angles(squash * 0.6, 0, 0)
