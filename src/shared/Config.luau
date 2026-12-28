@@ -88,9 +88,9 @@ Config.Camps = {
 	{
 		name = "Outpost",
 		style = "WarCamp",
-		guards = 6,
-		hp = 110,
-		damage = 8,
+		guards = 7, -- three fresh clones lose here: upgrades and an egg or two come first
+		hp = 200,
+		damage = 12,
 		clear = 120,
 		kill = 8,
 		pods = { "Slimy", "Golden" },
@@ -142,6 +142,20 @@ Config.BeastMoves = {
 	stars = { windup = 1.7, radius = 8, count = 6, damage = 90, toPlayer = 45 },
 }
 
+-- After the first cage the guide goes quiet and this quest starts. Its reward buys one egg.
+Config.Quest = { upgrades = 2, camps = 2, reward = 150 }
+-- Eggs cost coins, never Robux; the sign on the nest shows the odds (out of 100).
+Config.Egg = {
+	price = 150,
+	hatch = 1.7, -- seconds it shakes
+	odds = {
+		{ mut = "Slimy", chance = 60 },
+		{ mut = "Golden", chance = 30 },
+		{ mut = "Frozen", chance = 9 },
+		{ mut = "Lava", chance = 1 },
+	},
+}
+
 Config.CampReset = 45 -- seconds after its pod is taken home, or after the clear if left behind
 Config.CampAggro = 34
 Config.CampLeash = 60
@@ -166,8 +180,10 @@ Config.Upgrades = {
 	},
 	Training = { name = "Stronger clones", price = 110, growth = 2, max = 10 },
 	Sword = { name = "Better sword", price = 80, growth = 2, max = 10 },
+	Health = { name = "More health", price = 70, growth = 1.9, max = 10 },
 }
 Config.TrainingStep = 0.25
+Config.Health = { start = 200, step = 60 } -- the player's own; a level 5 guard hits for 24
 Config.IncomePerWorker = 1 -- coins each second, times the mutation
 
 Config.WalkSpeed = 22

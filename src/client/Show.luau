@@ -434,78 +434,149 @@ local function landed(at: Vector3, reach: number)
 	Units.hop(at, reach * 3, 5)
 end
 
-local MOVES: { [string]: (Move) -> () } = {
-	-- Held high, gone, and only then the cuts open on everyone he went through, faster and faster.
-	DashCut = function(move)
-		local info, pink = move.info, move.look.glow
-		local root = Show.rootOf(info.user)
-		local chest = move.from + UP * 3
-		for index = 1, 10 do -- light runs up into the raised blade
-			task.delay(index / 10 * info.charge * 0.7, function()
-				local angle = math.random() * 6.3
-				local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 6
-				local tip = (if root then root.Position else chest) + UP * 6
-				local bit = Vfx.sliver(
-					CFrame.lookAt(chest + out, tip),
-					Vector3.new(0.25, 0.25, 2.5),
-					if index % 3 == 0 then WHITE else pink,
-					0.2
-				)
-				Vfx.tween(bit, 0.18, { CFrame = bit.CFrame.Rotation + tip })
-			end)
-		end
-		task.delay(info.charge, function()
-			for index, lane in { 0, -1.8, 1.8 } do
-				local side = move.way:Cross(UP) * lane
-				local bar = Vfx.bar(
-					chest + side,
-					chest + side + move.way * info.long,
-					if index == 1 then 0.7 else 0.2,
-					if index == 1 then WHITE else pink,
-					0.5
-				)
-				Vfx.tween(bar, 0.45, { Size = bar.Size * Vector3.new(0.05, 0.05, 1.1) })
+function Show.rootOf(user: number): BasePart?
+	local player = Players:GetPlayerByUserId(user)
+	local character = player and player.Character
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- A frozen copy of the hero, all in one colour of light: only the body, so it costs little.
+local function ghost(character: Model, color: Color3, seconds: number)
+	for _, each in character:GetChildren() do
+		if each:IsA("BasePart") and each.Name ~= "HumanoidRootPart" then
+			local copy = each:Clone()
+			for _, inside in copy:GetChildren() do
+				if not inside:IsA("DataModelMesh") then
+					inside:Destroy()
+				end
 			end
-			dust(move.from, 7, 6)
-			Sounds.play("DashCut", move.from)
-		end)
-		for cut = 1, info.times do
-			task.delay(info.delay + (cut - 1) * info.every, function()
-				local last = cut == info.times
-				for index, foe in Units.along(move.from, move.way, info.long, info.radius) do
-					if index > 6 then
-						break
-					end
-					local big = if foe.info.boss then 2.6 else 1
-					local at = Ground.point(foe.x, foe.z, if foe.info.boss then 11 else 3)
-					if foe.info.boss then -- on its skin, not inside it
+			if copy:IsA("MeshPart") then
+				copy.TextureID = ""
+			end
+			copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CanTouch = true, false, false, false
+			copy.CastShadow = false
+			copy.Material, copy.Color, copy.Transparency = Enum.Material.Neon, color, 0.25
+			copy.Parent = Vfx.folder
+			Vfx.tween(
+				copy,
+				seconds,
+				{ Transparency = 1 },
+				Enum.EasingStyle.Quad,
+				Enum.EasingDirection.In
+			)
+			task.delay(seconds, copy.Destroy, copy)
+		end
+	end
+end
+
+local solid = RaycastParams.new()
+solid.FilterType = Enum.RaycastFilterType.Include
+solid.RespectCanCollide = true
+
+-- The dash cut: back and forth straight through one guard, pass after pass. Each pass leaves a copy
+-- of the hero where it began, a thin line of light, and its own cut on the guard as he goes through.
+-- `move` is called every frame with where the hero is and which way he runs (only for the player).
+function Show.dash(
+	user: number,
+	prey: number?,
+	from: Vector3,
+	way: Vector3,
+	move: ((Vector3, Vector3) -> ())?
+)
+	local info = Powers.Moves.DashCut
+	local pink = info.colors[1]
+	local root = Show.rootOf(user)
+	local character = root and root.Parent :: Model?
+	local mid, big = nil :: Vector3?, 1
+	if prey then
+		mid, big = Units.find(prey)
+	end
+	local middle = mid or from + way * info.long / 2
+	local came = from - middle
+	local out = info.out + (big - 1) * 5
+	solid.FilterDescendantsInstances = { workspace:FindFirstChild("Map") :: Instance }
+	local function stop(pass: number): Vector3 -- where a pass ends: never inside or behind a wall
+		local arm = if mid then Powers.passEnd(came, pass, out) else way * info.long / 2
+		local base = Ground.point(middle.X, middle.Z, 3)
+		local hit = workspace:Raycast(base, arm, solid)
+		local far = if hit then math.max(hit.Distance - 2, 2) else arm.Magnitude
+		return middle + arm.Unit * far
+	end
+	dust(Ground.point(from.X, from.Z), 6, 5)
+	task.wait(info.charge)
+	local begin = from
+	for pass = 1, if mid then info.times else 1 do
+		local last = pass == info.times
+		local till = os.clock() + info.every
+		if prey then
+			middle = Units.find(prey) or middle -- it may have moved
+		end
+		local goal = stop(pass)
+		local run = (goal - begin) * Vector3.new(1, 0, 1)
+		if character then
+			ghost(character, if pass % 2 == 0 then WHITE:Lerp(pink, 0.25) else pink, 0.55)
+		end
+		Sounds.play(
+			if pass == 1 then "DashCut" else "CutStorm",
+			Ground.point(middle.X, middle.Z, 3)
+		)
+		local cut = false
+		while true do
+			local share = math.clamp(1 - (till - os.clock()) / info.every, 0, 1)
+			if move then
+				move(begin:Lerp(goal, share), run.Unit)
+			end
+			if share >= 0.5 and not cut then
+				cut = true
+				local a, b = Ground.point(begin.X, begin.Z, 3), Ground.point(goal.X, goal.Z, 3)
+				local line =
+					Vfx.bar(a, b, if last then 0.55 else 0.3, if last then WHITE else pink, 0.6)
+				Vfx.tween(line, 0.55, { Size = line.Size * Vector3.new(0.05, 0.05, 1) })
+				if mid then -- the cut itself, on the guard, tilted another way each time
+					local at = Ground.point(middle.X, middle.Z, 3 * big)
+					if big > 1.5 then -- on its skin, not inside it
 						at += (workspace.CurrentCamera.CFrame.Position - at).Unit * 17
 					end
-					local turn = cut * 2.4 + index -- each cut crosses the one before
-					local way =
-						Vector3.new(math.cos(turn), math.sin(turn * 1.7) * 0.7, math.sin(turn)).Unit
-					local long = (if last then 17 else 9 + cut) * big
-					local line = Vfx.sliver(
-						CFrame.lookAlong(at - way * long * 0.4, way),
-						Vector3.new(0.5, 0.5, 1),
-						if last or cut % 2 == 0 then WHITE else pink,
-						0.3
+					local lean = CFrame.Angles(0, 0, (pass % 2 * 2 - 1) * (0.4 + pass * 0.12))
+					local slant = (CFrame.lookAlong(at, run.Unit) * lean).RightVector
+					local long = (if last then 15 else 9) * math.min(big, 2.4)
+					local sliver = Vfx.sliver(
+						CFrame.lookAlong(at, slant),
+						Vector3.new(0.6, 0.6, long * 0.3),
+						if pass % 2 == 0 then pink else WHITE,
+						0.34
 					)
-					Vfx.tween(line, 0.07, {
-						Size = Vector3.new(if last then 0.9 else 0.45, 0.45, long / big) * big,
-						CFrame = CFrame.lookAlong(at, way),
-					})
-					task.delay(0.1, Vfx.tween, line, 0.18, { Size = Vector3.new(0.04, 0.04, long) })
-					if last then
-						Vfx.streaks(move.look, at, 7, 6)
+					Vfx.tween(sliver, 0.07, { Size = Vector3.new(0.6, 0.6, long) })
+					task.delay(
+						0.12,
+						Vfx.tween,
+						sliver,
+						0.2,
+						{ Size = Vector3.new(0.04, 0.04, long) }
+					)
+					Vfx.streaks(
+						{ hot = WHITE, glow = pink },
+						at,
+						if last then 9 else 4,
+						if last then 7 else 4
+					)
+					if move then
+						Show.shake(if last then 0.7 else 0.2)
 					end
 				end
-				Sounds.play("CutStorm", move.from + move.way * info.long * 0.5)
-				if last and info.user == Players.LocalPlayer.UserId then
-					Show.shake(0.6)
-				end
-			end)
+			end
+			if share >= 1 then
+				break
+			end
+			RunService.PreSimulation:Wait()
 		end
+		begin = goal
+	end
+end
+
+local MOVES: { [string]: (Move) -> () } = {
+	DashCut = function(move)
+		Show.dash(move.info.user, move.info.prey, move.from, move.way)
 	end,
 	CutStorm = function(move)
 		for each = 0, 7 do
@@ -1326,11 +1397,7 @@ local ULTS: { [string]: Ult } = {
 
 -- Called by the main script -----------------------------------------------------------------------
 
-function Show.rootOf(user: number): BasePart?
-	local player = Players:GetPlayerByUserId(user)
-	local character = player and player.Character
-	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-end
+local backhand: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 -- A plain hit. `to` is where the foe is, for the wizard's star.
 function Show.attack(style: string, root: BasePart, way: Vector3, size: number, to: Vector3?)
@@ -1351,18 +1418,47 @@ function Show.attack(style: string, root: BasePart, way: Vector3, size: number, 
 		return
 	end
 	local flip = if math.random() < 0.5 then 1 else -1
-	local turn = CFrame.lookAlong(root.Position, way)
-		* CFrame.Angles(0, 0, flip * (0.25 + math.random() * 0.4))
+	local roll = flip * (0.25 + math.random() * 0.4)
+	local turn = CFrame.lookAlong(root.Position, way) * CFrame.Angles(0, 0, roll)
+	if style == "Sword" then -- the blade and its light go round together, to and fro
+		local back = backhand[root] == true
+		backhand[root] = not back
+		Body.swing(root.Parent :: Model, roll, back)
+		task.delay(Body.Wind, function()
+			Vfx.slash(
+				turn.Rotation + root.Position + UP * 0.8 * size,
+				info.attack.range * 0.7 * size,
+				if back then -2.4 else 2.4,
+				1.1 * size,
+				info.hot,
+				0.24,
+				Body.Sweep,
+				root
+			)
+		end)
+		return
+	end
 	Vfx.slash(turn, info.attack.range * 0.75 * size, 2.2, 1.1 * size, info.hot, 0.22)
 end
 
+-- Someone else's sword cut.
+function Show.swing(data: any)
+	local root = Show.rootOf(data.user)
+	if root and near(root.Position, 140) then
+		Show.attack("Sword", root, Vector3.new(data.dx, 0, data.dz), data.size)
+	end
+end
+
 function Show.move(data: any)
+	if data.move == "DashCut" and data.user == Players.LocalPlayer.UserId then
+		return -- shown with the key press already, because it carries the player
+	end
 	local at = Ground.point(data.atX, data.atZ)
 	if not near(at, 230) then
 		return
 	end
 	local info = table.clone(Powers.Moves[data.move])
-	info.user = data.user
+	info.user, info.prey = data.user, data.prey
 	MOVES[data.move]({
 		at = at,
 		from = Ground.point(data.x, data.z),
@@ -1376,7 +1472,7 @@ function Show.move(data: any)
 		if root then
 			Body.move(root.Parent :: Model, data.move)
 		end
-	elseif data.move ~= "DashCut" then -- that one shakes with its last cut
+	else
 		local heavy = data.move == "Stomp" or data.move == "BigFist"
 		task.delay(info.delay, Show.shake, if heavy then 0.9 else 0.45)
 	end

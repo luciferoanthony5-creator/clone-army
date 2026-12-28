@@ -66,7 +66,9 @@ local GROUPS: { any } = {
 		{ "Open galaxy cage", "cage galaxy tank", true },
 	},
 	{
-		"Loot boxes and army",
+		"Eggs, loot boxes and army",
+		{ "Start first quest", "quest", true },
+		{ "Open an egg (at home)", "egg", true },
 		{ "Open 1 box", "box 1" },
 		{ "Open 5 boxes", "box 5" },
 		{ "Plain army", "army normal" },

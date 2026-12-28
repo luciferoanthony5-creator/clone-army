@@ -241,6 +241,128 @@ function Valley.renewMachines(map: Instance)
 	end
 end
 
+-- The mystery egg on its nest. Made when the server starts, so it is not part of the saved map.
+-- Clients shake the model "Shell" (init.client.luau).
+function Valley.egg(home: Model): Model
+	local model = Instance.new("Model")
+	model.Name = "Egg"
+	local at = home:GetPivot() * CFrame.new(-12, 0.5, -23)
+	local flat = CFrame.Angles(0, 0, math.pi / 2)
+	for each, size in { Vector3.new(1, 9, 9), Vector3.new(0.8, 7.4, 7.4) } do
+		local step = part(
+			model,
+			"Step",
+			size,
+			at * CFrame.new(0, each * 0.9 - 0.4, 0) * flat,
+			if each == 1 then STONE else Color3.fromRGB(240, 226, 196),
+			{ Shape = Enum.PartType.Cylinder }
+		)
+		step.CastShadow = each == 1
+	end
+	for each = 1, 26 do -- straw, criss-cross round the egg
+		local turn = each * 2.4
+		part(
+			model,
+			"Straw",
+			Vector3.new(3.4, 0.45, 0.45),
+			at
+				* CFrame.Angles(0, turn, 0)
+				* CFrame.new(0, 2 + (each % 4) * 0.3, 2.4)
+				* CFrame.Angles(0, (each % 3 - 1) * 0.4, (each % 5 - 2) * 0.14),
+			if each % 2 == 0 then Color3.fromRGB(226, 178, 84) else Color3.fromRGB(196, 140, 58),
+			DECOR
+		)
+	end
+	local shell = Instance.new("Model")
+	shell.Name = "Shell"
+	local function ball(size: Vector3, spot: CFrame, color: Color3): Part
+		local made = part(shell, "Ball", size, spot, color, DECOR)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = made
+		return made
+	end
+	local wide, tall = 2.3, 3
+	local middle = at * CFrame.new(0, 4.5, 0)
+	shell.PrimaryPart =
+		ball(Vector3.new(wide, tall, wide) * 2, middle, Color3.fromRGB(255, 244, 220))
+	local spots = {
+		Color3.fromRGB(110, 230, 90),
+		Color3.fromRGB(255, 200, 50),
+		Color3.fromRGB(120, 215, 255),
+	}
+	for each = 1, 13 do -- a spot in the colour of each thing that hatches
+		local lift = 1 - 2 * (each - 0.5) / 13
+		local turn, out = each * 2.4, math.sqrt(1 - lift * lift)
+		local way = Vector3.new(math.cos(turn) * out, lift, math.sin(turn) * out)
+		local on = way * Vector3.new(wide, tall, wide)
+		local face = (way / Vector3.new(wide, tall, wide)).Unit
+		local across = 1 + each % 3 * 0.35
+		ball(
+			Vector3.new(across, across, 0.3),
+			middle * CFrame.lookAlong(on, face, Vector3.xAxis),
+			spots[each % 3 + 1]
+		)
+	end
+	shell.Parent = model
+	model.PrimaryPart = model:FindFirstChild("Step") :: BasePart
+	local odds = {}
+	for _, each in Config.Egg.odds do
+		table.insert(odds, `{each.mut} {each.chance}%`)
+	end
+	Valley.label(
+		shell.PrimaryPart :: BasePart,
+		"Title",
+		5.6,
+		UDim2.fromScale(12, 4),
+		`MYSTERY EGG\n{Config.Egg.price} coins\n{table.concat(odds, "  ")}`
+	)
+	model.Parent = home
+	return model
+end
+
+-- The stand for the player's own health. Like the egg it is made when the server starts.
+function Valley.healthStand(home: Model)
+	local at = home:GetPivot() * CFrame.new(-Config.HomeSize / 2 + 8, 0.5, -29)
+	local flat = CFrame.Angles(0, 0, math.pi / 2)
+	local round = { Shape = Enum.PartType.Cylinder }
+	local post = part(
+		home,
+		"Stand_Health",
+		Vector3.new(1, 7, 7),
+		at * flat,
+		Color3.fromRGB(58, 72, 104),
+		round
+	)
+	part(
+		home,
+		"HeartStep",
+		Vector3.new(0.6, 5.6, 5.6),
+		at * CFrame.new(0, 0.7, 0) * flat,
+		STONE,
+		round
+	)
+	local heart = at
+		* CFrame.new(0, 3.9, 0)
+		* CFrame.Angles(0, math.rad(-65), 0)
+		* CFrame.Angles(0, 0, math.pi / 4)
+	local red = Color3.fromRGB(255, 70, 96)
+	-- a square on its corner with a round on each upper side
+	part(home, "Heart", Vector3.new(2.6, 2.6, 1.4), heart, red, DECOR)
+	for _, side in { CFrame.new(0, 1.3, 0), CFrame.new(1.3, 0, 0) } do
+		local lobe = part(
+			home,
+			"Heart",
+			Vector3.new(1.4, 2.6, 2.6),
+			heart * side * CFrame.Angles(0, math.pi / 2, 0),
+			red,
+			round
+		)
+		lobe.CanCollide = false
+	end
+	Valley.label(post, "Title", 8.4, UDim2.fromScale(11, 3.6), "")
+end
+
 local STANDS = {
 	{ "Army", "A" },
 	{ "Work", "W" },

@@ -18,6 +18,7 @@ export type State = {
 	size: number, -- the scale the character has now
 	readyAt: { [string]: number },
 	safeUntil: number, -- nothing hurts during a finishing move
+	dodgeUntil: number, -- nor during a dash cut
 	quick: boolean, -- testers: no waiting, power always full
 	safe: boolean, -- testers: never hurt
 }
@@ -33,13 +34,14 @@ function Fight.new(): State
 		size = 1,
 		readyAt = {},
 		safeUntil = 0,
+		dodgeUntil = 0,
 		quick = false,
 		safe = false,
 	}
 end
 
 function Fight.isSafe(fight: State): boolean
-	return fight.safe or os.clock() < fight.safeUntil
+	return fight.safe or os.clock() < math.max(fight.safeUntil, fight.dodgeUntil)
 end
 
 -- A flat unit vector out of whatever a client sent, or nil.
@@ -120,6 +122,14 @@ function Fight.swing(player: Player, profile: Rules.Profile, fight: State, direc
 	if not way or not mayFight(player, fight) or not ready(fight, "attack", attack.cooldown) then
 		return
 	end
+	if profile.style == "Sword" then -- the player's own screen shows it already
+		local cut = { user = player.UserId, dx = way.X, dz = way.Z, size = fight.size }
+		for other in Army.leaders do
+			if other ~= player then
+				Wire.get("Fx"):FireClient(other, "Swing", cut)
+			end
+		end
+	end
 	local range = attack.range * (1 + fight.grow * Powers.Grow.size)
 	local units = Army.inFront(player, way.X, way.Z, range)
 	if attack.range > 30 then -- one star, for whoever is nearest
@@ -167,6 +177,22 @@ function Fight.move(
 		end
 	end
 	local radius = move.radius * size
+	local prey: Army.Unit? = nil
+	if move.shape == "through" then
+		local unit = if type(aim) == "number" then Army.units[aim] else nil
+		if
+			unit
+			and not unit.owner
+			and not unit.dead
+			and Army.distance(unit.x, unit.z, from.X, from.Z) < move.reach + 8
+		then
+			prey = unit
+			fight.dodgeUntil = os.clock() + move.charge + move.times * move.every
+			if not unit.boss then -- held in place, so no pass misses
+				unit.busy = fight.dodgeUntil
+			end
+		end
+	end
 	Wire.get("Fx"):FireAllClients("Move", {
 		user = player.UserId,
 		move = name,
@@ -177,7 +203,33 @@ function Fight.move(
 		atX = at.X,
 		atZ = at.Z,
 		size = size,
+		prey = prey and prey.id,
 	})
+	if move.shape == "through" then
+		local gained = false
+		local along = if prey then 0 else move.long
+		for pass = 1, if prey then move.times else 1 do
+			task.delay(move.charge + (pass - 0.5) * move.every, function()
+				if not Army.leaders[player] then
+					return
+				end
+				if prey then
+					at = Vector3.new(prey.x, 0, prey.z)
+				end
+				local units = Army.inside(function(x, z, extra)
+					local ox, oz = x - at.X, z - at.Z
+					local on = math.clamp(ox * way.X + oz * way.Z, 0, along)
+					return Army.distance(ox, oz, way.X * on, way.Z * on) <= radius + extra
+				end)
+				local mult = if prey then move.mult else move.mult * 3
+				if strike(player, units, damageOf(profile, fight, mult), 0.2) and not gained then
+					gained = true
+					gain(profile, fight, Powers.Gain.move)
+				end
+			end)
+		end
+		return
+	end
 	local times = move.times or 1
 	local gained = false
 	for each = 0, times - 1 do
@@ -189,12 +241,7 @@ function Fight.move(
 				at = Vector3.new(leader.x, 0, leader.z)
 			end
 			local units = Army.inside(function(x, z, extra)
-				local ox, oz = x - at.X, z - at.Z
-				if move.shape == "line" then
-					local along = math.clamp(ox * way.X + oz * way.Z, 0, move.long)
-					ox, oz = ox - way.X * along, oz - way.Z * along
-				end
-				return math.sqrt(ox * ox + oz * oz) <= radius + extra
+				return Army.distance(x, z, at.X, at.Z) <= radius + extra
 			end)
 			if
 				strike(player, units, damageOf(profile, fight, move.mult), move.push or 0.6)

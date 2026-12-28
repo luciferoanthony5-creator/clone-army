@@ -5,6 +5,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -41,6 +42,7 @@ end
 -- The client shows an attack at once and tells the server, which decides what it hits.
 local style = "Sword" -- also when the state has not come yet
 local swungAt = 0
+local dashing = false -- in the middle of a dash cut
 local swings: { [Humanoid]: AnimationTrack } = {}
 
 -- The player's body, when it may fight: alive, hands free, not in the middle of a film.
@@ -52,6 +54,7 @@ local function fighter(): (BasePart?, Humanoid?)
 		or root.Anchored
 		or not human
 		or human.Health <= 0
+		or dashing
 		or (state and state.carrying)
 	then
 		return nil, nil
@@ -100,7 +103,9 @@ local function swing()
 	end
 	swungAt = os.clock()
 	local way, foe = aimAt(root, attack.range + 5)
-	arms(human, 0.7 / attack.cooldown)
+	if style ~= "Sword" then -- a sword cut moves the body itself, along its slash
+		arms(human, 0.7 / attack.cooldown)
+	end
 	Show.attack(style, root, way, sizeOf(), foe and Ground.point(foe.x, foe.z, 3))
 	Sounds.play(
 		if style == "Giant" then "GiantSwing" elseif style == "Wizard" then "WizardShot" else "Swing"
@@ -142,6 +147,58 @@ local function pointed(root: BasePart, way: Vector3, foe: any, reach: number): V
 	return if foe then Vector3.new(foe.x, 0, foe.z) else root.Position + way * reach * 0.6
 end
 
+-- The player is carried through the guard and back; the camera waits beside it, or it would be thrown
+-- to and fro with them.
+local function dashCut(root: BasePart, human: Humanoid, way: Vector3, prey: number?)
+	local camera = workspace.CurrentCamera
+	local up = root.Position.Y - Ground.at(root.Position.X, root.Position.Z)
+	local eye = Instance.new("Part")
+	eye.Size, eye.Transparency = Vector3.one, 1
+	eye.Anchored, eye.CanCollide, eye.CanQuery, eye.CanTouch = true, false, false, false
+	eye.Position = root.Position + Vector3.new(0, 1.5, 0)
+	eye.Parent = workspace
+	dashing = true
+	if prey then
+		camera.CameraSubject = eye
+		local at = Units.find(prey)
+		if at then
+			TweenService
+				:Create(eye, TweenInfo.new(0.3), { Position = Ground.point(at.X, at.Z, up + 1.5) })
+				:Play()
+		end
+	end
+	local ok, problem = pcall(
+		Show.dash,
+		player.UserId,
+		prey,
+		root.Position,
+		way,
+		function(at: Vector3, run: Vector3)
+			if root.Parent and human.Health > 0 then
+				root.CFrame = CFrame.lookAlong(Ground.point(at.X, at.Z, up), run)
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
+		end
+	)
+	dashing = false
+	if prey then
+		local back = TweenService:Create(
+			eye,
+			TweenInfo.new(0.2),
+			{ Position = root.Position + Vector3.new(0, 1.5, 0) }
+		)
+		back:Play()
+		back.Completed:Wait()
+		if camera.CameraSubject == eye then
+			camera.CameraSubject = human
+		end
+	end
+	eye:Destroy()
+	if not ok then
+		warn(problem)
+	end
+end
+
 local function press(slot: string)
 	local root, human = fighter()
 	if not root or not human then
@@ -174,11 +231,16 @@ local function press(slot: string)
 	local index = if slot == "one" then 1 else 2
 	local move = Powers.Moves[Powers.Styles[style].moves[index]]
 	local way, foe = aimAt(root, move.reach or 40)
-	act:FireServer("Move", index, way, pointed(root, way, foe, move.reach or 40))
+	local through = move.shape == "through"
+	act:FireServer(
+		"Move",
+		index,
+		way,
+		if through then foe and foe.info.id else pointed(root, way, foe, move.reach or 40)
+	)
 	Body.move(root.Parent :: Model, Powers.Styles[style].moves[index])
-	if move.shape == "line" then
-		rush(root, way, 0, move.charge) -- stands and gathers, then is through them
-		task.delay(move.charge, rush, root, way, move.long / 0.2, 0.2)
+	if through then
+		task.spawn(dashCut, root, human, way, foe and foe.info.id)
 	end
 	Battle.used(slot, if quick then 0 else move.cooldown)
 end
@@ -278,18 +340,44 @@ beam.LightEmission = 0.6
 beam.FaceCamera = true
 beam.Attachment1 = toAttachment
 beam.Parent = marker
+-- At the own home the way bends through the open front: the line does, and the marker stays on what
+-- lies behind it, so nobody is sent to an empty doorway.
+local bend = Instance.new("Attachment")
+bend.Name = "Bend"
+bend.Parent = workspace.Terrain
+local beyond = beam:Clone()
+beyond.Transparency = NumberSequence.new(0.35)
+beyond.Attachment0, beyond.Attachment1 = bend, toAttachment
+beyond.Enabled = false
+beyond.Parent = marker
 marker.Parent = workspace
+
+local function homeDistance(root: BasePart): number
+	local map = workspace:FindFirstChild("Map")
+	local home = map and state and (map :: any).Homes:FindFirstChild(state.home)
+	local at = home and home:GetAttribute("At") :: CFrame?
+	return if at then (at.Position - root.Position).Magnitude else 0
+end
 
 local function goalAt(root: BasePart): Vector3?
 	local map = workspace:FindFirstChild("Map")
-	if not state or not map then
+	if
+		not state
+		or not map
+		or state.goal == "none"
+		or (state.goal == "swap" and homeDistance(root) < Config.HomeSize / 2)
+	then
 		return nil
 	end
 	local home = map:FindFirstChild("Homes") and (map :: any).Homes:FindFirstChild(state.home)
 	if state.goal == "machine" then
 		local at = home and home:GetAttribute("At") :: CFrame?
 		return at and (at * CFrame.new(0, 1, 7)).Position -- the machine's step
-	elseif state.goal == "home" then
+	elseif state.goal == "egg" then
+		local egg = home and home:FindFirstChild("Egg") :: Model?
+		local at = home and home:GetAttribute("At") :: CFrame?
+		return if egg then egg:GetPivot().Position else at and at.Position
+	elseif state.goal == "home" or state.goal == "swap" then
 		local at = home and home:GetAttribute("At") :: CFrame?
 		return at and at.Position
 	end
@@ -326,11 +414,12 @@ end
 
 local shown: Vector3? = nil -- where the arrow is drawn
 local walled: { Paths.Walled } = {}
-local function guideTo(root: BasePart): Vector3?
+-- Where the arrow goes, and the doorway of the own home if the way leads through it.
+local function guideTo(root: BasePart): (Vector3?, Vector3?)
 	local target = goalAt(root)
 	local map = workspace:FindFirstChild("Map") :: any
 	if not target or not map then
-		return target
+		return target, nil
 	end
 	if #walled < #Config.Homes + #Config.Places then
 		table.clear(walled)
@@ -349,7 +438,16 @@ local function guideTo(root: BasePart): Vector3?
 			end
 		end
 	end
-	return Paths.guide(root.Position, target, walled)
+	local next_ = Paths.guide(root.Position, target, walled)
+	local home = map.Homes:FindFirstChild(state.home)
+	local at = home and home:GetAttribute("At") :: CFrame?
+	if at then
+		local door = (at * CFrame.new(0, 0, -Config.HomeSize / 2 - 8)).Position
+		if ((next_ - door) * Vector3.new(1, 0, 1)).Magnitude < 1 then
+			return Paths.guide(door, target, walled), Vector3.new(door.X, at.Y + 1, door.Z)
+		end
+	end
+	return next_, nil
 end
 
 -- The arrow stays close enough to be seen and stands on the ground.
@@ -361,13 +459,6 @@ local function onGround(root: BasePart, target: Vector3): Vector3
 		return Ground.point(target.X, target.Z)
 	end
 	return Vector3.new(target.X, math.max(target.Y, Ground.at(target.X, target.Z)), target.Z)
-end
-
-local function homeDistance(root: BasePart): number
-	local map = workspace:FindFirstChild("Map")
-	local home = map and state and (map :: any).Homes:FindFirstChild(state.home)
-	local at = home and home:GetAttribute("At") :: CFrame?
-	return if at then (at.Position - root.Position).Magnitude else 0
 end
 
 -- Reactions -------------------------------------------------------------------------------
@@ -390,6 +481,56 @@ local FX: { [string]: (any) -> () } = {
 	end,
 	Power = Battle.setPower,
 	Move = Show.move,
+	Swing = Show.swing,
+	Quest = function(data)
+		local quest = Config.Quest
+		task.delay(if data.done then 1.2 else 3, function() -- after the banner of what caused it
+			if data.done then
+				Sounds.play("Coins")
+				Sounds.play("Cleared")
+				Hud.banner("QUEST DONE!", `+{quest.reward} coins. Open an egg at home!`, GREEN)
+			else
+				Sounds.play("Upgraded")
+				Hud.banner(
+					"NEW QUEST!",
+					`{quest.upgrades} upgrades and {quest.camps} more camps. Reward: {quest.reward} coins`,
+					YELLOW
+				)
+			end
+		end)
+	end,
+	Egg = function(data)
+		local map = workspace:FindFirstChild("Map")
+		local home = map and (map :: any).Homes:FindFirstChild(data.home)
+		local shell = home and home:FindFirstChild("Shell", true) :: Model?
+		if not shell then
+			return
+		end
+		local rest, begun, beat = shell:GetPivot(), os.clock(), 0
+		local foot = rest * CFrame.new(0, -3, 0)
+		local color = (Config.Mutations :: any)[data.mut].color
+		repeat -- rocks on its foot, harder and harder
+			local share = (os.clock() - begun) / Config.Egg.hatch
+			local lean = math.sin(os.clock() * (18 + share * 16)) * (0.06 + share * 0.2)
+			shell:PivotTo(foot * CFrame.Angles(0, 0, lean) * foot:ToObjectSpace(rest))
+			if share * 4 > beat then
+				beat += 1
+				Sounds.play("BoxShake", rest.Position)
+			end
+			RunService.Heartbeat:Wait()
+		until os.clock() - begun > Config.Egg.hatch
+		shell:PivotTo(rest)
+		Sounds.play("BoxOpen", rest.Position)
+		Units.puff(rest.Position, Color3.fromRGB(255, 244, 220), 20, 1.8)
+		Units.puff(rest.Position, color, 20, 2.2)
+		for _, piece in shell:GetChildren() do -- gone for a moment, then the nest has a new one
+			(piece :: BasePart).Transparency = 1
+		end
+		task.wait(1.6)
+		for _, piece in shell:GetChildren() do
+			(piece :: BasePart).Transparency = 0
+		end
+	end,
 	Ult = Show.ult,
 	Box = PowerWindows.opened,
 	TestHelp = TestMenu.help,
@@ -472,9 +613,11 @@ local FX: { [string]: (any) -> () } = {
 			shake = math.max(shake, 0.6)
 			Hud.banner(
 				string.upper(data.name) .. "!",
-				if data.coins > 0
-					then `No room, so it became {data.coins} coins`
-					else "joins your army",
+				if data.out
+					then `takes the place of a {data.out}  +{data.coins} coins`
+					elseif data.coins > 0 then `No room, so it became {data.coins} coins`
+					elseif data.job == "work" then "earns coins for you"
+					else "joins your fighters",
 				color
 			)
 		end
@@ -514,6 +657,7 @@ pcall(function()
 end)
 
 local target: Vector3? = nil
+local doorway: Vector3? = nil
 -- The way is worked out beside the game, a few milliseconds a frame: the first look at a big map
 -- would stop a phone otherwise.
 local thinkSince = 0
@@ -545,8 +689,8 @@ task.spawn(function()
 		local root = rootPart()
 		if root then
 			thinkSince = os.clock()
-			local seen = guideTo(root)
-			target = seen and onGround(root, seen)
+			local seen, door = guideTo(root)
+			target, doorway = seen and onGround(root, seen), door
 			if not target or not shown or (target - shown).Magnitude > 150 then
 				shown = target
 			end
@@ -570,6 +714,11 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 			or root:FindFirstChildOfClass("Attachment")
 	end
 	beam.Enabled = target ~= nil and root ~= nil and not filming
+	beyond.Enabled = beam.Enabled and doorway ~= nil
+	beam.Attachment1 = if doorway then bend else toAttachment
+	if doorway then
+		bend.WorldPosition = doorway
+	end
 	local close = target and root and (target - root.Position).Magnitude < 26
 	marker.Transparency = if target
 			and not filming
@@ -582,8 +731,12 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 			shown
 				+ Vector3.new(
 					0,
-					(if state and state.goal == "machine" then 5 else 13)
-						+ math.sin(os.clock() * 4) * 1.2,
+					(
+						if state and state.goal == "machine"
+							then 5
+							elseif state and state.goal == "egg" then 11
+							else 13
+					) + math.sin(os.clock() * 4) * 1.2,
 					0
 				)
 		) * CFrame.Angles(math.rad(45), os.clock() * 2, math.rad(45))

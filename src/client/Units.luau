@@ -418,19 +418,13 @@ function Units.hop(at: Vector3, reach: number, height: number)
 	end
 end
 
--- The guards along a line, for effects on them.
-function Units.along(from: Vector3, way: Vector3, long: number, radius: number): { View }
-	local found = {}
-	for _, view in views do
-		if view.info.owner == 0 and view.hp > 0 then
-			local ox, oz = view.x - from.X, view.z - from.Z
-			local along = math.clamp(ox * way.X + oz * way.Z, 0, long)
-			if math.sqrt((ox - way.X * along) ^ 2 + (oz - way.Z * along) ^ 2) < radius then
-				table.insert(found, view)
-			end
-		end
+-- Where a unit stands now and how big it is; nil when it is gone.
+function Units.find(id: number): (Vector3?, number)
+	local view = views[id]
+	if not view then
+		return nil, 1
 	end
-	return found
+	return Vector3.new(view.x, 0, view.z), view.info.scale or 1
 end
 
 local function hopped(view: View): number

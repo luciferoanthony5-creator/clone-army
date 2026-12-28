@@ -27,6 +27,7 @@ type Session = {
 	dirty: boolean,
 	fight: Fight.State,
 	budget: number, -- requests left this second
+	hatching: boolean, -- one egg at a time
 }
 
 local sessions: { [Player]: Session } = {}
@@ -44,6 +45,8 @@ local function upgradeValue(name: string, level: number): string
 		return tostring(upgrade.values[math.min(level + 1, #upgrade.values)])
 	elseif name == "Training" then
 		return `+{math.round(Config.TrainingStep * level * 100)}%`
+	elseif name == "Health" then
+		return tostring(Config.Health.start + Config.Health.step * level)
 	end
 	return tostring(Config.Sword.damage + Config.Sword.step * level)
 end
@@ -95,6 +98,7 @@ local function push(player: Player, session: Session)
 		goal = goal,
 		goalText = text,
 		goalLevel = level,
+		hint = if goal == "swap" then (Rules.shouldFight(profile) :: Rules.Clone).id else nil,
 		home = session.home.Name,
 		volume = profile.volume,
 		style = profile.style,
@@ -201,6 +205,13 @@ local function buyClone(player: Player, session: Session, kind: string)
 	fx:FireAllClients("Cloned", { user = player.UserId, home = session.home.Name })
 end
 
+local function questDid(player: Player, session: Session, what: string)
+	if Rules.questDid(session.profile, what) then
+		session.dirty = true
+		tell(player, "Quest", { done = true })
+	end
+end
+
 local function buyUpgrade(player: Player, session: Session, name: string)
 	if not atHome(player, session, 4) then
 		return
@@ -222,11 +233,45 @@ local function buyUpgrade(player: Player, session: Session, name: string)
 	end
 	session.dirty = true
 	tell(player, "Upgraded", name)
+	questDid(player, session, "upgrades")
+end
+
+local random = Random.new()
+
+-- The egg is paid for and hatched at once in the save; everyone sees it shake first.
+local function buyEgg(player: Player, session: Session)
+	if session.hatching or not atHome(player, session, 4) then
+		return
+	end
+	local got, problem = Rules.buyEgg(session.profile, random:NextNumber(), random:NextNumber())
+	if not got then
+		tell(player, "No", problem)
+		return
+	end
+	session.hatching, session.dirty = true, true
+	fx:FireAllClients("Egg", { home = session.home.Name, mut = got.mut })
+	task.delay(Config.Egg.hatch, function()
+		session.hatching = false
+		if sessions[player] ~= session then
+			return
+		end
+		local at = (session.home:FindFirstChild("Egg") :: Model):GetPivot().Position
+		muster(player, session, at)
+		fx:FireAllClients("Opened", {
+			user = player.UserId,
+			name = `{got.mut} {got.kind} x{(Config.Mutations :: any)[got.mut].mult}`,
+			mut = got.mut,
+			coins = got.coins,
+			out = got.out,
+			job = got.job,
+			x = at.X,
+			z = at.Z,
+		})
+	end)
 end
 
 local ORDERS = { follow = true, charge = true, retreat = true }
 
-local random = Random.new()
 local dressStyle: (Player, Session) -> ()
 
 local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
@@ -408,6 +453,7 @@ Camps.onCleared = function(camp, player)
 				else unlocked or clones,
 			camp = camp.model.Name,
 		})
+		questDid(player, session, "camps")
 	end
 end
 
@@ -444,6 +490,7 @@ local function openCage(player: Player, session: Session, kind: string, mut: str
 		name = if mult == 1 then kind else `{mut} {kind} x{mult}`,
 		mut = mut,
 		coins = coins,
+		job = clone and clone.job,
 		x = leader.x,
 		z = leader.z,
 	})
@@ -454,6 +501,9 @@ local function deliver(player: Player, session: Session, camp: Camps.Camp)
 	session.profile.pods += 1
 	Fight.charge(session.profile, session.fight, Powers.Gain.cage)
 	openCage(player, session, kind, mut)
+	if Rules.startQuest(session.profile) then
+		tell(player, "Quest", { done = false })
+	end
 end
 
 -- What a fighting style looks like on the player: the models chosen in Config.Gear, from
@@ -526,6 +576,8 @@ local function onCharacter(player: Player, character: Model)
 	end
 	session.fight.size, session.fight.grow = 1, 0
 	player.DevEnableMouseLock = false -- Shift is the dash
+	human.MaxHealth = Rules.health(session.profile)
+	human.Health = human.MaxHealth
 	human.WalkSpeed = Config.WalkSpeed
 	human.MaxSlopeAngle = Config.SteepestWalk
 	task.wait()
@@ -561,6 +613,7 @@ local function join(player: Player)
 		dirty = true,
 		fight = Fight.new(),
 		budget = 40,
+		hatching = false,
 	}
 	Army.leaders[player] = {
 		player = player,
@@ -643,6 +696,8 @@ for index = 1, #Config.Homes do
 		end,
 		home
 	)
+	Valley.healthStand(home)
+	addPrompt(Valley.egg(home), "Open", "Mystery Egg", buyEgg, home)
 	for name, upgrade in Config.Upgrades :: any do
 		addPrompt(
 			home:FindFirstChild("Stand_" .. name) :: Instance,
@@ -664,6 +719,7 @@ Tester.start({
 	muster = muster,
 	open = openCage,
 	dress = dressStyle,
+	egg = buyEgg,
 })
 Players.RespawnTime = 3
 Players.PlayerAdded:Connect(join)
@@ -680,6 +736,12 @@ local function setPace(player: Player)
 	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not human then
 		return
+	end
+	local most = Rules.health(sessions[player].profile)
+	if human.Health > 0 and human.MaxHealth ~= most then -- upgraded: as hurt as before, no more
+		local share = human.Health / human.MaxHealth
+		human.MaxHealth = most
+		human.Health = most * share
 	end
 	local near, chased = Army.danger(player, Config.Danger)
 	local speed

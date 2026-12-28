@@ -42,21 +42,23 @@ Powers.Styles = {
 	},
 } :: { [string]: any }
 
--- shape: "line" from the player forward, "self" round the player, "front" a circle ahead,
+-- shape: "through" back and forth through one guard, "self" round the player, "front" a circle ahead,
 -- "aim" a circle where the player points. It strikes `times` times, `every` seconds, after `delay`.
 Powers.Moves = {
 	DashCut = {
 		name = "Dash cut",
 		icon = "slash",
 		cooldown = 3,
-		mult = 0.4, -- for each cut
-		shape = "line",
+		mult = 0.4, -- for each pass
+		shape = "through",
+		reach = 38, -- to the guard it picks; with nobody there it is one dash ahead
 		long = 28,
-		radius = 7,
-		charge = 0.35, -- the sword is held high, then the dash
+		radius = 7, -- round that guard, wherever it is by then
+		out = 11, -- how far past the guard each pass goes
+		turn = 165, -- degrees between one end and the next: almost straight back, so all cross the guard
+		charge = 0.18,
 		times = 6,
-		every = 0.08,
-		delay = 0.62, -- the cuts open when the dash is over
+		every = 0.13, -- one after the other, so each one is seen and heard
 		colors = { rgb(255, 143, 192), rgb(224, 36, 111) },
 		pattern = "burst",
 	},
@@ -146,6 +148,13 @@ Powers.Gain = {
 	cage = 12,
 }
 Powers.Grow = { hit = 0.12, fade = 0.06, hold = 4, size = 0.6, damage = 0.5 } -- the Giant's growing
+
+-- Where pass number `index` of a dash cut ends, seen from the guard; 0 is where the player came from.
+function Powers.passEnd(from: Vector3, index: number, out: number): Vector3
+	local flat = Vector3.new(from.X, 0, from.Z)
+	local way = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
+	return CFrame.Angles(0, math.rad(Powers.Moves.DashCut.turn * index), 0) * (way * out)
+end
 
 -- Finishing moves all hit equally hard and wide: a rarer one is a better show, not a stronger one.
 Powers.Ult = { mult = 10, radius = 42, ahead = 16, windup = 2.2, length = 3.3 }

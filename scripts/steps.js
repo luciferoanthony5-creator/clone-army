@@ -4,6 +4,7 @@
 // client/server/edit <luau code, or @file> | shot <name> [x,y,z lx,ly,lz]
 // record <name> <seconds> [client code]   films the game view of a maximised Studio (15 pictures a second, 2560 px screen) while the code runs
 // sheet <name> <shot names...>   puts shots together in one picture. Pictures go to $TEMP/clone-shots.
+// QUIET=1 leaves the windows alone while the owner is playing on this computer: no focus, no film.
 const { spawn, execFileSync } = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const dir = path.join(os.tmpdir(), "clone-shots");
 fs.mkdirSync(dir, { recursive: true });
@@ -37,6 +38,7 @@ const STEP = {
 		fs.writeFileSync(path.join(dir, name + ".png"), Buffer.from(image.data, "base64"));
 	},
 	record: async (a) => {
+		if (process.env.QUIET) return "not filmed: it would film whatever window is in front";
 		const [name, seconds, ...code] = a.split(" ");
 		const file = path.join(dir, name + ".mp4");
 		const film = spawn("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "ddagrab=framerate=15:draw_mouse=0:offset_y=250:video_size=2560x1090,hwdownload,format=bgra", "-t", seconds, "-vf", "scale=1280:-2", "-r", "15", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", file], { stdio: ["ignore", "ignore", "pipe"] });
@@ -64,7 +66,7 @@ c.save(f"{d}/{name}.png")`, dir, name, ...shots]);
 	},
 };
 (async () => {
-	try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "focus-studio.ps1")], { stdio: "ignore" }); } catch {}
+	if (!process.env.QUIET) try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "focus-studio.ps1")], { stdio: "ignore" }); } catch {}
 	await send("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "cli", version: "1" } });
 	child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }) + "\n");
 	for (let i = 0; i < 60 && !studio; i++) {

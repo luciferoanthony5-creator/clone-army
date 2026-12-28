@@ -56,9 +56,11 @@ local CASES: { [string]: () -> () } = {
 		for _ = 1, 6 do
 			Rules.buyClone(profile, "Brawler")
 		end
-		check(not Rules.setJob(profile, 6, "army"), "army should be full")
-		check(Rules.setJob(profile, 1, "work"))
-		check(Rules.setJob(profile, 6, "army"))
+		profile.clones[2].mut = "Golden"
+		check(Rules.setJob(profile, 6, "army"), "a full army makes room")
+		check(Rules.count(profile, "army") == 4 and profile.clones[2].job == "army")
+		check(Rules.setJob(profile, 2, "work"))
+		check(not Rules.setJob(profile, 3, "work"), "work should be full")
 		check(not Rules.setJob(profile, 99, "army"))
 		check(not Rules.setJob(profile, 1, "king"))
 	end,
@@ -178,7 +180,112 @@ local CASES: { [string]: () -> () } = {
 		check(goal == "camp" and level == 1)
 		check(Rules.goal(profile, true) == "home")
 		profile.best = 5
+		profile.step = "done"
 		check(select(3, Rules.goal(profile, false)) == 5)
+	end,
+	["the guide stops after the first cage and returns for the first egg"] = function()
+		local profile = Rules.newProfile()
+		profile.coins = 1000
+		for _ = 1, 3 do
+			Rules.buyClone(profile, "Brawler")
+		end
+		check(not Rules.startQuest(profile), "no quest before a camp is beaten")
+		check(not Rules.questDid(profile, "camps") and profile.did.camps == 0)
+		profile.best = 1
+		check(Rules.goal(profile, false) == "camp") -- its cage
+		check(Rules.startQuest(profile) and not Rules.startQuest(profile))
+		check(Rules.goal(profile, false) == "none")
+		for _ = 1, 5 do -- more of one thing does not replace the other
+			check(not Rules.questDid(profile, "upgrades"))
+		end
+		check(not Rules.questDid(profile, "camps"))
+		profile.coins = 0
+		check(Rules.questDid(profile, "camps") and not Rules.questDid(profile, "camps"))
+		check(profile.coins == Config.Egg.price, "the reward buys exactly one egg")
+		check(Rules.goal(profile, false) == "egg")
+		check(Rules.buyEgg(profile, 0, 0) and profile.coins == 0)
+		local goal, words = Rules.goal(profile, false)
+		check(goal == "none" and words == "" and profile.step == "done")
+		check(not Rules.buyEgg(profile, 0, 0))
+	end,
+	["the guide shows once how a strong worker becomes a fighter"] = function()
+		local profile = Rules.newProfile()
+		for _ = 1, 5 do
+			Rules.addClone(profile, "Brawler", "Normal")
+		end
+		profile.best, profile.step = 1, "quest"
+		check(Rules.goal(profile, false) == "none", "equal clones need no change")
+		local clone = check(Rules.addClone(profile, "Brawler", "Slimy"))
+		check(clone.job == "work" and Rules.goal(profile, false) == "swap")
+		check(Rules.goal(profile, true) == "home")
+		check(Rules.setJob(profile, clone.id, "army") and clone.job == "army")
+		check(Rules.goal(profile, false) == "none")
+		check(Rules.setJob(profile, clone.id, "work") and not Rules.shouldFight(profile))
+	end,
+	["health grows with its upgrade, also in an older save"] = function()
+		local profile = Rules.newProfile()
+		check(Rules.health(profile) == Config.Health.start)
+		profile.coins = 1e6
+		check(Rules.buyUpgrade(profile, "Health"))
+		check(Rules.health(profile) == Config.Health.start + Config.Health.step)
+		profile.levels.Health = nil :: any
+		Rules.repair(profile)
+		check(Rules.health(profile) == Config.Health.start)
+	end,
+	["every pass of a dash cut goes through the guard"] = function()
+		local move = Powers.Moves.DashCut
+		local from = Vector3.new(14, 0, -9)
+		for pass = 1, move.times do
+			local a = Powers.passEnd(from, pass - 1, move.out)
+			local b = Powers.passEnd(from, pass, move.out)
+			check(((a + b) / 2).Magnitude < 2, `pass {pass} misses`)
+			check((a - b).Magnitude > move.out * 1.8, `pass {pass} is short`)
+		end
+	end,
+	["saves from before the quest go on where they were"] = function()
+		for _, each in { { 0, 0, "first" }, { 1, 0, "first" }, { 1, 2, "quest" }, { 3, 9, "done" } } do
+			local profile = Rules.newProfile()
+			profile.best, profile.pods = each[1] :: number, each[2] :: number
+			profile.did = nil :: any
+			Rules.repair(profile)
+			check(profile.step == each[3], `{each[1]} {each[2]} {profile.step}`)
+			check(profile.did.camps == 0 and profile.did.upgrades == 0)
+		end
+	end,
+	["eggs keep to their odds and never make the army weaker"] = function()
+		local total, seen, tries = 0, {}, 2000
+		for _, each in Config.Egg.odds do
+			total += each.chance
+		end
+		check(total == 100, "odds add up to " .. total)
+		for try = 1, tries do
+			local profile = Rules.newProfile()
+			profile.coins = Config.Egg.price
+			local got = check(Rules.buyEgg(profile, (try - 0.5) / tries, 0.99))
+			check(got.kind == "Brawler", "only unlocked types hatch")
+			seen[got.mut] = (seen[got.mut] or 0) + 1
+		end
+		for _, each in Config.Egg.odds do
+			check(math.abs(seen[each.mut] / tries * 100 - each.chance) < 0.1, each.mut)
+		end
+		local profile = Rules.newProfile()
+		for _ = 1, 7 do
+			Rules.addClone(profile, "Brawler", "Normal")
+		end
+		profile.coins = 1e6
+		local got = check(Rules.buyEgg(profile, 0, 0))
+		check(got.out == "Normal Brawler" and #profile.clones == 7)
+		check(Rules.count(profile, "army") == 4 and Rules.count(profile, "work") == 3)
+		for _ = 1, 9 do
+			check(Rules.buyEgg(profile, 0, 0))
+		end
+		local before = profile.coins
+		got = check(Rules.buyEgg(profile, 0, 0)) -- full of clones just as good
+		check(not got.out and got.coins > 0 and profile.coins < before and #profile.clones == 7)
+		for _, clone in profile.clones do
+			check(clone.mut == "Slimy")
+		end
+		check(Rules.count(profile, "army") == 4)
 	end,
 	["danger marks cover what they show"] = function()
 		local circle = { x = 10, z = 0, r = 8 }

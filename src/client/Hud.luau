@@ -35,6 +35,8 @@ local PAIR = {
 }
 
 local coins, income, goal, carryBar, messages: any
+local showGoal: () -> () = nil :: any
+local pressArmy, pressJob: any -- "Press here!" signs for making a strong worker a fighter
 local steps: { any } = {}
 local orders: { [string]: any } = {}
 local shown = 0
@@ -61,6 +63,20 @@ end
 -- The army window ---------------------------------------------------------------------------
 -- Every clone is a badge in the colours of its mutation, standing with the fighters or the workers.
 -- Empty places show as holes. The chosen badge has its card at the right.
+
+-- A small gold sign that bobs beside a button, for the guide.
+local function pressSign(on: Instance, words: string): any
+	local sign = Theme.plate(on, Theme.Pair.Gold, 999, { ZIndex = 6, Visible = false })
+	local label = Theme.label(sign.face, words, 16)
+	sign.frame.Size = UDim2.fromOffset(Theme.width(label) + 26, 32)
+	local scale = new("UIScale", sign.frame, { Scale = 0.94 })
+	TweenService:Create(
+		scale,
+		TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Scale = 1.1 }
+	):Play()
+	return sign.frame
+end
 
 local badges: { [number]: any } = {}
 local chosen: number? = nil
@@ -119,6 +135,10 @@ local function drawCard(clone: any)
 		then `Back in {clone.down}s`
 		else `x{(Config.Mutations :: any)[clone.mut].mult} strength`
 	local fights = clone.job == "army"
+	pressJob.Visible = clone.id == state.hint
+	if pressJob.Visible then
+		clonecard.note.Text = "Stronger than a fighter!"
+	end
 	Theme.setIcon(clonecard.jobIcon, if fights then "work" else "charge")
 	clonecard.job.Text = if fights then "Go work" else "Go fight"
 	clonecard.jobPlate.tint(if fights then Theme.Pair.Blue else Theme.Pair.Red)
@@ -301,6 +321,8 @@ local function makeArmyWindow()
 			drawArmy()
 		end
 	)
+	pressJob = pressSign(job, "Press here!")
+	pressJob.AnchorPoint, pressJob.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 0, -4)
 	local jobIcon = Theme.icon(jobPlate.face, "work", 24)
 	jobIcon.Position = UDim2.new(0, 24, 0.5, 0)
 	clonecard = {
@@ -605,6 +627,7 @@ function Hud.update(now: any)
 	coins.Text = tostring(now.coins)
 	income.Text = `+{now.income}/s`
 	goal.Text = now.goalText
+	showGoal()
 	carryBar.Visible = now.carrying
 	for level, step in steps do
 		local won = level <= now.best
@@ -624,6 +647,7 @@ function Hud.update(now: any)
 		coins.TextColor3 = Color.Coin
 		TweenService:Create(coins, TweenInfo.new(0.5), { TextColor3 = Color3.new(1, 1, 1) }):Play()
 	end
+	pressArmy.Visible = now.hint ~= nil
 	Battle.set(now.style, now.ult)
 	Battle.show(not now.carrying and not Theme.anyOpen())
 	PowerWindows.update(now)
@@ -680,6 +704,8 @@ local function makeScreen(touch: boolean)
 			table.insert(slots, slot)
 		end
 	end
+
+	pressArmy = pressSign(slots[1], "Press here!")
 
 	-- the goal, with the messages under it
 	local front = new("ScreenGui", gui.Parent, { -- messages also show over an open window
@@ -861,6 +887,8 @@ local function makeScreen(touch: boolean)
 		for _, slot in slots do
 			slot.Size = UDim2.fromOffset(if compact then 50 else 68, if compact then 50 else 68)
 		end
+		pressArmy.AnchorPoint = if compact then Vector2.new(0, 0) else Vector2.new(0, 0.5)
+		pressArmy.Position = if compact then UDim2.new(0, 0, 1, 6) else UDim2.new(1, 10, 0.5, 0)
 		top.Position = UDim2.new(0.5, 0, 0, edge)
 		ribbon.Size = UDim2.fromOffset(10, if compact then 34 else 42)
 		fitText()
@@ -897,8 +925,14 @@ local function makeScreen(touch: boolean)
 	placeRail()
 	Battle.start(gui, touch)
 	-- an open window has the screen to itself; coins and the window buttons stay
+	local covered = false
+	showGoal = function() -- no words, no card: the player is on their own now
+		card.Visible = not covered and goal.Text ~= ""
+	end
 	Theme.onWindow = function(on)
-		card.Visible, bottom.Visible, rail.Visible = not on, not on, not on
+		covered = on
+		showGoal()
+		bottom.Visible, rail.Visible = not on, not on
 		top.Position = if on then UDim2.new(0.5, 0, 1, -64) else UDim2.new(0.5, 0, 0, edge)
 		Battle.show(not on and not (state and state.carrying))
 		if hit then
@@ -965,6 +999,9 @@ function Hud.toggleSound()
 end
 
 function Hud.toggle()
+	if state and state.hint then
+		chosen = state.hint
+	end
 	armyWindow.toggle()
 	drawArmy()
 end

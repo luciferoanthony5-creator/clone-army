@@ -182,27 +182,36 @@ function Vfx.burst(look: Look, at: Vector3, r: number, rocks: number)
 	end
 end
 
--- A curved blade of light: `turn` puts it in place, `wide` is how far round it goes in radians.
+-- A curved blade of light: `turn` puts it in place, `wide` is how far round it goes in radians, from
+-- right to left (less than zero: left to right), opening in `sweep` seconds. With `on` it stays with
+-- that part while it opens.
 function Vfx.slash(
 	turn: CFrame,
 	radius: number,
 	wide: number,
 	thick: number,
 	color: Color3,
-	seconds: number
+	seconds: number,
+	sweep: number?,
+	on: BasePart?
 )
 	local count = 14
+	local begun = if on then on.Position else Vector3.zero
 	for index = 0, count - 1 do
 		local share = index / (count - 1)
 		local angle = (share - 0.5) * wide
-		local size =
-			Vector3.new(thick * math.sin(share * math.pi) + 0.1, 0.25, radius * wide / count * 1.25)
+		local size = Vector3.new(
+			thick * math.sin(share * math.pi) + 0.1,
+			0.25,
+			radius * math.abs(wide) / count * 1.25
+		)
 		local at = turn
 			* CFrame.Angles(0, angle, 0)
 			* CFrame.new(0, 0, -radius)
 			* CFrame.Angles(0, math.pi / 2, 0)
-		task.delay(share * seconds * 0.3, function()
-			local bar = Vfx.effect("Part", size, at, color, seconds)
+		task.delay(share * (sweep or seconds * 0.3), function()
+			local moved = if on then on.Position - begun else Vector3.zero
+			local bar = Vfx.effect("Part", size, at + moved, color, seconds)
 			Vfx.tween(
 				bar,
 				seconds * 0.7,
