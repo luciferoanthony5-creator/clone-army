@@ -208,13 +208,22 @@ function Camps.fill(camp: Camp)
 	end
 	setSign(camp)
 	camp.guards = 0
+	local own = camp.beast and (Config.BeastGuards :: any)[Config.Beasts[camp.beast]]
 	for index = 1, info.guards do
-		local angle = math.pi * 2 * index / info.guards
-		guard(
-			camp,
-			camp.x + math.cos(angle) * (8 + camp.level),
-			camp.z + math.sin(angle) * (8 + camp.level)
-		)
+		if own then
+			local side = if index % 2 == 0 then 1 else -1
+			local angle = math.rad(own.angles[math.ceil(index / 2)])
+			local at = camp.frame
+				* CFrame.new(math.sin(angle) * own.apart * side, 0, math.cos(angle) * own.apart) -- the front is at +Z
+			guard(camp, at.X, at.Z)
+		else
+			local angle = math.pi * 2 * index / info.guards
+			guard(
+				camp,
+				camp.x + math.cos(angle) * (8 + camp.level),
+				camp.z + math.sin(angle) * (8 + camp.level)
+			)
+		end
 		camp.guards += 1
 	end
 	if info.boss then

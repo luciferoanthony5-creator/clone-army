@@ -152,6 +152,10 @@ Config.BeastGuards = {
 		folk = "Golem",
 		kinds = { "Tank", "Tank", "Brawler", "Archer" },
 		like = "Tank",
+		-- half of them on each side: this far from the middle, at these angles from the front.
+		-- In the usual ring he stands over them and hides them.
+		apart = 22,
+		angles = { 48, 72, 96, 120 },
 	},
 }
 Config.BeastRest = 3.5 -- seconds of ordinary biting between big moves
