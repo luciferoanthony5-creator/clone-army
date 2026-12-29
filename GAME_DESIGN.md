@@ -105,6 +105,10 @@ his own jungle, a good piece of land for each place.
    Frozen Bowl.
 8. **The Crater**, with Old Kaboom's Volcano Throne.
 
+**Guards** (owner, 2026-12-28): Raiders at levels 1 and 2, Dark Knights at level 3 and beside King Gloop
+and Bonejaw, Frost Trolls in the Troll Tents of level 4, Magma Golems beside Old Kaboom. The golems come
+as fighters, archers and tanks, all as tough as the tanks beside the other bosses.
+
 **Travel time** (owner: 2 to 3 minutes from home to the far end without stopping): the farthest boss is
 2:16 from the nearest home and 2:49 from the farthest, boat included. `scripts/layout.py` prints this.
 
