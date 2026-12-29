@@ -4,6 +4,8 @@ its real joint names, scaled to our size. Clothes are cut from the body itself, 
 Run: blender --background --factory-startup --python art/models/modern.py -- stand | hands | classes | raiders | dark-knights | clones | run <folder> | run-<group> <folder> [pictures]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 from kit import *
 import people, classes, enemies, clones
 from people import SIDES, sword, cutlass, heater, grow, mirror
@@ -758,6 +760,95 @@ def dark_tank():
     return a
 
 
+def toga(a, color, trim, top=3.2, hem=1.42, n=72, folds=18):
+    """One soft cloth: folds fan out from the left shoulder, and a round skirt hangs close to hips and legs."""
+    back = C.to_3x3().inverted()
+    pts = [back @ v.co for q in ("UpperTorso", "LowerTorso", "RightUpperLeg", "LeftUpperLeg") for v in a.body[q].data.vertices]
+    rows, wide, front, rear = [], 0, 0, 0
+    steps = 9
+    for i in range(steps + 1):
+        y = top + (hem - top) * i / steps
+        near = [p for p in pts if abs(p.y - y) < 0.16] if i else [back @ v.co for v in a.body["UpperTorso"].data.vertices if abs((back @ v.co).y - y) < 0.06]  # the waist is tight
+        wide, front, rear = (max(was, now) for was, now in ((wide, max(abs(p.x) for p in near)), (front, max(-p.z for p in near)), (rear, max(p.z for p in near))))
+        t = i / steps
+        ring = []
+        for k in range(n):
+            u = 2 * math.pi * k / n
+            f = (0.012 + 0.034 * t) * math.cos(folds * u + 0.5 * math.sin(3 * u))
+            r = 0.065 + 0.05 * min(1.0, t * 5) + 0.1 * t + f
+            c, q = math.cos(u), math.sin(u)
+            ring.append((c * (wide + r), y, q * ((rear if q > 0 else front) + r)))
+        rows.append(ring)
+    inner = [[(x * 0.93, y, z * 0.93) for x, y, z in r] for r in reversed(rows)]
+    g = Geo(3)
+    g.rings(rows + inner, color, cap=False)
+    waist = [[(x * k, y, z * k) for x, _, z in rows[0]] for k, y in ((0.97, top + 0.06), (1.04, top + 0.05), (1.05, top - 0.06), (0.97, top - 0.08))]
+    g.rings(waist, trim, cap=False)
+    o = a.rigid("LowerTorso", g)
+    o.name = "skirt_Geo"  # cloth, so light.py may simplify it
+    for s, side in SIDE.items():
+        leg = o.vertex_groups.new(name=side + "UpperLeg")
+        for v in o.data.vertices:
+            q = back @ v.co
+            w = max(0.0, min(1.0, (2.95 - q.y) / 0.7)) * max(0.0, min(1.0, 0.5 + s * q.x * 1.3))
+            if w > 0:
+                leg.add([v.index], min(1.0, w), "REPLACE")
+    # the chest: rings wrapped around the body and smoothed, cut from the left shoulder to the right armpit
+    body, pin = a.body["UpperTorso"], Vector((-0.42, 4.42, 0))
+    tree = BVHTree.FromPolygons([back @ v.co for v in body.data.vertices], [tuple(p.vertices) for p in body.data.polygons])
+    ys, reach = [3.12 + 0.115 * i for i in range(13)], []
+    for y in ys:
+        row = []
+        for k in range(n):
+            d = Vector((math.cos(2 * math.pi * k / n), 0, math.sin(2 * math.pi * k / n)))
+            hit = tree.ray_cast(Vector((0, y, -0.07)) + d * 3, -d)[0]
+            row.append((hit - Vector((0, y, -0.07))).length if hit else 0.3)
+        reach.append(row)
+    flat = reach
+    for _ in range(12):
+        flat = [[(flat[max(i - 1, 0)][k] + flat[min(i + 1, 12)][k] + flat[i][k - 1] + flat[i][(k + 1) % n]) / 4 for k in range(n)] for i in range(13)]
+    rows = []
+    for i, y in enumerate(ys):
+        ring = []
+        for k in range(n):
+            u = 2 * math.pi * k / n
+            r = max(flat[i][k], reach[i][k] - 0.03) + 0.06
+            x = r * math.cos(u)
+            low = min(1.0, (y - 3.1) / 0.5)
+            r += 0.017 * low * math.cos(math.atan2(x - pin.x, pin.y + 0.1 - y) * 21) * min(1.0, math.hypot(x - pin.x, pin.y - y) / 0.4)
+            ring.append((r * math.cos(u), y, -0.07 + r * math.sin(u)))
+        rows.append(ring)
+    for k, up in ((0.82, 0.06), (0.55, 0.08)):
+        rows.append([(x * k, ys[-1] + up, -0.07 + (z + 0.07) * k) for x, _, z in rows[12]])
+    g = Geo(3)
+    g.rings(rows, color, cap=False)
+    o = build("cloth_Geo", g, Matrix.Identity(4))
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    c3 = C.to_3x3()
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=c3 @ Vector((0.0, 4.5, 0)), plane_no=c3 @ Vector((-1.0, -0.72, 0)), clear_inner=True)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.set_sharp_from_angle(angle=math.radians(60))
+    near = KDTree(len(body.data.vertices))
+    for v in body.data.vertices:
+        near.insert(v.co, v.index)
+    near.balance()
+    for q in body.vertex_groups:
+        o.vertex_groups.new(name=q.name)
+    for v in o.data.vertices:  # moves with the skin under it
+        for q in body.data.vertices[near.find(v.co)[1]].groups:
+            o.vertex_groups[body.vertex_groups[q.group].name].add([v.index], q.weight, "REPLACE")
+    so = o.modifiers.new("s", "SOLIDIFY")
+    so.thickness, so.offset = 0.045, -1
+    a.wear(o)
+    top = min((p for p in rows[10] if abs(p[0] + 0.3) < 0.06), key=lambda p: p[2])
+    g = Geo(3)
+    g.stud((top[0], top[1], top[2] - 0.01), 0.11, trim, h=0.07)
+    a.rigid("Chest", g)
+
+
 def statue():
     a, m = Avatar("Statue"), gear(clones.statue)
     puff(a, 0.05)
@@ -765,7 +856,7 @@ def statue():
     a.fists = ()
     dress(a, "gold", "gold", "gold", "gold")
     a.head(clones.statue)
-    suit(a, m, wide=0.56, deep=0.9)
+    toga(a, "cream", "gold_d")
     band(a, "LowerArm", "gold_d", 0.74, 0.88)
     for y in (0.5, 0.75, 1.0, 1.25):
         band(a, "LowerLeg", "gold_d", y, y + 0.08, 0.03)

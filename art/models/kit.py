@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("KIT_OUT") or os.path.join(os.path.dirname(os.path.dirname(HERE)), "options", "models")
 os.makedirs(OUT, exist_ok=True)
+LITE = False  # light.py: no rounded edges, fewer sides
 C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox axes to Blender axes
 
 PAL = {
@@ -83,7 +84,7 @@ class Geo:
 
     def _bm(self, bm, color, pos=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, jitter=0.03):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        if bevel > 0:
+        if bevel > 0 and not LITE:
             bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect="EDGES", profile=0.5, clamp_overlap=True)
         m = self.stack[-1] @ mat4(pos, rot)
         flip = m.determinant() < 0
@@ -163,6 +164,8 @@ class Geo:
 
     def lathe(self, pos, profile, color, segs=12, rot=(0, 0, 0), bevel=0.0, turn=0.0, cap=True):
         """Turns [(radius, y), ...] around Y."""
+        if LITE:
+            segs = 20 if segs >= 40 else min(segs, 14)
         self.rings([[(0, y, 0)] if r < 1e-6 else [(r * math.cos(2 * math.pi * (i + turn) / segs), y, r * math.sin(2 * math.pi * (i + turn) / segs)) for i in range(segs)]
                     for r, y in profile], color, pos, rot, bevel, cap)
 
