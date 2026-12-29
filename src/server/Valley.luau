@@ -86,7 +86,8 @@ function Valley.label(
 	local gui = Instance.new("BillboardGui")
 	gui.Name = name
 	gui.Size = size
-	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	-- counted along the part's own axes, and a round floor lies on its side
+	gui.StudsOffsetWorldSpace = on.CFrame:VectorToObjectSpace(Vector3.new(0, height, 0))
 	gui.MaxDistance = 130
 	gui.Parent = on
 	local label = Instance.new("TextLabel")
@@ -471,7 +472,7 @@ local function camp(parent: Instance, index: number, level: number, middle: CFra
 	Valley.label(
 		sign,
 		"Title",
-		7,
+		9.5, -- clear of the wooden sign
 		UDim2.fromScale(17, 5),
 		if beast then `BOSS\n{beast}` else `LEVEL {level}\n{info.name}`
 	)
@@ -766,8 +767,8 @@ local function marketStall(town: Model, at: CFrame)
 		Valley.label(
 			stand,
 			"Title",
-			4.6,
-			UDim2.fromScale(7, 1.6),
+			4.2,
+			UDim2.fromScale(5.8, 1.4),
 			(Config.Upgrades :: any)[name].name
 		)
 		if name == "Sword" then

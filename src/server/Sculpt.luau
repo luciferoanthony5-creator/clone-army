@@ -72,7 +72,8 @@ local function camp(model: Model)
 	local info = CAMPS[style]
 	assert(info, `no model for the camp style {style}`)
 	local at = model:GetPivot() * TURN -- a camp's front is +Z
-	local scale = Rules.campRadius(model:GetAttribute("Level") :: number) / info.radius
+	local radius = Rules.campRadius(model:GetAttribute("Level") :: number)
+	local scale = radius / info.radius
 	Sculpt.put(model, info.name .. "_floor", at * CFrame.new(0, 0.35, 0), scale)
 	Sculpt.whole(model, info.name, at * CFrame.new(0, 0.35, 0), scale, true)
 	-- the sign stands before the wall and looks at who comes
@@ -112,7 +113,8 @@ function Sculpt.apply(map: Instance): string
 		for _, name in { "market_stall", "egg_house" } do
 			local mark = town:FindFirstChild(name) :: BasePart?
 			assert(mark, `the town has no place for {name}`)
-			Sculpt.whole(town, name, mark.CFrame, mark:GetAttribute("Scale") :: number, true)
+			-- its pivot: the round floor itself lies on its side
+			Sculpt.whole(town, name, mark:GetPivot(), mark:GetAttribute("Scale") :: number, true)
 		end
 	end
 	return `{camps} camps, {plants} plants, {#Config.Places} places`
