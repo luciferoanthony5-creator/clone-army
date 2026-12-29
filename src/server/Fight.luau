@@ -4,6 +4,7 @@
 -- decided here. Clients draw it (client/Show.luau) from the "Move" and "Ult" messages.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
@@ -21,9 +22,15 @@ export type State = {
 	dodgeUntil: number, -- nor during a dash cut
 	quick: boolean, -- testers: no waiting, power always full
 	safe: boolean, -- testers: never hurt
+	freshUntil: number, -- just started: at peace with other players
+	swing: Rules.Swing?, -- the last plain hit with a weapon in the hand
+	restUntil: number, -- no clash before then
 }
 
 local Fight = {}
+Fight.states = {} :: { [Player]: State }
+-- Set by the game: takes the health of a player hit by another one.
+Fight.onRivalHit = function(_player: Player, _damage: number, _by: Player, _ult: boolean?) end
 
 function Fight.new(): State
 	return {
@@ -37,6 +44,9 @@ function Fight.new(): State
 		dodgeUntil = 0,
 		quick = false,
 		safe = false,
+		freshUntil = 0,
+		swing = nil,
+		restUntil = 0,
 	}
 end
 
@@ -105,6 +115,131 @@ local function strike(
 	return #hits > 0
 end
 
+-- The other players for whom `test` holds and who may be hurt: nobody in the town or on a boat,
+-- nobody who has just started, and nothing at all from someone who stands in the town.
+local function rivals(player: Player, test: (number, number, number) -> boolean): { Player }
+	local found = {}
+	local me = Army.leaders[player]
+	if not me or me.boat or Rules.inTown(me.x, me.z) then
+		return found
+	end
+	for other, leader in Army.leaders do
+		local fight = Fight.states[other]
+		if
+			other ~= player
+			and fight
+			and leader.alive
+			and not leader.boat
+			and not Fight.isSafe(fight)
+			and os.clock() > fight.freshUntil
+			and not Rules.inTown(leader.x, leader.z)
+			and test(leader.x, leader.z, 1)
+		then
+			table.insert(found, other)
+		end
+	end
+	return found
+end
+
+local function strikeRivals(player: Player, list: { Player }, damage: number, ult: boolean?)
+	local hits = {}
+	for _, other in list do
+		local human = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
+		local leader = Army.leaders[other]
+		if human and leader then
+			local taken = Rules.duelDamage(damage, human.MaxHealth, ult)
+			table.insert(hits, { x = leader.x, z = leader.z, damage = math.round(taken) })
+			Fight.onRivalHit(other, taken, player, ult)
+		end
+	end
+	if #hits > 0 then
+		Wire.get("Fx"):FireClient(player, "Hits", hits)
+	end
+end
+
+-- Two weapons meet: sparks for everyone near, and those who swung are pushed apart.
+local function clash(a: Player, x: number, z: number, b: Player?)
+	local leader = Army.leaders[a]
+	Wire.get("Fx"):FireAllClients("Clash", {
+		x = (leader.x + x) / 2,
+		z = (leader.z + z) / 2,
+		users = { a.UserId, if b then b.UserId else nil },
+	})
+end
+
+-- A guard's blow at a player who is swinging at it: the weapons meet and nobody is hurt.
+function Fight.parries(player: Player, unit: Army.Unit): boolean
+	local fight, now = Fight.states[player], os.clock()
+	if
+		not fight
+		or now < fight.restUntil
+		or unit.boss
+		or unit.kind == "Archer"
+		or not Rules.meets(fight.swing, unit.x, unit.z, now)
+	then
+		return false
+	end
+	fight.restUntil = now + Config.Clash.restGuard
+	fight.swing = nil
+	clash(player, unit.x, unit.z)
+	local leader = Army.leaders[player]
+	local way = flat(Vector3.new(unit.x - leader.x, 0, unit.z - leader.z)) or Vector3.zAxis
+	unit.x += way.X * 3
+	unit.z += way.Z * 3
+	unit.cool += 0.4
+	return true
+end
+
+-- A plain hit on players counts a moment later, so that a swing against it can still meet it.
+local function swingAtRivals(
+	player: Player,
+	fight: State,
+	swing: Rules.Swing,
+	damage: number,
+	single: boolean
+)
+	task.delay(Config.Clash.wait, function()
+		local me, now = Army.leaders[player], os.clock()
+		if not me or not me.alive then
+			return
+		end
+		local list = rivals(player, function(x, z, extra)
+			return Rules.meets({
+				at = now,
+				x = me.x,
+				z = me.z,
+				dx = swing.dx,
+				dz = swing.dz,
+				reach = swing.reach - 3 + extra,
+			}, x, z, now)
+		end)
+		table.sort(list, function(a, b)
+			local one, two = Army.leaders[a], Army.leaders[b]
+			return Army.distance(one.x, one.z, me.x, me.z) < Army.distance(two.x, two.z, me.x, me.z)
+		end)
+		if single then
+			list = { list[1] }
+		elseif fight.swing ~= swing then
+			return -- this swing has met another weapon already
+		end
+		for _, other in list do
+			local theirs = Fight.states[other]
+			if
+				not single
+				and now > math.max(fight.restUntil, theirs.restUntil)
+				and Rules.meets(theirs.swing, me.x, me.z, now)
+			then
+				fight.restUntil, theirs.restUntil = now + Config.Clash.rest, now + Config.Clash.rest
+				fight.swing, theirs.swing = nil, nil
+				local leader = Army.leaders[other]
+				clash(player, leader.x, leader.z, other)
+				return
+			end
+		end
+		strikeRivals(player, list, damage)
+	end)
+end
+
 -- Fills the finishing move a little.
 function Fight.charge(profile: Rules.Profile, fight: State, power: number)
 	if os.clock() > fight.noGainUntil then
@@ -139,7 +274,17 @@ function Fight.swing(player: Player, profile: Rules.Profile, fight: State, direc
 	end
 	local range = attack.range * (1 + fight.grow * Powers.Grow.size)
 	local units = Army.inFront(player, way.X, way.Z, range)
-	if attack.range > 30 then -- one star, for whoever is nearest
+	local star = attack.range > 30 -- a thrown star: no weapon to clash with
+	local here = Army.leaders[player]
+	local swing: Rules.Swing =
+		{ at = os.clock(), x = here.x, z = here.z, dx = way.X, dz = way.Z, reach = range }
+	fight.swing = if star then nil else swing
+	fight.freshUntil = 0
+	-- one star is for whoever is nearest, and guards come first
+	if not star or #units == 0 then
+		swingAtRivals(player, fight, swing, damageOf(profile, fight, attack.mult), star)
+	end
+	if star then -- one star, for whoever is nearest
 		local leader = Army.leaders[player]
 		table.sort(units, function(a, b)
 			return Army.distance(a.x, a.z, leader.x, leader.z)
@@ -170,6 +315,7 @@ function Fight.move(
 	if not ready(fight, name, move.cooldown) then
 		return
 	end
+	fight.freshUntil = 0
 	local leader = Army.leaders[player]
 	local from = Vector3.new(leader.x, 0, leader.z)
 	local size = 1 + fight.grow * Powers.Grow.size
@@ -223,12 +369,14 @@ function Fight.move(
 				if prey then
 					at = Vector3.new(prey.x, 0, prey.z)
 				end
-				local units = Army.inside(function(x, z, extra)
+				local function touched(x: number, z: number, extra: number): boolean
 					local ox, oz = x - at.X, z - at.Z
 					local on = math.clamp(ox * way.X + oz * way.Z, 0, along)
 					return Army.distance(ox, oz, way.X * on, way.Z * on) <= radius + extra
-				end)
+				end
+				local units = Army.inside(touched)
 				local mult = if prey then move.mult else move.mult * 3
+				strikeRivals(player, rivals(player, touched), damageOf(profile, fight, mult))
 				if
 					strike(player, units, damageOf(profile, fight, mult), 0.2, true) and not gained
 				then
@@ -249,9 +397,11 @@ function Fight.move(
 			if move.shape == "self" then -- stays with the player
 				at = Vector3.new(leader.x, 0, leader.z)
 			end
-			local units = Army.inside(function(x, z, extra)
+			local function touched(x: number, z: number, extra: number): boolean
 				return Army.distance(x, z, at.X, at.Z) <= radius + extra
-			end)
+			end
+			local units = Army.inside(touched)
+			strikeRivals(player, rivals(player, touched), damageOf(profile, fight, move.mult))
 			if
 				strike(player, units, damageOf(profile, fight, move.mult), move.push or 0.6, true)
 				and not gained
@@ -283,12 +433,14 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 	end
 	local at = Vector3.new(leader.x, 0, leader.z) + way * ahead
 	profile.power = 0
+	fight.freshUntil = 0
 	fight.noGainUntil = os.clock() + length + 0.5
 	fight.safeUntil = os.clock() + length
+	local function touched(x: number, z: number, extra: number): boolean
+		return Army.distance(x, z, at.X, at.Z) <= ult.radius + extra
+	end
 	local function caught()
-		return Army.inside(function(x, z, extra)
-			return Army.distance(x, z, at.X, at.Z) <= ult.radius + extra
-		end)
+		return Army.inside(touched)
 	end
 	local foes = {}
 	for _, unit in caught() do -- everyone in it stops and stares
@@ -311,6 +463,7 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 	local damage = Rules.swordDamage(profile) * ult.mult
 	task.delay(windup, function()
 		if Army.leaders[player] then
+			strikeRivals(player, rivals(player, touched), damage, true)
 			strike(player, caught(), damage, 6)
 		end
 	end)

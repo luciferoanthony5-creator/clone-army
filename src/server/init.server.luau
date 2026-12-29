@@ -407,9 +407,25 @@ Army.onKnockedOut = function(unit, by)
 	Camps.knockedOut(unit)
 end
 
-Army.onPlayerHit = function(player, damage)
+Fight.onRivalHit = function(player, damage, by)
+	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if human and human.Health > 0 then
+		human:TakeDamage(damage)
+		tell(player, "Hurt", damage)
+		Camps.carrierHit(player)
+		if human.Health <= 0 then
+			tell(player, "Say", `{by.DisplayName} beat you!`)
+			tell(by, "Say", `You beat {player.DisplayName}!`)
+		end
+	end
+end
+
+Army.onPlayerHit = function(player, damage, by)
 	local session = sessions[player]
 	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if by and session and Fight.parries(player, by) then
+		return
+	end
 	if human and session and not Fight.isSafe(session.fight) then
 		human:TakeDamage(damage)
 		tell(player, "Hurt", damage)
@@ -574,6 +590,7 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	session.fight.size, session.fight.grow = 1, 0
+	session.fight.freshUntil = os.clock() + Config.Duel.fresh
 	player.DevEnableMouseLock = false -- Shift is the dash
 	human.MaxHealth = Rules.health(session.profile)
 	human.Health = human.MaxHealth
@@ -624,6 +641,7 @@ local function join(player: Player)
 		alive = false,
 	}
 	sessions[player] = session
+	Fight.states[player] = session.fight
 	local owner = (home:FindFirstChild("Gate") :: Instance):FindFirstChild(
 			"Text",
 			true
@@ -643,6 +661,7 @@ local function leave(player: Player)
 	local session = sessions[player]
 	if session then
 		sessions[player] = nil
+		Fight.states[player] = nil
 		local owner = (session.home:FindFirstChild("Gate") :: Instance):FindFirstChild(
 				"Text",
 				true

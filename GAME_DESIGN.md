@@ -106,6 +106,17 @@ Mountains are too steep to climb. Water can be swum, slowly. The border is an in
 sea. `scripts/layout.py` places everything; `Rules.gapTo` measures the distance to a barrier and
 `Rules.shore` to the coast.
 
+## Players against players (owner, 2026-12-28)
+
+Players can fight each other everywhere except in the shop hub; homes are not safe either. Nobody is hurt on a
+boat, or for 5 seconds after a start unless they attack first. A hit does 45% of what a guard would take and never more
+than 30% of the other's full health (60% for a finishing move), so strong players cannot end a new one in
+one hit. Three hits knock a carried cage loose. The winner gets no coins yet, and clones do not join in.
+
+**Clashing weapons**, wherever a player fights: two swings that meet within a quarter of a second give sparks and
+a ring of metal, hurt nobody and push both players apart. A guard's blow can be met the same way. Not for
+clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.Duel`, `Config.Clash`.
+
 ## Fighting (built 2026-12-27)
 
 - Three styles: Sword Hero (from the start), Giant (level 2 camp; every hit makes you grow), Star
@@ -147,8 +158,6 @@ that reach every fight, move, cage and boss. It keeps its own saves. In the live
 
 ## Decided for the next steps
 
-- Players can fight each other everywhere except at home. (Suggested, not decided by the owner: new
-  players are protected at first, and the game pays the winner, so nobody loses coins.)
 - The crater bosses are our own designs; the owner's reels give the feel, and the designs stay
   original (owner, 2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
   clones) and Bonejaw (a horned tyrant in bone and basalt) each have their own place. No two share an attack; each is

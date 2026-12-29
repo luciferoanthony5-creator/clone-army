@@ -65,10 +65,44 @@ local function fighter(): (BasePart?, Humanoid?)
 	return root, human
 end
 
+-- Another player to fight: in front, and nearer than the nearest guard, so that friends beside
+-- someone at a camp are not aimed at.
+local function rivalAhead(root: BasePart, look: Vector3, reach: number, foe: any): Vector3?
+	local at = root.Position
+	if Rules.inTown(at.X, at.Z) then
+		return nil
+	end
+	local least = reach
+	if foe then
+		least = math.min(least, Vector3.new(foe.x - at.X, 0, foe.z - at.Z).Magnitude)
+	end
+	local best: Vector3? = nil
+	for _, other in Players:GetPlayers() do
+		local body = other ~= player and other.Character
+		local spot = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local human = body and body:FindFirstChildOfClass("Humanoid")
+		if spot and human and human.Health > 0 and not human.SeatPart then
+			local to = (spot.Position - at) * Vector3.new(1, 0, 1)
+			if
+				to.Magnitude < least
+				and (to.Magnitude < 4 or to.Unit:Dot(look) > 0.5)
+				and not Rules.inTown(spot.Position.X, spot.Position.Z)
+			then
+				best, least = spot.Position, to.Magnitude
+			end
+		end
+	end
+	return best
+end
+
 -- Turns toward the nearest guard, so it works the same with a thumb or a mouse.
 local function aimAt(root: BasePart, reach: number): (Vector3, any)
 	local way = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
 	local foe = Units.nearestFoe(root.Position.X, root.Position.Z, reach, true)
+	local rival = rivalAhead(root, way, reach, foe)
+	if rival then
+		foe = { x = rival.X, z = rival.Z, info = {} }
+	end
 	if foe then
 		local to = Vector3.new(foe.x - root.Position.X, 0, foe.z - root.Position.Z)
 		if to.Magnitude > 0.5 then
@@ -554,6 +588,20 @@ local FX: { [string]: (any, any?) -> () } = {
 			shake = math.max(shake, math.clamp(1.6 - far / 80, 0, 1.3))
 			Sounds.play("BossSlam", at)
 		end)
+	end,
+	Clash = function(data)
+		Show.clash(data)
+		local root = rootPart()
+		if root and table.find(data.users, player.UserId) then
+			shake = math.max(shake, 0.5)
+			local away = (root.Position - Vector3.new(data.x, root.Position.Y, data.z))
+				* Vector3.new(1, 0, 1)
+			if away.Magnitude > 0.1 and not dashing then
+				-- against a guard the player stays nearly in place, or a camp would push them out
+				local hard = if #data.users > 1 then Config.Clash.push else Config.Clash.push * 0.4
+				rush(root, away.Unit, hard, 0.14)
+			end
+		end
 	end,
 	Kill = function(data)
 		Hud.pop("+" .. data.coins, Ground.point(data.x, data.z, 7), YELLOW)

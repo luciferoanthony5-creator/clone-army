@@ -65,7 +65,7 @@ Army.units = {} :: { [number]: Unit }
 Army.leaders = {} :: { [Player]: Leader }
 -- Set by the game: called when a unit is knocked out, and when a guard hits a player.
 Army.onKnockedOut = function(_unit: Unit, _by: Player?) end
-Army.onPlayerHit = function(_player: Player, _damage: number) end
+Army.onPlayerHit = function(_player: Player, _damage: number, _by: Unit?) end
 -- A beast has someone to fight: returns whether it starts a big move.
 Army.onBeastTurn = function(_unit: Unit, _x: number, _z: number): boolean
 	return false
@@ -373,7 +373,7 @@ local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 		then
 			unit.cool = unit.rate
 			unit.hits += 1
-			Army.onPlayerHit(prey.player, unit.damage)
+			Army.onPlayerHit(prey.player, unit.damage, unit)
 		end
 	else
 		walk(unit, unit.postX, unit.postZ, 0.5, dt)

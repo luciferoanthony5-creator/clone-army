@@ -1106,6 +1106,19 @@ function Show.swing(data: any)
 	end
 end
 
+-- Two weapons meet: a white spark, a flat cross of light and the ring of metal.
+function Show.clash(data: any)
+	local at = Ground.point(data.x, data.z, 3.6)
+	if not near(at, 160) then
+		return
+	end
+	local look = { hot = Color3.fromRGB(255, 236, 160), glow = Color3.fromRGB(255, 170, 60) }
+	Vfx.streaks(look, at, 7, 12)
+	local spark = Vfx.ball(at, 1.6, WHITE, 0.16)
+	Vfx.tween(spark, 0.16, { Size = Vector3.one * 5, Transparency = 1 })
+	Sounds.play("Clash", at)
+end
+
 function Show.move(data: any)
 	if data.move == "DashCut" and data.user == Players.LocalPlayer.UserId then
 		return -- shown with the key press already, because it carries the player

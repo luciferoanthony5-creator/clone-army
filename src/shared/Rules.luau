@@ -445,6 +445,30 @@ function Rules.sideOf(barrier: any, x: number, z: number): number
 	return (x - at) / math.sqrt(1 + lean * lean)
 end
 
+-- The shop hub: nobody hurts a player there.
+function Rules.inTown(x: number, z: number): boolean
+	return math.sqrt((x - Config.Town.x) ^ 2 + (z - Config.Town.z) ^ 2) < Config.TownSize + 6
+end
+
+-- What a hit that does `damage` to a guard does to a player.
+function Rules.duelDamage(damage: number, health: number, ult: boolean?): number
+	local duel = Config.Duel
+	return math.min(damage * duel.share, health * (if ult then duel.mostUlt else duel.most))
+end
+
+-- A plain hit with a weapon in the hand: when, from where, which way and how far it reaches.
+export type Swing = { at: number, x: number, z: number, dx: number, dz: number, reach: number }
+
+-- Whether a weapon swung like this meets one at another spot: in time, near enough and in front.
+function Rules.meets(swing: Swing?, x: number, z: number, now: number): boolean
+	if not swing or now - swing.at > Config.Clash.window then
+		return false
+	end
+	local dx, dz = x - swing.x, z - swing.z
+	local far = math.sqrt(dx * dx + dz * dz)
+	return far <= swing.reach + 3 and (far < 4 or (dx * swing.dx + dz * swing.dz) / far > 0.25)
+end
+
 -- How far a spot is from the coast; less than zero on land. Read from the grid in Layout.
 local shores: { number }? = nil
 local ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"

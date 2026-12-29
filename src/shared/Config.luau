@@ -291,6 +291,13 @@ Config.CarryHits = 3 -- hits before the pod is dropped
 Config.DropSeconds = 15 -- a dropped pod can be grabbed again this long
 Config.RecoverSeconds = 10 -- a knocked-out clone is back this soon
 
+-- Players fight players everywhere but in the town. `share` of the damage a guard would take, and
+-- never more than `most` of the other's full health in one hit (`mostUlt` for a finishing move).
+-- fresh: seconds of peace after a start, or until the first attack.
+Config.Duel = { share = 0.45, most = 0.3, mostUlt = 0.6, fresh = 5 }
+-- Two weapons that meet: how close in time the swings are, the wait before a hit on a player counts,
+-- the rest before the next clash with a player or a guard, and the push apart.
+Config.Clash = { window = 0.25, wait = 0.12, rest = 0.8, restGuard = 1.2, push = 42 }
 Config.Sword = { damage = 14, step = 7, range = 11, cooldown = 0.42 }
 Config.FollowRange = 26 -- while following, clones fight whatever comes this close to you
 Config.ChargeRange = 85

@@ -263,6 +263,23 @@ local CASES: { [string]: () -> () } = {
 		end
 		check(Rules.count(profile, "army") == 4)
 	end,
+	["the shop hub is the only safe place, and no hit on a player is too hard"] = function()
+		check(Rules.inTown(Config.Town.x, Config.Town.z + 50))
+		for _, home in Config.Homes do
+			check(not Rules.inTown(home.x, home.z))
+		end
+		check(Rules.duelDamage(14, 200) == 14 * Config.Duel.share)
+		check(Rules.duelDamage(1e6, 200) == 200 * Config.Duel.most)
+		check(Rules.duelDamage(1e6, 200, true) == 200 * Config.Duel.mostUlt)
+	end,
+	["weapons meet only in time, in reach and in front"] = function()
+		local swing = { at = 10, x = 0, z = 0, dx = 0, dz = 1, reach = 11 }
+		check(Rules.meets(swing, 0, 9, 10.1) and Rules.meets(swing, 5, 8, 10.1))
+		check(not Rules.meets(swing, 0, 9, 10.5), "too late")
+		check(not Rules.meets(swing, 0, 20, 10.1), "too far")
+		check(not Rules.meets(swing, 0, -9, 10.1), "behind")
+		check(not Rules.meets(nil, 0, 0, 10))
+	end,
 	["danger marks cover what they show"] = function()
 		local circle = { x = 10, z = 0, r = 8 }
 		check(Rules.inMark(circle, 17, 0) and not Rules.inMark(circle, 19, 0))
