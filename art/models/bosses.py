@@ -12,7 +12,13 @@ def hexagon(r, turn=0.0):
 def old_kaboom():
     """An ancient tortoise that carries a volcano. Slow, grumpy, white eyebrows and beard."""
     m = Model("Boss_OldKaboom", "Old Kaboom")
-    s0, h = m["Shell"], m["Head_"]
+    s0 = m["Shell"]
+    neck = m.hinge("Neck", (0, 3.4, -4.4), "Shell")
+    neck2 = m.hinge("Neck2", (0, 3.7, -6.2), "Neck")
+    h = m.hinge("Skull", (0, 4.7, -7.5), "Neck2")
+    jaw = m.hinge("Jaw", (0, 4.5, -8.4), "Skull")
+    brows = m.hinge("Brows", (0, 6.2, -10.2), "Skull")
+    m.hinge("Rocks", (0, 10, 0), "Shell")
     # belly plate and shell rim
     s0.lathe((0, 0, 0), [(4.6, 2.3), (5.4, 2.8), (5.6, 3.4)], "bone_d", 10, turn=0.5)
     s0.lathe((0, 0, 0), [(5.7, 3.1), (6.5, 3.3), (6.5, 3.9), (5.9, 4.3)], "canyon_d", 10, turn=0.5)
@@ -40,8 +46,8 @@ def old_kaboom():
                 s0.path([(0, 10.6, -2.0), (0, 10.3, -2.6), (0.1, 8.4, -3.75), (-0.05, 6.4, -4.95), (0.05, 5.2, -5.6)][:L + 2], [0.5, 0.62, 0.7, 0.55, 0.3][:L + 2], "!lava_l", 6, flat=0.5)
     # rocks thrown from the crater
     for x, y, z, q in ((0.6, 12.2, -0.4, 0.8), (-0.9, 11.7, 0.2, 0.6), (1.6, 11.6, 0.6, 0.5)):
-        s0.rock((x, y, z), (q, q, q), "basalt", int(y * 10))
-        s0.crystal((x, y - 0.15, z), (x * 0.5, y - 1.2, z * 0.5), q * 0.34, "!lava", 5, 0.2)
+        m["Rocks"].rock((x, y, z), (q, q, q), "basalt", int(y * 10))
+        m["Rocks"].crystal((x, y - 0.15, z), (x * 0.5, y - 1.2, z * 0.5), q * 0.34, "!lava", 5, 0.2)
     # palm-tree-sized greenery on the old shell's lower ledge
     for a, y, r in ((62, 6.05, 5.05), (285, 6.05, 5.05)):
         ar = math.radians(a)
@@ -49,32 +55,56 @@ def old_kaboom():
         s0.path([p, p + Vector((0, 0.7, 0))], [0.12, 0.1], "wood_d", 6)
         for j in range(3):
             s0.lathe(tuple(p + Vector((0, 0.5 + j * 0.5, 0))), [(0.62 - 0.15 * j, 0), (0, 0.8)], "green", 6)
-    # legs like tree stumps
+    # legs like tree stumps: thigh under the shell, round knee, shin, flat foot
     for sx in SIDES:
         for z, part in ((-3.6, "F"), (3.6, "B")):
-            g = m[f"Leg{part}{'R' if sx > 0 else 'L'}"]
-            with g.at((sx * 4.4, 0, z), (0, -sx * (30 if z < 0 else 150), 0)):
-                g.tube([(0, 1.5, 1.6, 0, 0.3), (0.9, 1.3, 1.35, 0, 0.3), (3.4, 1.25, 1.25, 0, 0.3)], "moss", bevel=0.12)
-                g.box((0, 1.9, -1.32), (1.5, 0.9, 0.3), "green_l", bevel=0.1)
-                g.box((0, 0.95, -1.44), (1.1, 0.55, 0.3), "green_l", bevel=0.1)
+            n = part + ("R" if sx > 0 else "L")
+            thigh, shin, foot = m.hinge("Thigh" + n, (sx * 4.4, 3.5, z), "Shell"), m.hinge("Shin" + n, (sx * 4.4, 2.0, z), "Thigh" + n), m.hinge("Foot" + n, (sx * 4.4, 0.75, z), "Shin" + n)
+            at = dict(pos=(sx * 4.4, 0, z), rot=(0, -sx * (30 if z < 0 else 150), 0))
+            with thigh.at(**at):
+                thigh.tube([(1.7, 1.2, 1.22, 0, 0.3), (2.5, 1.32, 1.34, 0, 0.3), (3.3, 1.2, 1.2, 0, 0.3)], "moss", bevel=0.12)
+                thigh.box((0, 2.55, -1.34), (1.5, 0.85, 0.3), "green_l", bevel=0.1)
+            with shin.at(**at):
+                shin.lathe((0, 2.0, 0), [(0, -1.2), (0.85, -0.85), (1.2, 0), (0.85, 0.85), (0, 1.2)], "moss", 12)
+                shin.tube([(0.6, 1.24, 1.26, 0, 0.3), (1.9, 1.2, 1.22, 0, 0.3)], "moss", bevel=0.08)
+                shin.box((0, 1.45, -1.3), (1.15, 0.7, 0.3), "green_l", bevel=0.1)
+            with foot.at(**at):
+                foot.lathe((0, 0.75, 0), [(0, -0.7), (0.9, -0.5), (1.22, 0), (0.9, 0.5), (0, 0.7)], "moss", 12)
+                foot.tube([(0, 1.5, 1.6, -0.1, 0.3), (0.45, 1.46, 1.55, -0.1, 0.3), (0.85, 1.25, 1.28, 0, 0.3)], "moss", bevel=0.1)
                 for x in (-0.85, 0, 0.85):
-                    g.box((x, 0.32, -1.62), (0.6, 0.6, 0.5), "bone", bevel=0.12)
-    m["Tail"].path([(0, 2.9, 5.4), (0.2, 2.2, 7.0), (0.5, 1.8, 8.2)], [0.9, 0.6, 0.1], "moss", 6)
-    # neck and head
-    h.path([(0, 3.4, -4.6), (0, 3.7, -6.4), (0, 4.9, -7.6)], [1.35, 1.2, 1.1], "moss", 8)
+                    foot.box((x, 0.32, -1.72), (0.6, 0.6, 0.5), "bone", bevel=0.12)
+    # tail in three links
+    for i, (a, b, r0, r1) in enumerate((((0, 2.9, 5.0), (0.1, 2.5, 6.4), 0.95, 0.74), ((0.1, 2.5, 6.4), (0.3, 2.1, 7.5), 0.72, 0.5), ((0.3, 2.1, 7.5), (0.5, 1.8, 8.7), 0.5, 0.05))):
+        t = m.hinge(f"Tail{i + 1}", a, f"Tail{i}" if i else "Shell")
+        t.path([a, b], [r0, r1], "moss", 8)
+        t.lathe(a, [(0, -r0), (r0 * 0.75, -r0 * 0.7), (r0, 0), (r0 * 0.75, r0 * 0.7), (0, r0)], "moss", 8)
+        t.box(Vector(a).lerp(Vector(b), 0.5) + Vector((0, r0 * 0.8, 0)), (r0 * 0.8, 0.3, 0.7), "green_l", bevel=0.08)
+    # neck in two links with folds of skin over the joints
+    neck.path([(0, 3.3, -3.8), (0, 3.7, -6.2)], [1.45, 1.3], "moss", 10)
+    neck2.lathe((0, 3.7, -6.2), [(0, -1.3), (0.95, -0.9), (1.32, 0), (0.95, 0.9), (0, 1.3)], "moss", 12)
+    neck2.path([(0, 3.7, -6.2), (0, 4.9, -7.7)], [1.28, 1.15], "moss", 10)
+    for g, a, b, r in ((neck, (0, 3.45, -4.9), (0, 3.52, -5.3), 1.5), (neck2, (0, 4.05, -6.65), (0, 4.3, -6.95), 1.36)):
+        g.path([a, b], [r, r], "green_l", 10)
+    # head; the lower jaw is its own piece with the beard on it, dark mouth inside
+    with jaw.at((0, 5.2, -8.3)):
+        jaw.tube([(-1.4, 1.25, 1.1, -0.95, 0.35), (-0.84, 1.38, 1.22, -0.95, 0.35)], "moss", bevel=0.1)
+        jaw.box((0, -0.86, -0.95), (2.1, 0.12, 1.9), "red_d", bevel=0.03)
+        jaw.box((0, -0.8, -1.1), (1.1, 0.14, 1.5), "tongue", bevel=0.05)
+        for i, (x, L) in enumerate(((-0.75, 1.0), (-0.38, 1.5), (0, 1.9), (0.38, 1.5), (0.75, 1.0))):
+            jaw.taper((x, -1.2, -1.55 + abs(x) * 0.25), (0.62, 0.6), (0.42, 0.4), L, "snow" if i % 2 == 0 else "ice_l", (180, 0, -x * 9), 0.1)
     with h.at((0, 5.2, -8.3)):
-        h.tube([(-1.5, 1.25, 1.35, -0.2, 0.3), (-0.6, 1.65, 1.75, -0.3, 0.3), (0.6, 1.6, 1.6, -0.1, 0.3), (1.5, 1.1, 1.1, 0.1, 0.3)], "green_l", bevel=0.14)
-        h.tube([(-1.35, 1.3, 1.15, -0.95, 0.35), (-0.45, 1.42, 1.25, -0.95, 0.35), (-0.05, 1.1, 0.95, -0.85, 0.35)], "moss", bevel=0.12)  # beak
+        h.tube([(-1.1, 1.3, 1.1, 0.1, 0.3), (-0.6, 1.65, 1.75, -0.3, 0.3), (0.6, 1.6, 1.6, -0.1, 0.3), (1.5, 1.1, 1.1, 0.1, 0.3)], "green_l", bevel=0.14)
+        h.tube([(-0.82, 1.4, 1.24, -0.95, 0.35), (-0.45, 1.42, 1.25, -0.95, 0.35), (-0.05, 1.1, 0.95, -0.85, 0.35)], "moss", bevel=0.1)  # beak
+        h.box((0, -0.8, -0.95), (2.1, 0.1, 1.9), "ink", bevel=0.02)
         f = Face(h, y=0, r=0, flat=-2.22, s=1.9)
-        f.frown(w=0.42, v=-0.36, bend=0.5, t=0.07)
+        f.frown(w=0.42, v=-0.31, bend=0.5, t=0.07)
         f = Face(h, y=0, r=0, flat=-1.95, s=2.9)
         f.eyes(v=0.16, w=0.15, h=0.25, gap=0.3, cut=0.35)
         for x in SIDES:
-            h.box((x * 0.88, 1.02, -1.98), (1.3, 0.42, 0.5), "snow", (0, 0, x * 16), 0.12)
-            h.taper((x * 1.42, 1.22, -1.95), (0.46, 0.44), (0.2, 0.18), 0.95, "snow", (0, 0, -x * 142), 0.08)
+            with brows.at((0, 5.2, -8.3)):
+                brows.box((x * 0.88, 1.02, -1.98), (1.3, 0.42, 0.5), "snow", (0, 0, x * 16), 0.12)
+                brows.taper((x * 1.42, 1.22, -1.95), (0.46, 0.44), (0.2, 0.18), 0.95, "snow", (0, 0, -x * 142), 0.08)
             h.box((x * 0.3, -0.3, -2.18), (0.14, 0.14, 0.06), "ink", bevel=0)
-        for i, (x, L) in enumerate(((-0.75, 1.0), (-0.38, 1.5), (0, 1.9), (0.38, 1.5), (0.75, 1.0))):
-            h.taper((x, -1.2, -1.55 + abs(x) * 0.25), (0.62, 0.6), (0.42, 0.4), L, "snow" if i % 2 == 0 else "ice_l", (180, 0, -x * 9), 0.1)
         for x, z, q in ((0, 0.5, 0.6), (-0.6, 0.2, 0.45), (0.6, 0.3, 0.45)):
             h.rock((x, 1.5, z), (q * 1.6, q, q * 1.6), "basalt_l", int(q * 100 + x * 10))
     return m

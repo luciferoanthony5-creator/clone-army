@@ -154,6 +154,7 @@ def raider_tank():
 
 def troll_body(m, cloth="navy", brow=0.35, mouth="grin", tusk=0.42):
     body(m, "troll", "troll", cloth, head=False)
+    m.feet = True
     h, t = m["Head"], m["Torso"]
     h.tube([(3.94, 0.62, 0.5, -0.08, 0.3), (4.12, 0.78, 0.66, -0.06, 0.3), (4.62, 0.74, 0.64, -0.02, 0.3), (5.12, 0.62, 0.58, 0.02, 0.3), (5.24, 0.44, 0.42, 0.02, 0.3)], "troll")
     f = Face(h, r=0, flat=-0.655)
@@ -213,7 +214,8 @@ def troll_sword():
         g.box((0, 0.5, 0), (1.0, 0.24, 0.36), "bone_d", bevel=0.06)
         g.prism((0, 0, 0), [(-0.26, 0.6), (0.26, 0.6), (0.36, 1.3), (0.26, 1.6), (0.44, 2.2), (0.3, 2.5), (0.0, 3.3), (-0.34, 2.6), (-0.22, 2.0), (-0.36, 1.5)], 0.18, "ice", bevel=0.05)
         g.prism((0, 0, 0), [(-0.08, 0.7), (0.08, 0.7), (0.1, 2.0), (0, 2.7), (-0.1, 2.0)], 0.24, "!sky")
-    m.pose = {"RArm": (34, 0, 14), "LArm": (-6, 0, -14), "RLeg": (-7, 0, 2), "LLeg": (7, 0, -2)}
+    m.pose = {"Torso": (-7, 8, 0), "Head": (5, -6, 0), "RArm": (8, 0, 16), "RFore": (44, 0, 0), "LArm": (-14, 0, -18), "LFore": (42, 0, 0), "RLeg": (4, 0, 4), "RShin": (-30, 0, 0), "RFoot": (24, 0, 0), "LLeg": (30, 0, -4), "LShin": (-34, 0, 0), "LFoot": (4, 0, 0)}
+    m.plant()
     return m
 
 
@@ -238,8 +240,10 @@ def troll_archer():
     for s, a in ((1, "RArm"), (-1, "LArm")):
         m[a].box((s * 1.5, 3.3, 0), (1.06, 1.44, 1.06), "navy", bevel=0.07)
         m[a].tube([(2.46, 0.6, 0.6, 0, 0.35), (2.76, 0.62, 0.62, 0, 0.35)], "snow", (s * 1.5, 0, 0), bevel=0.05)
-    m.pose = {"RLeg": (7, 0, 0), "LLeg": (-7, 0, 0)}
+    m.pose = {"Torso": (-3, -8, 0), "Head": (3, 8, 0), "RLeg": (28, 0, 4), "RShin": (-30, 0, 0), "RFoot": (2, 0, 0), "LLeg": (0, 0, -4), "LShin": (-22, 0, 0), "LFoot": (20, 0, 0)}
+    m.plant()
     hold_bow(m, "ice", "!sky", string="snow", H=1.9, grip="snow", fletch="ice", head="!sky")
+    m.pose.update({"LArm": (30, 0, -16), "LFore": (24, 0, 0), "RArm": (-8, 0, 12), "RFore": (40, 0, 0)})
     return m
 
 
@@ -286,7 +290,8 @@ def troll_tank():
         g.rock((0, 2.1, 0), (1.7, 0.95, 0.95), "stone", 8)
         g.box((0, 2.1, 0), (0.34, 1.02, 1.02), "leather_d", bevel=0.05)
         g.rock((0.1, 2.56, 0), (1.3, 0.3, 0.8), "snow", 9)
-    m.pose = {"RArm": (30, 0, 18), "LArm": (6, 0, -10), "RLeg": (0, 0, 4), "LLeg": (0, 0, -4)}
+    m.pose = {"Torso": (-6, 0, 0), "Head": (4, 0, 0), "RArm": (4, 0, 20), "RFore": (38, 0, 0), "LArm": (-10, 0, -14), "LFore": (22, 0, 0), "RLeg": (24, 0, 6), "RShin": (-36, 0, 0), "RFoot": (12, 0, 0), "LLeg": (18, 0, -6), "LShin": (-34, 0, 0), "LFoot": (16, 0, 0)}
+    m.plant()
     return m
 
 

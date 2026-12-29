@@ -14,7 +14,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "options", "models")
+OUT = os.environ.get("KIT_OUT") or os.path.join(os.path.dirname(os.path.dirname(HERE)), "options", "models")
 os.makedirs(OUT, exist_ok=True)
 C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox axes to Blender axes
 
@@ -61,19 +61,24 @@ class Geo:
 
     def __init__(self, seed=1):
         self.v, self.f, self.c, self.m = [], [], [], []
+        self.shapes = []  # where each shape starts: (first corner, first face, in the hand)
+        self.held = 0
         self.rng = random.Random(seed)
         self.stack = [Matrix.Identity(4)]
 
     # -- placing a group of shapes: with g.at(pos, rot): ... --
-    def at(self, pos=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
+    def at(self, pos=(0, 0, 0), rot=(0, 0, 0), scale=1.0, held=False):
+        """A frame to draw in. held: what is drawn sits in the hand and is never cut at a joint."""
         geo, m = self, mat4(pos, rot, scale)
 
         class Frame:
             def __enter__(s):
                 geo.stack.append(geo.stack[-1] @ m)
+                geo.held += held
 
             def __exit__(s, *_):
                 geo.stack.pop()
+                geo.held -= held
         return Frame()
 
     def _bm(self, bm, color, pos=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, jitter=0.03):
@@ -87,6 +92,7 @@ class Geo:
         k = 1 if glow else self.rng.uniform(1 - jitter, 1 + jitter)
         col = tuple(min(x / 255 * k, 1) for x in PAL[name]) + (1,)
         base = len(self.v)
+        self.shapes.append((base, len(self.f), self.held > 0))
         bm.verts.ensure_lookup_table()
         for i, v in enumerate(bm.verts):
             v.index = i
@@ -110,10 +116,12 @@ class Geo:
 
     def add(self, model, at=(0, 0, 0), turn=0.0, k=1.0):
         """Puts a whole posed model into this mesh."""
+        model.rig()
         w = self.stack[-1] @ mat4(at, (0, turn, 0), k * model.scale)
         for piece, src in model.parts.items():
             m = w @ model.joint(piece)
             base = len(self.v)
+            self.shapes.append((base, len(self.f), self.held > 0))
             self.v += [m @ v for v in src.v]
             self.f += [[base + i for i in f] for f in src.f]
             self.c += src.c
@@ -231,12 +239,34 @@ class Geo:
 
 
 class Model:
-    """Named pieces, each turned round its own joint when posed."""
-    JOINT = {"RArm": (1.5, 3.6, 0), "LArm": (-1.5, 3.6, 0), "RLeg": (0.5, 2, 0), "LLeg": (-0.5, 2, 0), "Head": (0, 4, 0), "Torso": (0, 2, 0)}
+    """Named pieces, each turned round its own joint. A piece hangs from its parent, so a bent
+    knee carries the foot along. Arms and legs are drawn whole and cut at elbow and knee."""
+    JOINT = {"RArm": (1.5, 3.6, 0), "LArm": (-1.5, 3.6, 0), "RLeg": (0.5, 2, 0), "LLeg": (-0.5, 2, 0), "Head": (0, 4, 0), "Torso": (0, 2, 0),
+             "RFore": (1.5, 3.0, 0), "LFore": (-1.5, 3.0, 0), "RShin": (0.5, 1.1, 0), "LShin": (-0.5, 1.1, 0), "RFoot": (0.5, 0.42, 0), "LFoot": (-0.5, 0.42, 0)}
+    PARENT = {"RArm": "Torso", "LArm": "Torso", "Head": "Torso", "RFore": "RArm", "LFore": "LArm", "RShin": "RLeg", "LShin": "LLeg", "RFoot": "RShin", "LFoot": "LShin"}
+    CUTS = (("RArm", "RFore", 3.0), ("LArm", "LFore", 3.0), ("RLeg", "RShin", 1.1), ("LLeg", "LShin", 1.1))
 
     def __init__(self, name, title=None, scale=1.0, seed=1):
         self.name, self.title, self.scale, self.seed = name, title or name, scale, seed
         self.parts, self.pose, self.lift, self.ground, self.texts = {}, {}, 0, None, []
+        self.joints, self.parents, self.shift = dict(self.JOINT), dict(self.PARENT), {}
+        self.feet, self.rigged, self.built = False, False, []
+
+    def hinge(self, piece, at, parent=None):
+        """Gives a piece its turning point and what it hangs from."""
+        self.joints[piece] = at
+        if parent:
+            self.parents[piece] = parent
+        return self[piece]
+
+    def rig(self):
+        """Cuts arms at the elbow and legs at the knee (and ankle, for bare feet)."""
+        if self.rigged:
+            return
+        self.rigged = True
+        for upper, lower, y in self.CUTS + ((("RShin", "RFoot", 0.5), ("LShin", "LFoot", 0.5)) if self.feet else ()):
+            if upper in self.parts and lower not in self.parts:
+                self.parts[upper], self.parts[lower] = split(self.parts[upper], y, "Arm" in upper)
 
     def __getitem__(self, piece):
         if piece not in self.parts:
@@ -245,20 +275,80 @@ class Model:
 
     def joint(self, piece):
         """Where a posed piece goes, from its place on the standing body."""
-        j = Vector(self.JOINT.get(piece, (0, 0, 0)))
-        return Matrix.Translation((0, self.lift, 0)) @ Matrix.Translation(j) @ mat4((0, 0, 0), self.pose.get(piece, (0, 0, 0))) @ Matrix.Translation(-j)
+        j = Vector(self.joints.get(piece, (0, 0, 0)))
+        own = Matrix.Translation(Vector(self.shift.get(piece, (0, 0, 0)))) @ Matrix.Translation(j) @ mat4((0, 0, 0), self.pose.get(piece, (0, 0, 0))) @ Matrix.Translation(-j)
+        up = self.parents.get(piece)
+        return (self.joint(up) if up else Matrix.Translation((0, self.lift, 0))) @ own
+
+    def plant(self, soles=None):
+        """Raises or lowers the body until its lowest foot stands on the ground."""
+        self.lift = 0
+        soles = soles or [(p, (s * 0.5, 0, z)) for s, p in ((1, "RFoot"), (-1, "LFoot")) for z in (-0.75, 0.45)]
+        self.lift = -min((self.joint(p) @ Vector(q)).y for p, q in soles)
+
+    def repose(self):
+        """Moves the finished pieces to the present pose, for one picture of a film."""
+        for ob, piece, world, back in self.built:
+            ob.matrix_world = C @ world @ self.joint(piece) @ back @ C.inverted()
 
     def finish(self, at=(0, 0, 0), turn=0.0, scale=1.0):
+        self.rig()
         world = mat4(at, (0, turn, 0), self.scale * scale)
         obs = []
         for piece, g in self.parts.items():
             if not g.f:
                 continue
-            obs.append(build(f"{self.name}__{piece}", g, world @ self.joint(piece)))
+            m = world @ self.joint(piece)
+            obs.append(build(f"{self.name}__{piece}", g, m))
+            self.built.append((obs[-1], piece, world, m.inverted()))
         for body, pos, size, color in self.texts:
             t = text(body, pos, size, color)
             t.matrix_world = C @ world @ C.inverted() @ t.matrix_basis
         return obs
+
+
+def split(g, y, arm):
+    """Parts a limb at height y. Whole shapes go to the side they sit on; long ones are cut and
+    get a round joint inside, so a bent limb shows no gap. Things held in front go with the hand."""
+    up, low = Geo(), Geo()
+    ends = [n for n in g.shapes[1:]] + [(len(g.v), len(g.f), False)]
+    for (v0, f0, hand), (v1, f1, _) in zip(g.shapes, ends):
+        vs, fs = g.v[v0:v1], [[i - v0 for i in f] for f in g.f[f0:f1]]
+        lo, hi = Vector([min(v[k] for v in vs) for k in range(3)]), Vector([max(v[k] for v in vs) for k in range(3)])
+        mid = (lo + hi) / 2
+        held = hand or arm and (mid.z < -0.7 or lo.z < -0.95 and lo.y < y)
+
+        def put(to, bm):
+            base = len(to.v)
+            to.shapes.append((base, len(to.f), held))
+            bm.verts.index_update()
+            to.v += [v.co.copy() for v in bm.verts]
+            for f in bm.faces:
+                to.f.append([base + v.index for v in f.verts])
+                to.c.append(g.c[f0])
+                to.m.append(g.m[f0])
+            bm.free()
+
+        def mesh():
+            bm = bmesh.new()
+            bv = [bm.verts.new(v) for v in vs]
+            for f in fs:
+                bm.faces.new([bv[i] for i in f])
+            return bm
+        if held or min(y - lo.y, hi.y - y) < 0.3:
+            put(low if held or mid.y < y else up, mesh())
+            continue
+        for to, inner in ((up, True), (low, False)):
+            bm = mesh()
+            cut = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, y, 0), plane_no=(0, 1, 0), clear_inner=inner, clear_outer=not inner)
+            bmesh.ops.contextual_create(bm, geom=[e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)])
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            put(to, bm)
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=(hi.z - lo.z) * 0.48, radius2=(hi.z - lo.z) * 0.48, depth=(hi.x - lo.x) * 0.96,
+                              matrix=Matrix.Translation((mid.x, y, mid.z)) @ Matrix.Rotation(math.pi / 2, 4, "Y"))
+        put(up, bm)
+    return up, low
 
 
 def materials():
@@ -333,7 +423,7 @@ def text(body, at, size, color=(1, 1, 1), rot=(90, 0, 180)):
     return ob
 
 
-def sheet(name, models, spacing=5.2, view=(0.0, 0.2, 1), size=(2000, 1000), ground="grass", plinth=True, turn=-20, label=0.42, wide=1.9, lens=70, floor_color=(0.10, 0.30, 0.58), extra=()):
+def sheet(name, models, spacing=5.2, view=(0.0, 0.2, 1), size=(2000, 1000), ground="grass", plinth=True, turn=-20, label=0.42, wide=1.9, lens=70, floor_color=(0.10, 0.30, 0.58), extra=(), film=None):
     """Stands the models in a row, left to right, and saves options/models/<name>.png."""
     sc = bpy.context.scene
     fit = [v.co.copy() for ob in extra for v in ob.data.vertices]
@@ -359,10 +449,10 @@ def sheet(name, models, spacing=5.2, view=(0.0, 0.2, 1), size=(2000, 1000), grou
             text(mo.title.upper(), (x, -0.47 if plinth else 0.05, zf - (0.0 if plinth else 0)), label if plinth else label, rot=(90, 0, 180) if plinth else (0, 0, 180))
             fit.append(C @ Vector((x, -0.8, zf)))
         x -= sp[i] / 2
-    shoot(name, fit, view, size, lens, -0.7 if plinth else 0, floor_color)
+    shoot(name, fit, view, size, lens, -0.7 if plinth else 0, floor_color, film)
 
 
-def shoot(name, fit, view=(0.0, 0.2, 1), size=(2000, 1000), lens=70, floor=-0.7, floor_color=(0.10, 0.30, 0.58)):
+def shoot(name, fit, view=(0.0, 0.2, 1), size=(2000, 1000), lens=70, floor=-0.7, floor_color=(0.10, 0.30, 0.58), film=None):
     sc = bpy.context.scene
     bpy.ops.mesh.primitive_plane_add(size=6000, location=(0, 0, floor))
     m = bpy.data.materials.new("floor")
@@ -405,6 +495,15 @@ def shoot(name, fit, view=(0.0, 0.2, 1), size=(2000, 1000), lens=70, floor=-0.7,
     except AttributeError:
         pass
     sc.view_settings.view_transform = "Standard"
+    if film:  # (picture numbers, folder, function that poses the models for picture i)
+        count, folder, pose = film
+        sc.eevee.taa_render_samples = 16
+        for i in count:
+            pose(i)
+            sc.render.filepath = os.path.join(folder, f"{i:03d}.png")
+            bpy.ops.render.render(write_still=True)
+        print("FILM", name, len(count))
+        return
     path = os.path.join(OUT, name + ".png")
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)

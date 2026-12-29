@@ -180,7 +180,7 @@ def cape(g, color, trim=None, w=0.95, low=0.5, y=3.9, flare=1.25, ragged=0, z=0.
 
 def in_hand(m, side=1, tip=-55, lean=0):
     """A frame in the fist, turned so a raised arm carries the thing upright."""
-    return m["RArm" if side > 0 else "LArm"].at((side * 1.5, 2.16, -0.08), (tip, 0, lean))
+    return m["RArm" if side > 0 else "LArm"].at((side * 1.5, 2.16, -0.08), (tip, 0, lean), held=True)
 
 
 def sword(g, blade="steel_l", guard="gold", grip="leather_d", L=3.0, w=0.24, edge="steel", glow=None):
@@ -240,7 +240,7 @@ def grow(poly, k):
 
 def on_arm(m, side=-1, out=0.98, y=2.6):
     """A frame on the outside of the forearm facing forward, for a shield."""
-    return m["LArm" if side < 0 else "RArm"].at((side * 1.72, y, -out), (0, 0, 0))
+    return m["LArm" if side < 0 else "RArm"].at((side * 1.72, y, -out), (0, 0, 0), held=True)
 
 
 def fur(g, pts, color="cream", size=0.34, drop=0.42):
