@@ -60,7 +60,7 @@ def old_kaboom():
         for z, part in ((-3.6, "F"), (3.6, "B")):
             n = part + ("R" if sx > 0 else "L")
             thigh, shin, foot = m.hinge("Thigh" + n, (sx * 4.4, 3.5, z), "Shell"), m.hinge("Shin" + n, (sx * 4.4, 2.0, z), "Thigh" + n), m.hinge("Foot" + n, (sx * 4.4, 0.75, z), "Shin" + n)
-            at = dict(pos=(sx * 4.4, 0, z), rot=(0, -sx * (30 if z < 0 else 150), 0))
+            at = dict(pos=(sx * 4.4, 0, z), rot=(0, -sx * (30 if z < 0 else 24), 0))
             with thigh.at(**at):
                 thigh.tube([(1.7, 1.2, 1.22, 0, 0.3), (2.5, 1.32, 1.34, 0, 0.3), (3.3, 1.2, 1.2, 0, 0.3)], "moss", bevel=0.12)
                 thigh.box((0, 2.55, -1.34), (1.5, 0.85, 0.3), "green_l", bevel=0.1)

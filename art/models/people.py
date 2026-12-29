@@ -112,16 +112,19 @@ class Face:
 
 # -- the body -------------------------------------------------------------------------------
 
+EDGE = 0.07  # how soft the edges of the body are; lean.py raises it
+
+
 def body(m, skin="skin", shirt="blue", pants="blue_d", sleeve=None, shoes=None, head=True):
     """The plain blocky avatar, five studs tall, before any gear."""
     if head:
         m["Head"].lathe((0, 4, 0), [(0.44, 0), (0.56, 0.05), (R, 0.17), (R, 1.03), (0.56, 1.15), (0.44, 1.2)], skin, 24)
-    m["Torso"].box((0, 3, 0), (2, 2, 1), shirt, bevel=0.07)
+    m["Torso"].box((0, 3, 0), (2, 2, 1), shirt, bevel=EDGE)
     for s, a, l in ((1, "RArm", "RLeg"), (-1, "LArm", "LLeg")):
-        m[a].box((s * 1.5, 3, 0), (0.98, 2, 0.98), skin, bevel=0.07)
+        m[a].box((s * 1.5, 3, 0), (0.98, 2, 0.98), skin, bevel=EDGE)
         if sleeve:
-            m[a].box((s * 1.5, 3.42, 0), (1.03, 1.2, 1.03), sleeve, bevel=0.06)
-        m[l].box((s * 0.5, 1, 0), (0.98, 2, 0.98), pants, bevel=0.07)
+            m[a].box((s * 1.5, 3.42, 0), (1.03, 1.2, 1.03), sleeve, bevel=EDGE - 0.01)
+        m[l].box((s * 0.5, 1, 0), (0.98, 2, 0.98), pants, bevel=EDGE)
         if shoes:
             boot(m[l], s, shoes)
 

@@ -240,9 +240,67 @@ def kaboom(folder):
     sheet("film", [m], spacing=18.4, size=(1280, 900), plinth=False, floor=-2.0, turn=-38, label=0, view=(0.1, 0.46, 1), extra=[room], film=(pose_all[PART], folder, pose))
 
 
+def run(p, armed=("R",), shield=False, heavy=1.0):
+    """The modern Roblox run: body leaning in, elbows bent and pumping, heel folding up behind,
+    toes pushing off, and a moment in the air at every step."""
+    out = {"Torso": (-15 - 2 * math.cos(2 * p), 13 * math.sin(p), 3 * math.cos(p) * heavy), "Head": (12 + 2 * math.cos(2 * p + 0.5), -11 * math.sin(p), 0)}
+    for s, q, side in (("R", p, 1), ("L", p + math.pi, -1)):
+        hip = 14 + 46 * math.sin(q)
+        fold = max(0.0, math.cos(q + 0.35))
+        knee = -(16 + 88 * fold ** 1.25)
+        push = max(0.0, -math.sin(q)) * max(0.0, math.sin(q + 2.2) + 0.6)
+        out[s + "Leg"], out[s + "Shin"] = (hip, 0, 2 * side), (knee, 0, 0)
+        out[s + "Foot"] = (-(hip + knee) * (0.55 if fold > 0 else 0.8) - 22 * min(1, push), 0, 0)
+        swing = -math.sin(q) * (0.62 if s in armed else 1.0)
+        if shield and s == "L":
+            out["LArm"], out["LFore"] = (14 + 12 * swing, 0, -10), (46, 0, 0)
+        else:
+            hold = s in armed  # a hand with a weapon stays lower and further out, clear of the face
+            out[s + "Arm"], out[s + "Fore"] = ((-6 if hold else 4) + 50 * swing, 0, (17 if hold else 9) * side), ((46 if hold else 74) + 22 * swing, 0, 0)
+    return out
+
+
+def runners(folder):
+    """One stride that repeats: the picture count is exactly one run cycle at 60 a second."""
+    import classes, enemies, clones
+    from lean import slim
+    pick = [(classes.knight, True), (classes.forest_hood, False), (enemies.raider_sword, False), (enemies.troll_sword, False), (enemies.dark_sword, False), (clones.ALL[4], False)]
+    ms, N, FAR = [slim(f) for f, _ in pick], 36, 7.6
+    gap, turn = 6.0, -48
+    lanes, slabs = [], []
+    for i, m in enumerate(ms):
+        world = mat4((-(i + 0.5) * gap, 0, 0), (0, turn, 0))
+        g = Geo(3)
+        g.box((0, -0.55, 0), (3.5, 0.5, 9.0), "dark", bevel=0.12)
+        slabs.append(build("lane", g, world))
+        for k in range(6):
+            g = Geo(k)
+            g.box((0, -0.17, 0), (3.2, 0.34, FAR / 4 - 0.08), "grass" if k % 2 else "green_l", bevel=0.06)
+            lanes.append((build("turf", g, Matrix.Identity(4)), world, k))
+
+    def pose(i):
+        for ob, world, k in lanes:  # the ground runs backwards under them
+            w = FAR / 4
+            z = (k * w + FAR * i / N) % (6 * w) - 3 * w
+            inside = max(1e-3, min(1.0, (4.4 - abs(z)) / (w * 0.5)))
+            ob.matrix_world = C @ world @ mat4((0, 0, z), (0, 0, 0), (1.0, 1.0, inside) if inside > 0.01 else (1e-3, 1e-3, 1e-3)) @ C.inverted()
+        for k, (m, (_, shield)) in enumerate(zip(ms, pick)):
+            p = TAU * (i / N + (0, 0.42, 0.15, 0.7, 0.3, 0.85)[k])
+            m.pose = run(p, () if k == 5 else ("R", "L") if k == 1 else ("R",), shield)
+            m.plant()
+            m.lift += 0.34 * max(0.0, math.cos(2 * p + 0.5)) ** 1.5  # both feet off the ground
+            m.repose()
+    pose_all = range(N)
+    for m in ms:
+        m.pose = run(0.6)
+        m.plant()
+    sheet("film", ms, spacing=gap, size=(1920, 800), plinth=False, floor=-0.8, turn=turn, label=0, extra=slabs, film=(pose_all[PART], folder, pose))
+
+
 if __name__ == "__main__":
     what, folder, *first = sys.argv[sys.argv.index("--") + 1:]
     PART = slice(*(int(k) if k else None for k in first[0].split(":"))) if first else slice(None)
     os.makedirs(folder, exist_ok=True)
     reset()
-    kaboom(folder) if what == "old-kaboom" else people(what, folder)
+    films = {"old-kaboom": kaboom, "run": runners}
+    films[what](folder) if what in films else people(what, folder)
