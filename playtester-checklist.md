@@ -1,0 +1,89 @@
+# Grow a Clone Army: things to try
+
+Thank you for testing! Pick any part; you don't have to do them all. You need nothing but the published game on
+Roblox.
+
+**For every problem, tell us:** what you did, what happened, what you expected, and what you play on (phone, tablet,
+computer or console). A screenshot or a short video helps a lot. "This was boring" and "I didn't know what to do" are
+useful answers too.
+
+This list is for the next version, with the new characters, boats and docks. It is not published yet (2026-12-28).
+
+## 1. First ten minutes (alone, with a new save, about 10 minutes)
+
+Best with someone who has never played. Don't help them.
+
+- [ ] Do you know what to do without asking? Where did you stop and wonder?
+- [ ] Clone yourself three times, put a clone to work, and beat a level 1 camp (Lookout).
+- [ ] Carry the cage home. Is it clear that you are slow and cannot fight while you carry it?
+- [ ] Finish the quest and open an egg.
+- [ ] You start weak: 5 sword damage and 100 health. Does it feel fair, too hard or too easy? How often did you die?
+- [ ] After about five minutes: do you feel clearly stronger?
+
+## 2. Phone or tablet (alone, about 10 minutes)
+
+We have not tested on a phone, so this one matters most.
+
+- [ ] Can you reach and read every button? Does anything overlap?
+- [ ] Walk, fight and turn the camera at the same time.
+- [ ] Beat a camp with your army on Charge. Is it smooth, or does it stutter?
+- [ ] Steer a boat.
+- [ ] Does the game get slower, or the phone hot, after ten minutes? Which phone is it?
+
+## 3. Your army (alone, about 10 minutes)
+
+- [ ] **Follow:** the clones stay beside you and don't fight.
+- [ ] **Charge:** they attack the guards. Do they ever stand around doing nothing?
+- [ ] **Retreat:** they walk home and wait at the gate. Does one get stuck on the way?
+- [ ] Beaten clones come back after 30 seconds. Is that too long, too short or right?
+- [ ] Can you tell your clones from the enemies in a crowded fight?
+
+## 4. Two players fighting (2 players, about 10 minutes)
+
+- [ ] Fight without clones. Do your hits land when it looks like they should?
+- [ ] Swing at the same moment: the swords should clash with sparks and push you both back.
+- [ ] Fight with both armies on Charge. How long does the fight last? Is that too short, too long or right?
+- [ ] One player has a big army, the other is new. Can the new one get away?
+- [ ] Stand in the shop area in town: nobody can be hurt there.
+- [ ] Hit someone who carries a cage. Three hits should knock it loose.
+
+## 5. Boats and docks (1 or 2 players, about 10 minutes)
+
+- [ ] Walk onto the dock and the boat. Do you fall through, get stuck, or float above the wood?
+- [ ] Cross the sea with your clones on board. Does one get left behind or fall off?
+- [ ] One steers, the other rides along and walks about on deck.
+- [ ] Take a cage across the sea.
+- [ ] Try to break it: steer into land, into a dock and into another boat, and jump off in the middle of the sea.
+
+## 6. Bosses (1 to 4 players, once you are strong)
+
+Old Kaboom is on his volcano, King Gloop in his jungle, and Bonejaw in the Frozen Peaks.
+
+- [ ] Can you see where a big attack will land, and is there time to get out?
+- [ ] When you die, do you know what hit you?
+- [ ] Fight a boss together. Does everyone see the same thing?
+- [ ] Which boss is the most fun? Which is the least?
+
+## 7. Fighting styles (alone, over a longer game)
+
+- [ ] Sword Hero from the start, Giant after a level 2 camp, Star Wizard after a level 3 camp. Which do you like best?
+- [ ] Try both moves and the finishing move of each. Does one feel weak, or far too strong?
+- [ ] Does the finishing move fill up too slowly, too fast or about right?
+
+## 8. A full server (6 to 8 players, about 15 minutes)
+
+- [ ] Everyone meets with their armies on Charge. Does it stutter, and for whom?
+- [ ] Does everyone get their own home?
+- [ ] Do clones or players jump about, stand still or disappear?
+
+## 9. Leaving and coming back (alone, 5 minutes)
+
+- [ ] Note your coins, clones and upgrades, leave, and join again. Is everything still there?
+- [ ] Leave while you carry a cage, and while you are on a boat. Is all well when you come back?
+
+## Last questions
+
+1. What was the best moment?
+2. What annoyed you most?
+3. Would you play again tomorrow? Why, or why not?
+4. How would you describe the game to a friend in one sentence?
