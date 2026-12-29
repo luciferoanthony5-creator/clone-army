@@ -29,7 +29,7 @@ local function classic(color: Color3): Color3
 end
 
 local function dressPart(part: BasePart)
-	if ALONE[part.Material] or part.Transparency >= 1 then
+	if ALONE[part.Material] or part.Transparency >= 1 or part.Name == "Look" then
 		return
 	end
 	local clean = part:GetAttribute("Clean") :: Color3?

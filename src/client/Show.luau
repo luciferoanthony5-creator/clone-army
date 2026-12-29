@@ -129,8 +129,6 @@ local function clearView(at: Vector3, reach: number): () -> ()
 				if ((each.Position - at) * Vector3.new(1, 0, 1)).Magnitude < reach then
 					hide(each)
 				end
-			elseif each.Name == "Trees" then
-				look(each:GetChildren())
 			elseif each:IsA("Model") then
 				if ((each:GetPivot().Position - at) * Vector3.new(1, 0, 1)).Magnitude < reach then
 					for _, part in each:GetChildren() do

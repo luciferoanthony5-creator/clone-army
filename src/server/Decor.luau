@@ -223,29 +223,6 @@ function Decor.dress(map: Instance): boolean
 	for index = 1, #Config.Homes do
 		dressHome((map :: any).Homes["Home" .. index], index)
 	end
-	-- the trees among the camps: a trunk keeps its collision, the model replaces what is seen
-	local scenery = (map :: any).Scenery :: Instance
-	local old = scenery:FindFirstChild("Trees")
-	if old then
-		old:Destroy()
-	end
-	local trees = Instance.new("Model")
-	trees.Name = "Trees"
-	trees.Parent = scenery
-	for index, part in scenery:GetChildren() do
-		if part:IsA("BasePart") and part.Name == "Trunk" then
-			hide(part)
-			local foot = part.Position - Vector3.new(0, part.Size.Y / 2 + 0.2, 0)
-			place(
-				trees,
-				"Tree",
-				CFrame.new(foot) * CFrame.Angles(0, index * 2.4, 0),
-				part.Size.X / 1.6 * 1.25
-			)
-		elseif part.Name == "Leaves" then
-			part:Destroy() -- hundreds of parts nobody would see
-		end
-	end
 	effect("BloomEffect", { Intensity = 0.45, Size = 24, Threshold = 1.6 })
 	effect("ColorCorrectionEffect", {
 		Saturation = 0.1,

@@ -75,8 +75,8 @@ Config.Mutations = {
 -- before anyone fights for it, so nothing is a hidden roll.
 Config.Camps = {
 	{
-		name = "Lookout",
-		style = "WarCamp",
+		name = "Raider Tents",
+		style = "RaiderTents",
 		guards = 3,
 		hp = 45,
 		damage = 5,
@@ -86,8 +86,8 @@ Config.Camps = {
 		kinds = { "Brawler" },
 	},
 	{
-		name = "Outpost",
-		style = "WarCamp",
+		name = "Log Fort",
+		style = "LogFort",
 		guards = 7, -- three fresh clones lose here: upgrades and an egg or two come first
 		hp = 200,
 		damage = 12,
@@ -97,8 +97,8 @@ Config.Camps = {
 		kinds = { "Brawler", "Archer" },
 	},
 	{
-		name = "Barracks",
-		style = "StoneFort",
+		name = "Rock Towers",
+		style = "RockTowers",
 		guards = 7,
 		hp = 270,
 		damage = 16,
@@ -108,8 +108,8 @@ Config.Camps = {
 		kinds = { "Archer", "Tank" },
 	},
 	{
-		name = "Fortress",
-		style = "StoneFort",
+		name = "Troll Tents",
+		style = "TrollTents",
 		guards = 9,
 		hp = 450,
 		damage = 21,

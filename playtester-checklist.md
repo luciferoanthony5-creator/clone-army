@@ -7,14 +7,14 @@ Roblox.
 computer or console). A screenshot or a short video helps a lot. "This was boring" and "I didn't know what to do" are
 useful answers too.
 
-This list is for the next version, with the new characters, boats and docks. It is not published yet (2026-12-28).
+This list is for the next version, with the new characters, boats, docks, camps, plants and shops. It is not published yet (2026-12-28).
 
 ## 1. First ten minutes (alone, with a new save, about 10 minutes)
 
 Best with someone who has never played. Don't help them.
 
 - [ ] Do you know what to do without asking? Where did you stop and wonder?
-- [ ] Clone yourself three times, put a clone to work, and beat a level 1 camp (Lookout).
+- [ ] Clone yourself three times, put a clone to work, and beat a level 1 camp (Raider Tents).
 - [ ] Carry the cage home. Is it clear that you are slow and cannot fight while you carry it?
 - [ ] Finish the quest and open an egg.
 - [ ] You start weak: 5 sword damage and 100 health. Does it feel fair, too hard or too easy? How often did you die?
@@ -36,6 +36,7 @@ We have not tested on a phone, so this one matters most.
 - [ ] **Charge:** they attack the guards. Do they ever stand around doing nothing?
 - [ ] **Retreat:** they walk home and wait at the gate. Does one get stuck on the way?
 - [ ] Beaten clones come back after 30 seconds. Is that too long, too short or right?
+- [ ] Archers carry a bow and Tanks a shield. Do these sit properly in the hand while they run and fight?
 - [ ] Can you tell your clones from the enemies in a crowded fight?
 
 ## 4. Two players fighting (2 players, about 10 minutes)
@@ -62,12 +63,17 @@ Old Kaboom is on his volcano, King Gloop in his jungle, and Bonejaw in the Froze
 - [ ] Can you see where a big attack will land, and is there time to get out?
 - [ ] When you die, do you know what hit you?
 - [ ] Fight a boss together. Does everyone see the same thing?
+- [ ] Old Kaboom has a new body. Do his feet stay on the ground when he walks and turns? Does his neck stay joined to the
+  shell when he bites and roars? Do the rocks above the crater fly up when he erupts?
+- [ ] Do his hits land where the red marks are?
+- [ ] How long did each boss take you, and with how many clones? Too long, too short or right?
 - [ ] Which boss is the most fun? Which is the least?
 
 ## 7. Fighting styles (alone, over a longer game)
 
 - [ ] Sword Hero from the start, Giant after a level 2 camp, Star Wizard after a level 3 camp. Which do you like best?
 - [ ] Try both moves and the finishing move of each. Does one feel weak, or far too strong?
+- [ ] Star Wizard: does the staff change as you buy "Better sword"? Does it hide your view?
 - [ ] Does the finishing move fill up too slowly, too fast or about right?
 
 ## 8. A full server (6 to 8 players, about 15 minutes)
@@ -76,7 +82,19 @@ Old Kaboom is on his volcano, King Gloop in his jungle, and Bonejaw in the Froze
 - [ ] Does everyone get their own home?
 - [ ] Do clones or players jump about, stand still or disappear?
 
-## 9. Leaving and coming back (alone, 5 minutes)
+## 9. The new map (alone, about 15 minutes)
+
+We changed all camps, boss places, plants and shops and have not walked through them all.
+
+- [ ] Walk into every kind of camp: Raider Tents, Log Fort, Rock Towers, Troll Tents, and the three boss places. Can you
+  get in at the front, reach the cage and get out again? Do you get stuck on a tent, a tower or the campfire?
+- [ ] Do guards or clones walk through walls in a way that looks wrong?
+- [ ] Does a plant, rock or sign float, or stand in the way?
+- [ ] On a computer, press Shift+F5 to see the frames a second. Note the number at home, in a wood, in a camp and in a big
+  fight, and tell us which computer you have.
+- [ ] Walk from your home to the far end of the map. How long does it take? Is it boring anywhere?
+
+## 10. Leaving and coming back (alone, 5 minutes)
 
 - [ ] Note your coins, clones and upgrades, leave, and join again. Is everything still there?
 - [ ] Leave while you carry a cage, and while you are on a boat. Is all well when you come back?

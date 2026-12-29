@@ -8,6 +8,7 @@
 //   node scripts/studio-sync.js --dress    puts the Blender models on the homes and trees (Decor.luau);
 //                                          also needed after --new-machines and --rebuild-map
 //   node scripts/studio-sync.js --docks    puts the Blender dock over the plain ones; after --rebuild-map
+//   node scripts/studio-sync.js --sculpt   puts the models of camps, plants and shops on the map (Sculpt.luau)
 //   node scripts/studio-sync.js --look     crisp blocks and classic Roblox colours on the whole map
 //                                          (Look.luau); needed after any of the ones that build
 //   node scripts/studio-sync.js --rebuild-map  replaces workspace.Map (loses edits made in Studio)
@@ -78,9 +79,14 @@ return if not ok then answer elseif answer then "homes dressed: done" else "no H
 if (process.argv.includes("--docks")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
 local ok, answer = pcall(function() return require(copy.Decor).docks(workspace.Map) end) copy:Destroy()
 return if ok then answer .. " docks: done" else answer`);
+// always last, so that nothing repaints the models
+const sculpt = `local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
+local ok, answer = pcall(function() return require(copy.Sculpt).apply(workspace.Map) end) copy:Destroy()
+return if ok then answer .. ": done" else answer`;
 if (process.argv.includes("--look")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
 local ok, answer = pcall(function() return require(copy.Look).apply(workspace.Map) end) copy:Destroy()
 return if ok then answer .. ": done" else answer`);
+if (process.argv.includes("--sculpt")) chunks.push(sculpt);
 const bridge = path.join(__dirname, "studio-mcp.js");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "studio-sync-"));
 const run = (tool, args) => {

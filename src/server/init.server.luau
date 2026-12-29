@@ -717,7 +717,13 @@ for index = 1, #Config.Homes do
 		home
 	)
 	Valley.healthStand(home)
-	addPrompt(Valley.egg(home, CFrame.new(-12, 0.5, -23)), "Open", "Mystery Egg", buyEgg, home)
+	addPrompt(
+		Valley.egg(home, CFrame.new(-12, 0.5, -23), "egg_stripes"),
+		"Open",
+		"Mystery Egg",
+		buyEgg,
+		home
+	)
 	for name, upgrade in Config.Upgrades :: any do
 		addPrompt(
 			home:FindFirstChild("Stand_" .. name) :: Instance,
@@ -731,7 +737,7 @@ for index = 1, #Config.Homes do
 	end
 end
 local town = Valley.get():FindFirstChild("Town") :: Model
-local townEgg = Valley.egg(town, CFrame.new(20, 0.5, -8))
+local townEgg = Valley.egg(town, CFrame.new(20, 0.5, -8), "egg_star")
 addPrompt(townEgg, "Open", "Mystery Egg", function(player, session)
 	buyEgg(player, session, townEgg)
 end)

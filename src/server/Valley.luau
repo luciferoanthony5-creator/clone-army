@@ -13,11 +13,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Land = require(script.Parent.Land)
+local Sculpt = require(script.Parent.Sculpt)
 
 local Valley = {}
 
-local GRASS = Color3.fromRGB(112, 176, 84)
-local GRASS_DARK = Color3.fromRGB(94, 156, 72)
 local PATH = Color3.fromRGB(222, 190, 134)
 local STONE = Color3.fromRGB(150, 152, 160)
 local WOOD = Color3.fromRGB(142, 98, 60)
@@ -74,6 +73,7 @@ local function part(
 	return made
 end
 
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder's length runs along X
 local DECOR = { CanCollide = false, CanQuery = false, CanTouch = false }
 
 function Valley.label(
@@ -105,25 +105,21 @@ function Valley.label(
 	return label
 end
 
-local function tree(parent: Instance, x: number, y: number, z: number, scale: number)
-	part(
-		parent,
-		"Trunk",
-		Vector3.new(1.6, 7, 1.6) * scale,
-		CFrame.new(x, y + 3.5 * scale, z),
-		WOOD,
-		nil
-	)
-	for level = 0, 2 do
-		local wide = (8 - level * 2.2) * scale
-		part(
-			parent,
-			"Leaves",
-			Vector3.new(wide, 3 * scale, wide),
-			CFrame.new(x, y + (7 + level * 2.6) * scale, z) * CFrame.Angles(0, level * 0.5, 0),
-			GRASS_DARK:Lerp(GRASS, level / 3),
-			DECOR
-		)
+local function placeMachine(home: Model, index: number)
+	local floor = home.PrimaryPart :: BasePart
+	local middle = floor.CFrame * CFrame.new(0, 0.3, 0)
+	Valley.machine(home, middle * CFrame.new(0, 0.2, 14), HOME_COLORS[index])
+end
+
+-- Swaps in the current machine design and leaves the rest of a hand-edited map alone.
+function Valley.renewMachines(map: Instance)
+	for index = 1, #Config.Homes do
+		local home = (map :: any).Homes["Home" .. index] :: Model
+		local old = home:FindFirstChild("Machine")
+		if old then
+			old:Destroy()
+		end
+		placeMachine(home, index)
 	end
 end
 
@@ -229,89 +225,35 @@ function Valley.machine(home: Model, at: CFrame, color: Color3)
 	Valley.label(tray, "Title", 15, UDim2.fromScale(16, 3), "CLONE MACHINE")
 end
 
-local function placeMachine(home: Model, index: number)
-	local floor = home.PrimaryPart :: BasePart
-	local middle = floor.CFrame * CFrame.new(0, 0.3, 0)
-	Valley.machine(home, middle * CFrame.new(0, 0.2, 14), HOME_COLORS[index])
-end
-
--- Swaps in the current machine design and leaves the rest of a hand-edited map alone.
-function Valley.renewMachines(map: Instance)
-	for index = 1, #Config.Homes do
-		local home = (map :: any).Homes["Home" .. index] :: Model
-		local old = home:FindFirstChild("Machine")
-		if old then
-			old:Destroy()
-		end
-		placeMachine(home, index)
-	end
+local function drum(
+	model: Model,
+	name: string,
+	at: CFrame,
+	wide: number,
+	tall: number,
+	color: Color3
+)
+	local made = part(model, name, Vector3.new(tall, wide, wide), at * UPRIGHT, color, nil)
+	made.Shape = Enum.PartType.Cylinder
+	return made
 end
 
 -- A mystery egg on its nest. Made when the server starts, so it is not part of the saved map.
 -- Clients shake the model "Shell" (init.client.luau).
-function Valley.egg(parent: Model, where: CFrame): Model
+-- `look`: which egg of art/models/shops.py.
+function Valley.egg(parent: Model, where: CFrame, look: string): Model
 	local model = Instance.new("Model")
 	model.Name = "Egg"
 	local at = parent:GetPivot() * where
-	local flat = CFrame.Angles(0, 0, math.pi / 2)
-	for each, size in { Vector3.new(1, 9, 9), Vector3.new(0.8, 7.4, 7.4) } do
-		local step = part(
-			model,
-			"Step",
-			size,
-			at * CFrame.new(0, each * 0.9 - 0.4, 0) * flat,
-			if each == 1 then STONE else Color3.fromRGB(240, 226, 196),
-			{ Shape = Enum.PartType.Cylinder }
-		)
-		step.CastShadow = each == 1
-	end
-	for each = 1, 26 do -- straw, criss-cross round the egg
-		local turn = each * 2.4
-		part(
-			model,
-			"Straw",
-			Vector3.new(3.4, 0.45, 0.45),
-			at
-				* CFrame.Angles(0, turn, 0)
-				* CFrame.new(0, 2 + (each % 4) * 0.3, 2.4)
-				* CFrame.Angles(0, (each % 3 - 1) * 0.4, (each % 5 - 2) * 0.14),
-			if each % 2 == 0 then Color3.fromRGB(226, 178, 84) else Color3.fromRGB(196, 140, 58),
-			DECOR
-		)
-	end
+	local step = drum(model, "Step", at * CFrame.new(0, 0.5, 0), 9, 1, STONE)
+	local foot, by = at * CFrame.new(0, 1, 0), 1.45
+	Sculpt.whole(model, look .. "_nest", foot, by)
 	local shell = Instance.new("Model")
 	shell.Name = "Shell"
-	local function ball(size: Vector3, spot: CFrame, color: Color3): Part
-		local made = part(shell, "Ball", size, spot, color, DECOR)
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = made
-		return made
-	end
-	local wide, tall = 2.3, 3
-	local middle = at * CFrame.new(0, 4.5, 0)
-	shell.PrimaryPart =
-		ball(Vector3.new(wide, tall, wide) * 2, middle, Color3.fromRGB(255, 244, 220))
-	local spots = {
-		Color3.fromRGB(110, 230, 90),
-		Color3.fromRGB(255, 200, 50),
-		Color3.fromRGB(120, 215, 255),
-	}
-	for each = 1, 13 do -- a spot in the colour of each thing that hatches
-		local lift = 1 - 2 * (each - 0.5) / 13
-		local turn, out = each * 2.4, math.sqrt(1 - lift * lift)
-		local way = Vector3.new(math.cos(turn) * out, lift, math.sin(turn) * out)
-		local on = way * Vector3.new(wide, tall, wide)
-		local face = (way / Vector3.new(wide, tall, wide)).Unit
-		local across = 1 + each % 3 * 0.35
-		ball(
-			Vector3.new(across, across, 0.3),
-			middle * CFrame.lookAlong(on, face, Vector3.xAxis),
-			spots[each % 3 + 1]
-		)
-	end
+	Sculpt.whole(shell, look, foot * CFrame.new(0, 0.3, 0), by)
+	shell.PrimaryPart = shell:FindFirstChild("Look") :: BasePart
 	shell.Parent = model
-	model.PrimaryPart = model:FindFirstChild("Step") :: BasePart
+	model.PrimaryPart = step
 	local odds = {}
 	for _, each in Config.Egg.odds do
 		table.insert(odds, `{each.mut} {each.chance}%`)
@@ -486,388 +428,21 @@ local function home(parent: Instance, index: number, middle: CFrame)
 	model.Parent = parent
 end
 
-local ROOF = Color3.fromRGB(150, 40, 60)
-local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder's length runs along X
-
-local function drum(
-	model: Model,
-	name: string,
-	at: CFrame,
-	wide: number,
-	tall: number,
-	color: Color3
-)
-	local made = part(model, name, Vector3.new(tall, wide, wide), at * UPRIGHT, color, nil)
-	made.Shape = Enum.PartType.Cylinder
-	return made
-end
-
-local function flag(model: Model, at: CFrame)
-	local pole =
-		part(model, "Pole", Vector3.new(0.7, 13, 0.7), at * CFrame.new(0, 6.5, 0), WOOD_DARK, nil)
-	part(
-		model,
-		"Flag",
-		Vector3.new(4.5, 3, 0.2),
-		pole.CFrame * CFrame.new(2.4, 4.6, 0),
-		ROOF,
-		DECOR
-	)
-end
-
-local function tent(model: Model, at: CFrame, wide: number, tall: number, color: Color3)
-	for turn = 0, 3 do -- four corner wedges with their high corners together make a pyramid
-		local quarter = Instance.new("CornerWedgePart")
-		quarter.Name = "Tent"
-		quarter.Size = Vector3.new(wide / 2, tall, wide / 2)
-		quarter.CFrame = at
-			* CFrame.Angles(0, turn * math.pi / 2, 0)
-			* CFrame.new(-wide / 4, tall / 2, wide / 4)
-		quarter.Color = color
-		quarter.Material = Enum.Material.Fabric
-		quarter.Anchored = true
-		quarter.CanCollide = false
-		quarter.Parent = model
-	end
-	local mouth = at * CFrame.new(0, tall * 0.2, wide * 0.42) * CFrame.Angles(math.rad(-35), 0, 0)
-	part(model, "TentDoor", Vector3.new(wide * 0.2, tall * 0.5, 0.3), mouth, INK, DECOR)
-end
-
--- Each style furnishes a camp around its middle. The front (+Z) stays open so the way in is
--- obvious. Units ignore walls, so chasers, who start behind the camp, need a door to come out of.
-local STYLES = {}
-
-function STYLES.WarCamp(model: Model, middle: CFrame, radius: number, level: number, random: Random)
-	local count = 14 + level * 4
-	for spike = 0, count - 1 do
-		local angle = math.rad(25 + 310 * spike / (count - 1))
-		if math.deg(angle) > 32 and math.deg(angle) < 328 then
-			local tall = 6 + level + random:NextNumber(-1, 1.5)
-			part(
-				model,
-				"Stake",
-				Vector3.new(1.8, tall, 1.8),
-				middle
-					* CFrame.Angles(0, angle, 0)
-					* CFrame.new(0, tall / 2 - 0.5, radius)
-					* CFrame.Angles(math.rad(-8), 0, 0),
-				WOOD:Lerp(WOOD_DARK, random:NextNumber()),
-				{ CanCollide = false }
-			)
-		end
-	end
-	local red, orange = Color3.fromRGB(205, 75, 70), Color3.fromRGB(230, 140, 70)
-	tent(model, middle * CFrame.new(0, 0.3, -radius * 0.8), 10, 9, red)
-	tent(
-		model,
-		middle * CFrame.new(-radius * 0.68, 0.3, -2) * CFrame.Angles(0, 1.2, 0),
-		9,
-		8,
-		orange
-	)
-	tent(model, middle * CFrame.new(radius * 0.68, 0.3, -2) * CFrame.Angles(0, -1.2, 0), 9, 8, red)
-	local fire = middle * CFrame.new(-radius * 0.4, 0, radius * 0.42)
-	drum(model, "FireRing", fire * CFrame.new(0, 0.6, 0), 4.4, 0.9, STONE)
-	local flame = part(
-		model,
-		"Flame",
-		Vector3.new(1.2, 0.7, 1.2),
-		fire * CFrame.new(0, 1.4, 0),
-		Color3.fromRGB(255, 170, 60),
-		{ Material = Enum.Material.Neon, CanCollide = false }
-	)
-	local burning = Instance.new("Fire")
-	burning.Size, burning.Heat = 5, 7
-	burning.Parent = flame
-	flag(model, middle * CFrame.new(-radius * 0.5, 0, -radius * 0.72))
-	flag(model, middle * CFrame.new(radius * 0.5, 0, -radius * 0.72))
-end
-
-function STYLES.StoneFort(
-	model: Model,
-	middle: CFrame,
-	radius: number,
-	level: number,
-	_random: Random
-)
-	local half, tall = radius * 0.95, 5 + level
-	local stone = STONE:Lerp(INK, if level > 3 then 0.35 else 0.1)
-	local edge = stone:Lerp(WHITE, 0.25)
-	local function wall(at: CFrame, long: number)
-		part(model, "Wall", Vector3.new(long, tall, 3), at * CFrame.new(0, tall / 2, 0), stone, nil)
-		part(model, "Ledge", Vector3.new(long, 0.6, 3.8), at * CFrame.new(0, tall, 0), edge, nil)
-		local teeth = math.floor(long / 5)
-		for tooth = 1, teeth do
-			local along = (tooth - (teeth + 1) / 2) * long / teeth
-			part(
-				model,
-				"Tooth",
-				Vector3.new(2.4, 2, 3),
-				at * CFrame.new(along, tall + 1.3, 0),
-				stone,
-				nil
-			)
-		end
-	end
-	local side = CFrame.Angles(0, math.pi / 2, 0)
-	wall(middle * CFrame.new(-half, 0, 0) * side, half * 2)
-	wall(middle * CFrame.new(half, 0, 0) * side, half * 2)
-	wall(middle * CFrame.new(0, 0, -half), half * 2)
-	local wing = half * 0.5
-	wall(middle * CFrame.new(-half + wing / 2, 0, half), wing)
-	wall(middle * CFrame.new(half - wing / 2, 0, half), wing)
-	-- the back gate, where the chasers come from
-	local gate = Vector3.new(20, tall * 0.85, 3.4)
-	part(model, "BackGate", gate, middle * CFrame.new(0, tall * 0.425, -half), INK, DECOR)
-	for x = -1, 1, 2 do
-		for z = -1, 1, 2 do
-			local tower = middle * CFrame.new(x * half, 0, z * half)
-			drum(model, "Tower", tower * CFrame.new(0, tall * 0.8, 0), 10, tall * 1.6, stone)
-			for ring = 0, 4 do -- a stepped cone
-				local at = tower * CFrame.new(0, tall * 1.6 + 0.8 + ring * 1.6, 0)
-				drum(model, "Roof", at, 12 - ring * 2.5, 1.6, ROOF)
-			end
-		end
-	end
-end
-
--- The three boss places. A leaning block that stands on the ground at `at`.
-local function shard(
-	model: Model,
-	name: string,
-	at: CFrame,
-	wide: number,
-	tall: number,
-	color: Color3
-): Part
-	part(model, name, Vector3.new(wide, tall, wide), at * CFrame.new(0, tall * 0.4, 0), color, nil)
-	return part(
-		model,
-		name,
-		Vector3.new(wide * 0.62, tall * 0.4, wide * 0.62),
-		at * CFrame.new(0, tall * 1.05, 0),
-		color:Lerp(WHITE, 0.12),
-		nil
-	)
-end
-
--- Spots round a boss place, with room for the way in and the door at the back.
-local function round(middle: CFrame, radius: number, count: number): { CFrame }
-	local spots = {}
-	for index = 0, count - 1 do
-		local angle = 360 * (index + 0.5) / count
-		if angle > 34 and angle < 326 and math.abs(angle - 180) > 24 then
-			table.insert(
-				spots,
-				middle * CFrame.Angles(0, math.rad(angle), 0) * CFrame.new(0, -1, radius)
-			)
-		end
-	end
-	return spots
-end
-
-function STYLES.VolcanoThrone(
-	model: Model,
-	middle: CFrame,
-	radius: number,
-	_level: number,
-	random: Random
-)
-	local dark, hot = Color3.fromRGB(58, 52, 62), Color3.fromRGB(255, 122, 24)
-	local neon = { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false }
-	for _, spot in round(middle, radius, 18) do
-		shard(
-			model,
-			"Spire",
-			spot * CFrame.Angles(math.rad(random:NextNumber(4, 14)), random:NextNumber(0, 1), 0),
-			random:NextNumber(5, 7.5),
-			random:NextNumber(14, 26),
-			dark
-		)
-	end
-	local peak = middle * CFrame.new(0, 0, -radius - 6)
-	for step = 0, 5 do
-		drum(
-			model,
-			"Volcano",
-			peak * CFrame.new(0, step * 6 + 3, 0),
-			34 - step * 4.6,
-			6,
-			dark:Lerp(WHITE, step * 0.02)
-		)
-	end
-	drum(model, "Lava", peak * CFrame.new(0, 36.4, 0), 9, 1.2, hot).Material = Enum.Material.Neon
-	for _, side in { -9, 0, 9 } do -- lava running down over the steps
-		for step = 1, 5 do
-			local out = (34 - step * 4.6) / 2
-			local turn = peak * CFrame.Angles(0, math.rad(side * 5), 0)
-			part(
-				model,
-				"LavaRun",
-				Vector3.new(2.4, 6.2, 0.6),
-				turn * CFrame.new(0, step * 6 + 3, out),
-				hot,
-				neon
-			)
-		end
-	end
-	part(model, "Door", Vector3.new(12, 9, 2), peak * CFrame.new(0, 4.4, 17), INK, DECOR)
-	for index = 0, 6 do -- cracks in the floor
-		local turn = middle * CFrame.Angles(0, math.rad(index * 51 + 12), 0)
-		part(
-			model,
-			"Crack",
-			Vector3.new(1, 0.15, radius * 0.62),
-			turn * CFrame.new(0, 0.42, radius * 0.58),
-			hot,
-			neon
-		)
-	end
-end
-
-function STYLES.JungleRuin(
-	model: Model,
-	middle: CFrame,
-	radius: number,
-	_level: number,
-	random: Random
-)
-	local stone, moss = Color3.fromRGB(148, 152, 148), Color3.fromRGB(88, 184, 62)
-	for index, spot in round(middle, radius - 1, 14) do
-		local tall = random:NextNumber(9, 20)
-		part(
-			model,
-			"Pillar",
-			Vector3.new(4.4, tall, 4.4),
-			spot * CFrame.new(0, tall / 2, 0),
-			stone,
-			nil
-		)
-		part(
-			model,
-			"PillarFoot",
-			Vector3.new(6, 2.4, 6),
-			spot * CFrame.new(0, 1.8, 0),
-			stone:Lerp(INK, 0.15),
-			nil
-		)
-		part(
-			model,
-			"Moss",
-			Vector3.new(7.4, 1.4, 7.4),
-			spot * CFrame.new(0, tall + 0.6, 0) * CFrame.Angles(0, index * 0.7, 0.08),
-			moss,
-			nil
-		)
-	end
-	local temple = middle * CFrame.new(0, 0, -radius - 6)
-	for step, size in { { 34, 7, 22 }, { 28, 7, 18 }, { 20, 12, 14 } } do
-		local y = if step == 3 then 20 else step * 7 - 3.5
-		part(
-			model,
-			"Temple",
-			Vector3.new(size[1], size[2], size[3]),
-			temple * CFrame.new(0, y, 0),
-			stone:Lerp(INK, step * 0.05),
-			nil
-		)
-		part(
-			model,
-			"Moss",
-			Vector3.new(size[1] + 1.4, 1.2, size[3] + 1.4),
-			temple * CFrame.new(0, y + size[2] / 2, 0),
-			moss:Lerp(INK, step * 0.06),
-			nil
-		)
-	end
-	for side = -1, 1, 2 do -- the stone face over the door
-		part(
-			model,
-			"Eye",
-			Vector3.new(3.4, 3.4, 0.6),
-			temple * CFrame.new(side * 4.6, 21.6, 7.2),
-			Color3.fromRGB(255, 220, 60),
-			{ Material = Enum.Material.Neon, CanCollide = false }
-		)
-	end
-	part(model, "Mouth", Vector3.new(9, 2.2, 0.6), temple * CFrame.new(0, 16.4, 7.2), INK, DECOR)
-	part(model, "Door", Vector3.new(12, 9, 1), temple * CFrame.new(0, 4.4, 11), INK, DECOR)
-end
-
-function STYLES.FrozenBowl(
-	model: Model,
-	middle: CFrame,
-	radius: number,
-	_level: number,
-	random: Random
-)
-	local ice, deep = Color3.fromRGB(176, 226, 255), Color3.fromRGB(70, 160, 230)
-	for index, spot in round(middle, radius, 18) do
-		shard(
-			model,
-			"IceSpike",
-			spot * CFrame.Angles(math.rad(random:NextNumber(6, 16)), random:NextNumber(0, 1), 0),
-			random:NextNumber(4.5, 7),
-			random:NextNumber(12, 26),
-			if index % 3 == 0 then deep else ice
-		)
-	end
-	local throne = middle * CFrame.new(0, 0, -radius - 6)
-	drum(model, "IceFoot", throne * CFrame.new(0, 5, 0), 30, 10, ice)
-	drum(model, "IceFoot", throne * CFrame.new(0, 12, 0), 24, 4, WHITE)
-	for index = -2, 2 do
-		shard(
-			model,
-			"IceCrown",
-			throne * CFrame.new(index * 5, 13, -2) * CFrame.Angles(0, 0, math.rad(index * -9)),
-			5,
-			26 - math.abs(index) * 6,
-			if index % 2 == 0 then ice else deep
-		)
-	end
-	part(model, "Door", Vector3.new(12, 9, 2), throne * CFrame.new(0, 4.4, 14.6), INK, DECOR)
-end
-
-local function camp(
-	parent: Instance,
-	index: number,
-	level: number,
-	middle: CFrame,
-	random: Random,
-	beast: string?
-)
+local function camp(parent: Instance, index: number, level: number, middle: CFrame, beast: string?)
 	local info = Config.Camps[level]
 	local model = Instance.new("Model")
 	model.Name = "Camp" .. index
 	model:SetAttribute("Level", level)
 	model:SetAttribute("Beast", beast)
-	local style = if beast then (Config.BeastPlaces :: any)[beast] else info.style
+	-- which model Sculpt puts here
+	model:SetAttribute("Style", if beast then (Config.BeastPlaces :: any)[beast] else info.style)
 	local radius = Rules.campRadius(level)
 	local tint = if beast then BEAST_GROUND[beast] else ROW_GROUND[level]:Lerp(PATH, 0.55)
-	local ground: Part
-	if style ~= "StoneFort" then
-		ground = drum(model, "Ground", middle * CFrame.new(0, 0.05, 0), radius * 2, 0.6, tint)
-	else
-		local floor = Vector3.new(radius * 2, 0.6, radius * 2)
-		ground = part(
-			model,
-			"Ground",
-			floor,
-			middle * CFrame.new(0, 0.05, 0),
-			tint:Lerp(STONE, 0.5),
-			nil
-		)
-	end
+	local ground = drum(model, "Ground", middle * CFrame.new(0, 0.05, 0), radius * 2, 0.6, tint)
 	ground.PivotOffset = ground.CFrame:ToObjectSpace(middle)
 	model.PrimaryPart = ground
 	CollectionService:AddTag(ground, "Floor")
-	if style ~= "StoneFort" then
-		drum(model, "Slab", middle * CFrame.new(0, -2.3, 0), radius * 2 + 2, 4.4, STONE)
-	else
-		local slab = Vector3.new(radius * 2 + 2, 4.4, radius * 2 + 2)
-		part(model, "Slab", slab, middle * CFrame.new(0, -2.3, 0), STONE, nil)
-	end
-	STYLES[style](model, middle, radius, level, random)
+	drum(model, "Slab", middle * CFrame.new(0, -2.3, 0), radius * 2 + 2, 4.4, STONE)
 	local stand = part(
 		model,
 		"Pod",
@@ -893,7 +468,13 @@ local function camp(
 		WOOD_DARK,
 		nil
 	)
-	Valley.label(sign, "Title", 7, UDim2.fromScale(17, 5), `LEVEL {level}\n{info.name}`)
+	Valley.label(
+		sign,
+		"Title",
+		7,
+		UDim2.fromScale(17, 5),
+		if beast then `BOSS\n{beast}` else `LEVEL {level}\n{info.name}`
+	)
 	model.Parent = parent
 end
 
@@ -906,7 +487,7 @@ function Valley.renewCamps(map: Instance)
 		local level = old:GetAttribute("Level") :: number
 		local beast = old:GetAttribute("Beast") :: string?
 		old:Destroy()
-		camp(folder, number, level, at, Random.new(number), beast)
+		camp(folder, number, level, at, beast)
 	end
 end
 
@@ -935,222 +516,82 @@ local function rock(
 	)
 end
 
+-- A plant is the trunk one bumps into; Sculpt hides it and puts the model `look` there.
+local function plant(
+	parent: Instance,
+	look: string,
+	at: Vector3,
+	tall: number,
+	wide: number,
+	random: Random
+)
+	local trunk = part(
+		parent,
+		"Trunk",
+		Vector3.new(wide, tall * 0.7, wide),
+		CFrame.new(at + Vector3.new(0, tall * 0.35, 0))
+			* CFrame.Angles(0, random:NextNumber(0, 6.28), 0),
+		WOOD,
+		nil
+	)
+	trunk:SetAttribute("Look", look)
+	trunk:SetAttribute("Tall", tall)
+end
+
 -- What grows in each land, in the order of Config.Lands.
 local GROWS: { (Instance, Vector3, number, Random) -> () } = {
 	function(parent, at, scale, random)
 		if random:NextNumber() < 0.7 then
-			tree(parent, at.X, at.Y, at.Z, scale)
-		else
-			for _ = 1, 5 do
-				local off = Vector3.new(random:NextNumber(-4, 4), 0.8, random:NextNumber(-4, 4))
-				part(
-					parent,
-					"Flower",
-					Vector3.new(0.9, 1.2, 0.9),
-					CFrame.new(at + off),
-					HOME_COLORS[random:NextInteger(1, 6)],
-					DECOR
-				)
-			end
-		end
-	end,
-	function(parent, at, scale, random)
-		local tint = Color3.fromRGB(236, 120, 40)
-			:Lerp(Color3.fromRGB(200, 50, 40), random:NextNumber())
-		part(
-			parent,
-			"Stem",
-			Vector3.new(1.8, 12, 1.8) * scale,
-			CFrame.new(at + Vector3.new(0, 6 * scale, 0)),
-			WOOD_DARK,
-			{ Material = Enum.Material.Wood }
-		)
-		for _, blob in { { 0, 14, 0, 11 }, { 4, 11, 2, 8 }, { -4, 12, -2, 8 } } do
-			local wide = blob[4] * scale
-			part(
-				parent,
-				"Crown",
-				Vector3.new(wide, wide * 0.7, wide),
-				CFrame.new(at + Vector3.new(blob[1], blob[2], blob[3]) * scale)
-					* CFrame.Angles(0, blob[1] * 0.3 + scale, 0),
-				tint:Lerp(WHITE, (blob[2] - 11) * 0.03),
-				DECOR
-			)
-		end
-	end,
-	function(parent, at, scale, random)
-		if random:NextNumber() < 0.55 then
-			local green = Color3.fromRGB(86, 150, 84)
-			part(
-				parent,
-				"Cactus",
-				Vector3.new(2, 11, 2) * scale,
-				CFrame.new(at + Vector3.new(0, 5.5 * scale, 0)),
-				green,
-				nil
-			)
-			for _, side in { -1, 1 } do
-				part(
-					parent,
-					"Cactus",
-					Vector3.new(2.6, 1.6, 1.6) * scale,
-					CFrame.new(at + Vector3.new(side * 2, 5, 0) * scale),
-					green,
-					nil
-				)
-				part(
-					parent,
-					"Cactus",
-					Vector3.new(1.6, 4, 1.6) * scale,
-					CFrame.new(at + Vector3.new(side * 3, 7, 0) * scale),
-					green,
-					nil
-				)
-			end
-		else
-			rock(
-				parent,
-				at,
-				scale * 9,
-				Color3.fromRGB(206, 112, 70),
-				random,
-				Enum.Material.Sandstone
-			)
-		end
-	end,
-	function(parent, at, scale, random)
-		if random:NextNumber() < 0.75 then
-			part(
-				parent,
-				"Stem",
-				Vector3.new(1.5, 5, 1.5) * scale,
-				CFrame.new(at + Vector3.new(0, 2.5 * scale, 0)),
-				WOOD_DARK,
-				nil
-			)
-			for level = 0, 3 do
-				local wide = (10 - level * 2.4) * scale
-				local at2 = at + Vector3.new(0, (5 + level * 3.2) * scale, 0)
-				drum(
-					parent :: any,
-					"Pine",
-					CFrame.new(at2),
-					wide,
-					2.6 * scale,
-					Color3.fromRGB(52, 112, 104)
-				).CanCollide =
-					false
-				drum(
-					parent :: any,
-					"PineSnow",
-					CFrame.new(at2 + Vector3.new(0, 1.5 * scale, 0)),
-					wide * 0.86,
-					0.6 * scale,
-					WHITE
-				).CanCollide =
-					false
-			end
-		else
-			part(
-				parent,
-				"Ice",
-				Vector3.new(3, 12, 3) * scale,
-				CFrame.new(at)
-					* CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(0, 6), 0.2)
-					* CFrame.new(0, 4 * scale, 0),
-				Color3.fromRGB(150, 215, 255),
-				{ Material = Enum.Material.Ice, Transparency = 0.15 }
-			)
-		end
-	end,
-	function(parent, at, scale, random)
-		local lean = CFrame.Angles(
-			random:NextNumber(-0.35, 0.35),
-			random:NextNumber(0, 6),
-			random:NextNumber(-0.35, 0.35)
-		)
-		local tall = 14 * scale
-		part(
-			parent,
-			"Spire",
-			Vector3.new(3.4 * scale, tall, 3.4 * scale),
-			CFrame.new(at) * lean * CFrame.new(0, tall * 0.35, 0),
-			Color3.fromRGB(48, 42, 52),
-			{ Material = Enum.Material.Basalt }
-		)
-		part(
-			parent,
-			"Ember",
-			Vector3.new(3.6 * scale, 0.7, 3.6 * scale),
-			CFrame.new(at) * lean * CFrame.new(0, tall * random:NextNumber(0.2, 0.6), 0),
-			Color3.fromRGB(255, 100, 30),
-			{ Material = Enum.Material.Neon, CanCollide = false }
-		)
-	end,
-	function(parent, at, scale, random) -- tall jungle trees and palms: a bent trunk and a star of leaves
-		if random:NextNumber() < 0.55 then
-			local dark = Color3.fromRGB(30, 118, 52)
-			part(
-				parent,
-				"Stem",
-				Vector3.new(2.4, 17, 2.4) * scale,
-				CFrame.new(at + Vector3.new(0, 8.5 * scale, 0)),
-				WOOD_DARK,
-				nil
-			)
-			for layer = 0, 2 do
-				local wide = (13 - layer * 3.4) * scale
-				part(
-					parent,
-					"Crown",
-					Vector3.new(wide, 3.4 * scale, wide),
-					CFrame.new(at + Vector3.new(0, (14 + layer * 3.2) * scale, 0))
-						* CFrame.Angles(0, layer * 0.6 + scale * 3, 0),
-					dark:Lerp(GRASS, layer * 0.25),
-					DECOR
-				)
-			end
+			plant(parent, "old_oak", at, 14 * scale, 1.8 * scale, random)
 			return
 		end
-		local lean = CFrame.new(at) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
-		local top = lean
-		for _ = 1, 4 do
-			local piece = top * CFrame.Angles(math.rad(7), 0, 0)
+		for _ = 1, 5 do
+			local off = Vector3.new(random:NextNumber(-4, 4), 0.8, random:NextNumber(-4, 4))
 			part(
 				parent,
-				"Palm",
-				Vector3.new(1.5, 4, 1.5) * scale,
-				piece * CFrame.new(0, 1.9 * scale, 0),
-				WOOD,
-				nil
-			)
-			top = piece * CFrame.new(0, 3.7 * scale, 0)
-		end
-		for leaf = 0, 5 do
-			part(
-				parent,
-				"PalmLeaf",
-				Vector3.new(2.4, 0.5, 8) * scale,
-				top
-					* CFrame.Angles(0, leaf * math.pi / 3, 0)
-					* CFrame.Angles(math.rad(-22), 0, 0)
-					* CFrame.new(0, 0, 3.6 * scale),
-				if leaf % 2 == 0 then Color3.fromRGB(56, 160, 60) else GRASS,
+				"Flower",
+				Vector3.new(0.9, 1.2, 0.9),
+				CFrame.new(at + off),
+				HOME_COLORS[random:NextInteger(1, 6)],
 				DECOR
 			)
+		end
+	end,
+	function(parent, at, scale, random)
+		local look = if random:NextNumber() < 0.4 then "gold_birch" else "autumn_oak"
+		plant(parent, look, at, 16 * scale, 1.8 * scale, random)
+	end,
+	function(parent, at, scale, random)
+		if random:NextNumber() < 0.55 then
+			plant(parent, "cactus", at, 11 * scale, 2 * scale, random)
+		else
+			local red = Color3.fromRGB(206, 112, 70)
+			rock(parent, at, scale * 9, red, random, Enum.Material.Sandstone)
+		end
+	end,
+	function(parent, at, scale, random)
+		local which = random:NextNumber()
+		if which < 0.6 then
+			plant(parent, "snowy_pine", at, 17 * scale, 1.6 * scale, random)
+		elseif which < 0.75 then
+			plant(parent, "frozen_dead_tree", at, 12 * scale, 1.4 * scale, random)
+		else
+			plant(parent, "ice_crystal", at, 9 * scale, 4 * scale, random)
+		end
+	end,
+	function(parent, at, scale, random)
+		plant(parent, "burnt_tree", at, 14 * scale, 2 * scale, random)
+	end,
+	function(parent, at, scale, random)
+		if random:NextNumber() < 0.45 then
+			plant(parent, "tall_fir", at, 24 * scale, 2.2 * scale, random)
+		else
+			plant(parent, "palm", at, 17 * scale, 1.5 * scale, random)
 		end
 	end,
 	function(parent, at, scale, random)
 		rock(parent, at, scale * 5, Color3.fromRGB(150, 168, 186), random)
 	end,
-}
-
-local TOWN_COLORS = {
-	Color3.fromRGB(255, 102, 178),
-	Color3.fromRGB(255, 205, 50),
-	Color3.fromRGB(0, 162, 255),
-	Color3.fromRGB(255, 205, 50),
-	Color3.fromRGB(255, 102, 178),
 }
 
 local function board(on: Model, at: CFrame, size: Vector3, color: Color3, words: string)
@@ -1301,57 +742,25 @@ end
 
 -- The town: a paved round with the shop and the egg house, near every home.
 -- Every frame here looks at the customer along -Z.
+-- Where a shop stands. Its model comes from Sculpt, `scale` times as big as it was made.
+local function shopFloor(town: Model, name: string, at: CFrame, wide: number, scale: number)
+	local floor = drum(town, name, at * CFrame.new(0, 0.1, 0), wide, 0.6, STONE)
+	floor.PivotOffset = floor.CFrame:ToObjectSpace(at)
+	floor:SetAttribute("Scale", scale)
+end
+
 local function marketStall(town: Model, at: CFrame)
-	local red, blue = Color3.fromRGB(226, 48, 48), Color3.fromRGB(0, 132, 232)
-	part(town, "StallFloor", Vector3.new(26, 1, 14), at * CFrame.new(0, 0.5, 0), STONE, nil)
-	part(town, "StallBack", Vector3.new(24, 11, 1), at * CFrame.new(0, 6.5, 6), blue, nil)
-	for side = -1, 1, 2 do
-		for z = -1, 1, 2 do
-			part(
-				town,
-				"StallPost",
-				Vector3.new(1.2, 14, 1.2),
-				at * CFrame.new(side * 11.6, 8, z * 5.6),
-				WOOD,
-				nil
-			)
-		end
-	end
-	for each = 0, 4 do
-		part(
-			town,
-			"StallFront",
-			Vector3.new(4.2, 3.6, 1),
-			at * CFrame.new((each - 2) * 4.5, 2.8, -4.4),
-			blue,
-			nil
-		)
-	end
-	part(
-		town,
-		"StallTop",
-		Vector3.new(24, 0.8, 3.6),
-		at * CFrame.new(0, 5, -4.4),
-		Color3.fromRGB(255, 205, 50),
-		nil
+	shopFloor(town, "market_stall", at, 32, 2)
+	Valley.label(
+		town:FindFirstChild("market_stall") :: BasePart,
+		"Title",
+		30,
+		UDim2.fromScale(12, 4),
+		"SHOP"
 	)
-	for each = 0, 7 do -- the awning, stripe by stripe
-		local color = if each % 2 == 0 then red else WHITE
-		local x = (each - 3.5) * 3.4
-		part(
-			town,
-			"Awning",
-			Vector3.new(3.4, 0.8, 15),
-			at * CFrame.new(x, 15.4, -0.6) * CFrame.Angles(math.rad(-12), 0, 0),
-			color,
-			nil
-		)
-		part(town, "Awning", Vector3.new(3.4, 2.4, 0.7), at * CFrame.new(x, 12.8, -8), color, DECOR)
-	end
-	board(town, at * CFrame.new(0, 18.6, -6), Vector3.new(15, 4, 0.8), red, "SHOP")
 	-- the goods: what they are is Config.Upgrades; init.server.luau puts a prompt on each
 	for each, name in { "Sword", "Health", "Training" } do
-		local spot = at * CFrame.new((each - 2) * 8.6, 5.4, -4.4)
+		local spot = at * CFrame.new((each - 2) * 7, 7, -6) -- on the counter
 		local stand =
 			part(town, "Goods_" .. name, Vector3.new(4, 0.5, 3), spot, INK, { CanCollide = false })
 		Valley.label(
@@ -1375,7 +784,14 @@ local function marketStall(town: Model, at: CFrame)
 			)
 		elseif name == "Health" then
 			for _, bar in { Vector3.new(2.4, 0.8, 0.8), Vector3.new(0.8, 2.4, 0.8) } do
-				part(town, "GoodsPlus", bar, spot * CFrame.new(0, 1.7, 0), red, DECOR)
+				part(
+					town,
+					"GoodsPlus",
+					bar,
+					spot * CFrame.new(0, 1.7, 0),
+					Color3.fromRGB(226, 48, 48),
+					DECOR
+				)
 			end
 		else
 			for _, block in { { 0, 1.6, 1.6, 1, 0.8 }, { 0, 2.8, 0.9, 0.9, 0.9 } } do
@@ -1393,34 +809,12 @@ local function marketStall(town: Model, at: CFrame)
 end
 
 local function eggHouse(town: Model, at: CFrame)
-	drum(town, "HouseFoot", at * CFrame.new(0, 0.5, 0), 34, 1, Color3.fromRGB(98, 200, 80))
-	-- an egg of drums: how wide each is, from the ground up
-	for each, wide in { 20, 23.5, 25, 25, 23.6, 21, 17, 12 } do
-		drum(
-			town,
-			"HouseShell",
-			at * CFrame.new(0, 2.4 + (each - 1) * 3.2, 0),
-			wide,
-			3.2,
-			TOWN_COLORS[(each - 1) % #TOWN_COLORS + 1]
-		)
-	end
-	drum(town, "HouseTip", at * CFrame.new(0, 27.4, 0), 6, 2, WHITE)
-	part(town, "HouseDoor", Vector3.new(8, 9, 2), at * CFrame.new(0, 5.2, -11.8), WHITE, nil)
-	local light = part(
-		town,
-		"HouseLight",
-		Vector3.new(6, 7.6, 0.4),
-		at * CFrame.new(0, 4.8, -12.9),
-		Color3.fromRGB(255, 236, 150),
-		DECOR
-	)
-	light.Material = Enum.Material.Neon
-	board(
-		town,
-		at * CFrame.new(0, 13, -13.4),
-		Vector3.new(17, 4, 0.8),
-		Color3.fromRGB(124, 64, 226),
+	shopFloor(town, "egg_house", at, 36, 2)
+	Valley.label(
+		town:FindFirstChild("egg_house") :: BasePart,
+		"Title",
+		31,
+		UDim2.fromScale(16, 4),
 		"EGG HOUSE"
 	)
 end
@@ -1587,7 +981,7 @@ function Valley.build()
 		home(folders.Homes, index, Land.homeFrame(index))
 	end
 	for index, place in Config.Places do
-		camp(folders.Camps, index, place.level, campFrame(place), random, place.beast)
+		camp(folders.Camps, index, place.level, campFrame(place), place.beast)
 	end
 	local placed, tries = 0, 0
 	while placed < 3600 and tries < 60000 do
