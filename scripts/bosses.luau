@@ -1,6 +1,6 @@
 -- Fights the beast bosses with the army a player usually has by then: plain and golden clones,
--- upgrades half way (about 80 s). In a test version, in Play mode:
---   node scripts/steps.js "client @scripts/bosses.luau" "wait 85000" "client return workspace:GetAttribute('BotLog')"
+-- upgrades half way (up to 130 s). In a test version, in Play mode:
+--   node scripts/steps.js "client @scripts/bosses.luau" "wait 135000" "client return workspace:GetAttribute('BotLog')"
 local player = game.Players.LocalPlayer
 local act, fx = game.ReplicatedStorage.Remotes.Act, game.ReplicatedStorage.Remotes.Fx
 local log, seen = {}, {}
@@ -26,7 +26,7 @@ task.spawn(function()
 			local way = (to - player.Character.HumanoidRootPart.Position) * Vector3.new(1, 0, 1)
 			act:FireServer("Swing", way) act:FireServer("Move", 1, way, to) act:FireServer("Move", 2, way, to) act:FireServer("Ult", way)
 			task.wait(0.2)
-		until (seen.Boss or 0) > 0 or os.clock() - from > 22
+		until (seen.Boss or 0) > 0 or os.clock() - from > 40
 		note(string.format("%s: %s after %.0f s, %d big moves, %d guards beaten, hurt %d times", boss, if (seen.Boss or 0) > 0 then "BEATEN" else "still standing", os.clock() - from, seen.Beast or 0, seen.Kill or 0, seen.Hurt or 0))
 	end
 	note("end")

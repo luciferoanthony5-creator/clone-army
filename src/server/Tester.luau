@@ -137,8 +137,11 @@ local COMMANDS: { [string]: Command } = {
 		help = "sets every upgrade to a level, or the most",
 		run = function(player, session, words)
 			for name, upgrade in Config.Upgrades :: any do
-				session.profile.levels[name] =
-					math.clamp(math.floor(tonumber(words[1]) or 99), 0, upgrade.max)
+				local level = math.floor(tonumber(words[1]) or 99)
+				if level > 0 then -- the small steps of the first minutes do not count
+					level += #(upgrade.first or {})
+				end
+				session.profile.levels[name] = math.clamp(level, 0, upgrade.max)
 			end
 			refreshClones(player, session)
 			return "Upgrades set"
