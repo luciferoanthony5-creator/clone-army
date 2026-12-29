@@ -178,3 +178,5 @@ that reach every fight, move, cage and boss. It keeps its own saves. In the live
   original (owner, 2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
   clones) and Bonejaw (a horned tyrant in bone and basalt) each have their own place. No two share an attack; each is
   marked on the ground before it lands (`Config.BeastMoves`).
+- The five player classes (`art/models/modern.py`, looks approved) come in the version after this release
+  (owner, 2026-12-28). Still open: how a player gets one, and whether it changes more than the look.
