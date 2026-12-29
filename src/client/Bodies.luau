@@ -24,6 +24,7 @@ type Stance = {
 	shield: boolean,
 	short: boolean, -- short steps: a skirt
 	fists: { [string]: boolean },
+	run: { number }?, -- shield arm while running: shoulder and elbow
 }
 
 local Bodies = {}
@@ -38,6 +39,8 @@ local MADE = {
 local CAMP = {
 	Raider = { Brawler = "raider", Archer = "raider_archer", Tank = "raider_tank" },
 	Dark = { Brawler = "dark_knight", Archer = "dark_archer", Tank = "dark_tank" },
+	Troll = { Brawler = "troll", Archer = "troll_archer", Tank = "troll_tank" },
+	Golem = { Brawler = "golem", Archer = "golem_archer", Tank = "golem_tank" },
 }
 
 local READY: Turns = {
@@ -90,6 +93,61 @@ local STANCES: { [string]: Stance } = {
 	},
 }
 
+-- Trolls and golems (art/models/brutes.py) hold their weapons in other ways.
+local function brute(like: Stance, changes: Turns): Stance
+	local own = table.clone(like)
+	own.ready = ready(changes)
+	if own.shield then
+		own.run = { changes.LArm[1], changes.LFore[1] }
+	end
+	return own
+end
+local OWN: { [string]: Stance } = {
+	troll = brute(STANCES.Brawler, {
+		Torso = { -7, 8, 0 },
+		RArm = { 8, 0, 16 },
+		RFore = { 44, 0, 0 },
+		LArm = { -14, 0, -18 },
+		LFore = { 42, 0, 0 },
+	}),
+	troll_archer = brute(STANCES.Archer, {
+		Torso = { -3, -8, 0 },
+		Head = { 3, 8, 0 },
+		LArm = { 30, 0, -16 },
+		LFore = { 24, 0, 0 },
+		RArm = { -8, 0, 12 },
+		RFore = { 40, 0, 0 },
+	}),
+	troll_tank = brute(STANCES.Tank, {
+		Torso = { -6, 0, 0 },
+		Head = { 4, 0, 0 },
+		RArm = { 4, 0, 20 },
+		RFore = { 38, 0, 0 },
+		LArm = { -10, 0, -14 },
+		LFore = { 22, 0, 0 },
+	}),
+	golem = brute(STANCES.Brawler, {
+		RArm = { 34, 0, 14 },
+		RFore = { 8, 0, 0 },
+		LArm = { -8, 0, -14 },
+		LFore = { 16, 0, 0 },
+	}),
+	golem_archer = brute(STANCES.Archer, {
+		LArm = { 48, 0, -20 },
+		LFore = { 4, 0, 0 },
+		RArm = { 12, 0, 10 },
+		RFore = { 6, 0, 0 },
+	}),
+	golem_tank = brute(STANCES.Tank, {
+		Torso = { -2, 0, 0 },
+		Head = { 0, 0, 0 },
+		RArm = { 30, 0, 20 },
+		RFore = { 8, 0, 0 },
+		LArm = { 2, 0, -12 },
+		LFore = { 6, 0, 0 },
+	}),
+}
+
 local function models(): Instance?
 	return ReplicatedStorage:FindFirstChild("PeopleModels")
 end
@@ -98,8 +156,8 @@ end
 function Bodies.name(info: any): string?
 	local name: string?
 	if info.owner == 0 then
-		local group = if info.level <= 2 then CAMP.Raider else CAMP.Dark
-		name = (group :: any)[info.kind]
+		local group = (CAMP :: any)[info.folk]
+		name = group and group[info.kind]
 	else
 		local own = (MADE :: any)[info.mut]
 		name = own and own .. "_" .. (if info.working then "Worker" else info.kind)
@@ -171,7 +229,7 @@ function Bodies.build(name: string, kind: string, scale: number): Body
 		mesh = mesh,
 		joints = joints,
 		foot = CFrame.new(middle * scale * own) * HALF,
-		stance = STANCES[kind] or STANCES.Brawler,
+		stance = OWN[name] or STANCES[kind] or STANCES.Brawler,
 		scale = scale * own,
 		leg = { hip = hip - ankle, thigh = hip - knee, shin = knee - ankle },
 		due = 0,
@@ -274,8 +332,9 @@ function Bodies.pose(
 		local swing = -math.sin(q) * (if armed then 0.62 else 1)
 		local ax, ay, az, ex
 		if stance.shield and s < 0 then
-			ax, ay, az = mix("LArm", 14 + 12 * swing, 0, -10)
-			ex = mix("LFore", 46, 0, 0)
+			local held = stance.run or { 14, 46 }
+			ax, ay, az = mix("LArm", held[1] + 12 * swing, 0, -10)
+			ex = mix("LFore", held[2], 0, 0)
 		else
 			ax, ay, az = mix(
 				key .. "Arm",

@@ -16,6 +16,7 @@ export type Unit = {
 	kind: string,
 	mut: string,
 	level: number, -- camp level of a guard, 0 for clones
+	folk: string?, -- whose guard it is: "Raider", "Troll" and so on
 	boss: boolean,
 	beast: string?, -- which of Config.Beasts
 	busy: number?, -- a beast stands still for its big move until then
@@ -130,6 +131,7 @@ local function describe(unit: Unit): any
 		kind = unit.kind,
 		mut = unit.mut,
 		level = unit.level,
+		folk = unit.folk,
 		boss = unit.boss,
 		beast = unit.beast,
 		scale = unit.scale,

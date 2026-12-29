@@ -73,9 +73,11 @@ Config.Mutations = {
 
 -- Camps by level. `pods` lists what the frozen pod can hold; the camp's sign shows which it is
 -- before anyone fights for it, so nothing is a hidden roll.
+-- `folk` says who stands guard there (client/Bodies.luau has their looks).
 Config.Camps = {
 	{
 		name = "Raider Tents",
+		folk = "Raider",
 		style = "RaiderTents",
 		guards = 3,
 		hp = 45,
@@ -87,6 +89,7 @@ Config.Camps = {
 	},
 	{
 		name = "Log Fort",
+		folk = "Raider",
 		style = "LogFort",
 		guards = 7, -- three fresh clones lose here: upgrades and an egg or two come first
 		hp = 200,
@@ -98,6 +101,7 @@ Config.Camps = {
 	},
 	{
 		name = "Rock Towers",
+		folk = "Dark",
 		style = "RockTowers",
 		guards = 7,
 		hp = 270,
@@ -109,6 +113,7 @@ Config.Camps = {
 	},
 	{
 		name = "Troll Tents",
+		folk = "Troll",
 		style = "TrollTents",
 		guards = 9,
 		hp = 450,
@@ -120,6 +125,7 @@ Config.Camps = {
 	},
 	{
 		name = "Beast Crater",
+		folk = "Dark",
 		style = "VolcanoThrone", -- each beast has its own, see BeastPlaces
 		guards = 8,
 		hp = 500,
@@ -138,6 +144,15 @@ Config.BeastPlaces = {
 	["Old Kaboom"] = "VolcanoThrone",
 	["King Gloop"] = "JungleRuin",
 	["Bonejaw"] = "FrozenBowl",
+}
+-- Who stands beside a beast, where it is not the usual guards of its level. `like`: all of them are
+-- as tough and hit as hard as this kind, so the fight is not easier than at the other beasts.
+Config.BeastGuards = {
+	["Old Kaboom"] = {
+		folk = "Golem",
+		kinds = { "Tank", "Tank", "Brawler", "Archer" },
+		like = "Tank",
+	},
 }
 Config.BeastRest = 3.5 -- seconds of ordinary biting between big moves
 -- Each beast has its own moves, in turn. shape: "circle" round itself, "fan" before it, "line" it runs

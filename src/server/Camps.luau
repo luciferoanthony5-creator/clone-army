@@ -169,12 +169,15 @@ end
 
 local function guard(camp: Camp, x: number, z: number, extra: any?): Army.Unit
 	local info = (Config.Camps :: any)[camp.level]
-	local kind = pick(info.kinds)
+	local own = camp.beast and (Config.BeastGuards :: any)[Config.Beasts[camp.beast]]
+	local kind = pick(if own then own.kinds else info.kinds)
 	-- types keep their shape: tanks tougher and gentler, archers frailer
-	local tough = if kind == "Tank" then 1.5 elseif kind == "Archer" then 0.7 else 1
-	local hard = if kind == "Tank" then 0.8 else 1
+	local like = if own then own.like else kind
+	local tough = if like == "Tank" then 1.5 elseif like == "Archer" then 0.7 else 1
+	local hard = if like == "Tank" then 0.8 else 1
 	local fields = {
 		kind = kind,
+		folk = if own then own.folk else info.folk,
 		level = camp.level,
 		camp = camp,
 		x = x,
