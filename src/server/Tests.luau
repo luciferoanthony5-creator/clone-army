@@ -19,6 +19,21 @@ local function check<T>(value: T, message: string?): T
 end
 
 local CASES: { [string]: () -> () } = {
+	["a whole army needs a while to beat a player, one clone hits as before"] = function()
+		local taken = Rules.armyDamage(9, 800, 0, 0, 100)
+		check(taken == 9 * Config.Duel.share)
+		for _, health in { 100, 800 } do
+			local now, left, at, lost = 100, 0, 0, 0
+			while lost < health and now < 200 do -- 18 Galaxy clones, each about once a second
+				now += 1 / 18
+				local hit, rest = Rules.armyDamage(190, health, left, at, now)
+				if hit >= 1 then
+					lost, left, at = lost + hit, rest, now
+				end
+			end
+			check(now - 100 > 10 and now - 100 < 14, `{health} health last {now - 100} s`)
+		end
+	end,
 	["in the live game only the owner and named testers get the test tools"] = function()
 		check(Config.isNamedTester(game.CreatorId))
 		check(not Config.isNamedTester(1) and not Config.isNamedTester(0))
@@ -204,13 +219,45 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["health grows with its upgrade, also in an older save"] = function()
 		local profile = Rules.newProfile()
-		check(Rules.health(profile) == Config.Health.start)
+		check(Rules.health(profile) == Config.Health.first[1])
 		profile.coins = 1e6
 		check(Rules.buyUpgrade(profile, "Health"))
-		check(Rules.health(profile) == Config.Health.start + Config.Health.step)
+		check(Rules.health(profile) == Config.Health.first[2])
 		profile.levels.Health = nil :: any
 		Rules.repair(profile)
-		check(Rules.health(profile) == Config.Health.start)
+		check(Rules.health(profile) == Config.Health.first[1])
+	end,
+	["a new player starts weak, and older saves keep their strength"] = function()
+		local profile = Rules.newProfile()
+		check(Rules.swordDamage(profile) == 5 and Rules.health(profile) == 100)
+		local spent, last = 0, 0
+		profile.coins = 1e9
+		for _, name in { "Sword", "Health" } do
+			last = 0
+			while Rules.upgradePrice(profile, name) do
+				local price = Rules.upgradePrice(profile, name) :: number
+				check(price > last, `{name} costs {price} after {last}`)
+				last = price
+				if Rules.strengthAt(name, profile.levels[name]) < (Config :: any)[name].full then
+					spent += price
+				end
+				local before = Rules.strengthAt(name, profile.levels[name])
+				check(Rules.buyUpgrade(profile, name))
+				check(Rules.strengthAt(name, profile.levels[name]) > before)
+			end
+		end
+		check(spent > 300 and spent < 500, `the first steps cost {spent}`)
+		check(Rules.swordDamage(profile) == 84 and Rules.health(profile) == 800)
+		for level = 0, 10 do -- what a save from before had at each level
+			local saved: any = Rules.newProfile()
+			saved.scale, saved.levels.Sword, saved.levels.Health = nil, level, level
+			for _ = 1, 2 do -- only once
+				Rules.rescale(saved)
+				Rules.repair(saved)
+			end
+			check(Rules.swordDamage(saved) == 14 + 7 * level)
+			check(Rules.health(saved) == 200 + 60 * level)
+		end
 	end,
 	["every pass of a dash cut goes through the guard"] = function()
 		local move = Powers.Moves.DashCut

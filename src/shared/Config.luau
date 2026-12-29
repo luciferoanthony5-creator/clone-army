@@ -274,11 +274,26 @@ Config.Upgrades = {
 		values = { 3, 5, 7, 9, 12, 15 },
 	},
 	Training = { name = "Stronger clones", price = 110, growth = 2, max = 10 },
-	Sword = { name = "Better sword", price = 80, growth = 2, max = 10 },
-	Health = { name = "More health", price = 70, growth = 1.9, max = 10 },
+	-- `first`: the cheap steps of the first minutes; from there `price` and `growth` take over
+	Sword = {
+		name = "Better sword",
+		first = { 30, 40, 50, 60, 70 },
+		price = 80,
+		growth = 2,
+		max = 15,
+	},
+	Health = {
+		name = "More health",
+		first = { 25, 35, 45, 55 },
+		price = 70,
+		growth = 1.9,
+		max = 14,
+	},
 }
 Config.TrainingStep = 0.25
-Config.Health = { start = 200, step = 60 } -- the player's own; a level 5 guard hits for 24
+-- A new player starts weak and is at `full` after about five minutes, when the `first` steps are
+-- bought. Each later step adds `step`.
+Config.Health = { first = { 100, 125, 150, 175 }, full = 200, step = 60 } -- the player's own; a level 5 guard hits for 24
 Config.IncomePerWorker = 1 -- coins each second, times the mutation
 
 Config.WalkSpeed = 22
@@ -289,17 +304,18 @@ Config.Danger = 80 -- a guard this close ends the running
 Config.SteepestWalk = 58 -- degrees; mountain sides are steeper, so the passes matter
 Config.CarryHits = 3 -- hits before the pod is dropped
 Config.DropSeconds = 15 -- a dropped pod can be grabbed again this long
-Config.RecoverSeconds = 10 -- a knocked-out clone is back this soon
+Config.RecoverSeconds = 30 -- a knocked-out clone is back after this, so it misses the rest of the fight
 
 -- Players fight players everywhere but in the town. `share` of the damage a guard would take, and
 -- never more than `most` of the other's full health in one hit (`mostUlt` for a finishing move).
+-- A whole army of clones takes at most `army` of it a second, so nobody falls at once.
 -- fresh: seconds of peace after a start, or until the first attack. lasts: seconds after the last hit
 -- during which the clones still fight the other side.
-Config.Duel = { share = 0.45, most = 0.3, mostUlt = 0.6, fresh = 5, lasts = 8 }
+Config.Duel = { share = 0.45, army = 0.08, most = 0.3, mostUlt = 0.6, fresh = 5, lasts = 8 }
 -- Two weapons that meet: how close in time the swings are, the wait before a hit on a player counts,
 -- the rest before the next clash with a player or a guard, and the push apart.
 Config.Clash = { window = 0.25, wait = 0.12, rest = 0.8, restGuard = 1.2, push = 42 }
-Config.Sword = { damage = 14, step = 7, range = 11, cooldown = 0.42 }
+Config.Sword = { first = { 5, 6, 8, 10, 12 }, full = 14, step = 7, range = 11, cooldown = 0.42 }
 Config.FollowRange = 26 -- while following, clones fight whatever comes this close to you
 Config.ChargeRange = 85
 

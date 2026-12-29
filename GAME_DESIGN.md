@@ -17,6 +17,10 @@
 workers earn the coins; beat a camp and take its cage home; quest: beat 3 camps; its reward buys an egg, and the
 arrow leads to it.
 
+**Starting strength** (owner, 2026-12-28): a new player is weak, 5 sword damage and 100 health, and reaches 14 and
+200 after about five minutes. The first five sword steps and four health steps are cheap for that; the later
+ones are as before. Saves from before keep their strength.
+
 Long goals: five camp levels, Archer and Tank unlocks, five mutations, the beasts of the crater.
 
 ## Kept from the old folder's ideas
@@ -24,7 +28,7 @@ Long goals: five camp levels, Archer and Tank unlocks, five mutations, the beast
 - Clones are copies of the player's avatar.
 - A clone fights or works. Workers earn coins but are not there to protect you.
 - Raids are walked in the shared world, and the prize is carried home by hand.
-- Clones beaten in battle are back after ten seconds.
+- Clones beaten in battle are back after 30 seconds (was ten; too quick for the owner, 2026-12-28).
 - One mutation per clone, one visible multiplier (income, health or damage; speed stays the same), no hidden rolls.
 
 ## Left out of this first version

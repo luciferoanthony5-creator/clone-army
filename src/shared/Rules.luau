@@ -21,6 +21,7 @@ export type Profile = {
 	step: string, -- "first" (guided to a cage), "quest", "egg" (guided to an egg), then "done"
 	did: { [string]: number }, -- how far the quest is
 	worked: boolean, -- has put a clone to work once
+	scale: number, -- see Rules.rescale
 	taught: boolean, -- has made a worker a fighter once
 }
 
@@ -43,7 +44,24 @@ function Rules.newProfile(): Profile
 		did = { camps = 0 },
 		worked = false,
 		taught = false,
+		scale = 2,
 	}
+end
+
+-- New players used to start stronger. A save from then keeps its strength: it gets the first steps.
+-- Must see the save before missing keys are filled in.
+function Rules.rescale(saved: any)
+	if saved.scale == 2 then
+		return
+	end
+	saved.scale = 2
+	if type(saved.levels) ~= "table" then
+		saved.levels = {}
+	end
+	for _, name in { "Sword", "Health" } do
+		local steps = #(Config.Upgrades :: any)[name].first
+		saved.levels[name] = (tonumber(saved.levels[name]) or 0) + steps
+	end
 end
 
 -- Repairs a loaded save: unknown types and mutations fall back, numbers stay in range.
@@ -178,7 +196,8 @@ function Rules.upgradePrice(profile: Profile, name: string): number?
 	if not upgrade or level >= upgrade.max then
 		return nil
 	end
-	return math.floor(upgrade.price * upgrade.growth ^ level)
+	local first = upgrade.first or {}
+	return first[level + 1] or math.floor(upgrade.price * upgrade.growth ^ (level - #first))
 end
 
 function Rules.buyUpgrade(profile: Profile, name: string): (boolean, string?)
@@ -298,12 +317,24 @@ function Rules.cloneStats(profile: Profile, clone: Clone): (number, number)
 	return kind.hp * mult, kind.damage * mult
 end
 
+local function strength(
+	of: { first: { number }, full: number, step: number },
+	level: number
+): number
+	return of.first[level + 1] or of.full + of.step * (level - #of.first)
+end
+
+-- What an upgrade gives at a level: sword damage or health.
+function Rules.strengthAt(name: string, level: number): number
+	return strength(if name == "Sword" then Config.Sword else Config.Health, level)
+end
+
 function Rules.swordDamage(profile: Profile): number
-	return Config.Sword.damage + Config.Sword.step * profile.levels.Sword
+	return Rules.strengthAt("Sword", profile.levels.Sword)
 end
 
 function Rules.health(profile: Profile): number
-	return Config.Health.start + Config.Health.step * profile.levels.Health
+	return Rules.strengthAt("Health", profile.levels.Health)
 end
 
 -- Styles and finishing moves ---------------------------------------------------------
@@ -464,6 +495,21 @@ end
 function Rules.duelDamage(damage: number, health: number, ult: boolean?): number
 	local duel = Config.Duel
 	return math.min(damage * duel.share, health * (if ult then duel.mostUlt else duel.most))
+end
+
+-- What an army's hit still does to a player: however many clones strike, together they take no
+-- more than `army` of the full health each second. `left` is what may still be taken at `at`.
+function Rules.armyDamage(
+	damage: number,
+	health: number,
+	left: number,
+	at: number,
+	now: number
+): (number, number)
+	local most = health * Config.Duel.army
+	local room = math.min(most, left + most * math.max(0, now - at))
+	local taken = math.min(damage * Config.Duel.share, room)
+	return taken, room - taken
 end
 
 -- A plain hit with a weapon in the hand: when, from where, which way and how far it reaches.

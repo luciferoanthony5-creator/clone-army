@@ -65,6 +65,9 @@ Green land with homes and shops in the west, level 1 camps to the east, then mou
 - [x] Retreat sends the clones home; Follow keeps them close.
 - [x] The first quest is one thing: beat 3 camps. The guide shows how to put a clone to work, and leads to the egg after the quest.
 - [ ] The owner's ear for the clash sound (sound board, "Two weapons clash").
+- [ ] Too strong at the start: a new player now has 5 sword damage and 100 health, and should reach the old start (14 and 200) after about five minutes. Measured: a scripted player that never pauses gets there in 3:00. Waits for the owner's feel.
+- [ ] Clones came back too quickly: now after 30 seconds instead of 10. In the scripted run at most 2 of 5 were out. Waits for the owner's feel.
+- [x] Player 2 died too fast to an army: all clones together take at most 8% of a player's health a second. Tested with 18 Galaxy clones.
 
 ## Not tested yet
 Bosses, carrying a cage home, home upgrades, volume sliders, phone, gamepad.

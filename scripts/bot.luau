@@ -1,6 +1,7 @@
 -- A scripted player for play tests: buys clones, marches to the goal, fights, grabs the pod and
 -- carries it home, using the same remotes and prompts a person does. In Play mode:
 --   node scripts/st.js lua Client scripts/bot.luau     then read workspace attribute "BotLog"
+local LAST = 75 -- seconds; 330 plays through the quest and shows how fast a new player grows
 local player = game.Players.LocalPlayer
 local act = game.ReplicatedStorage.Remotes.Act
 local state, log, started = nil, {}, os.clock()
@@ -20,7 +21,14 @@ act:FireServer("Ready")
 task.spawn(function()
 	repeat task.wait() until state
 	local lastGoal = ""
-	while os.clock() - started < 75 do
+	local Paths = require(game.ReplicatedStorage.Shared.Paths)
+	Paths.breathe = function() if os.clock() % 0.05 < 0.01 then task.wait() end end
+	local Config, Rules = require(game.ReplicatedStorage.Shared.Config), require(game.ReplicatedStorage.Shared.Rules)
+	local walls = {}
+	for _, home in workspace.Map.Homes:GetChildren() do table.insert(walls, { frame = home:GetAttribute("At") * CFrame.Angles(0, math.pi, 0), radius = Config.HomeSize / 2 }) end
+	for _, camp in workspace.Map.Camps:GetChildren() do table.insert(walls, { frame = camp:GetAttribute("At"), radius = Rules.campRadius(camp:GetAttribute("Level")) }) end
+	local strong, out = "", 0
+	while os.clock() - started < LAST do
 		task.wait(0.15)
 		local character = player.Character
 		local human = character and character:FindFirstChildOfClass("Humanoid")
@@ -36,8 +44,15 @@ task.spawn(function()
 		end
 		local own = home:GetAttribute("At"):PointToObjectSpace(root.Position)
 		local inside = math.abs(own.X) < 33 and math.abs(own.Z) < 33
+		local stand = home:FindFirstChild("Stand_Sword")
+		local now = `sword {stand and stand:FindFirstChild("Text", true).Text:gsub("\n", " ")}, health {human.MaxHealth}`
+		if now ~= strong then strong = now note(now) end
+		local down = 0
+		for _, clone in state.clones do if clone.down then down += 1 end end
+		if down ~= out then out = down note(`{down} of {#state.clones} clones knocked out`) end
 		local arrow = workspace:FindFirstChild("GuideArrow") -- the way round walls and mountains
 		local function follow() if arrow then human:MoveTo(arrow.Position) end end
+		local quest = string.find(state.goalText, "Quest") ~= nil
 		if root.AssemblyLinearVelocity.Magnitude < 1 and not inside then human.Jump = true end
 		if state.goal == "machine" and inside then
 			act:FireServer("Clone", "Brawler")
@@ -45,11 +60,19 @@ task.spawn(function()
 		elseif state.goal == "work" then
 			if inside then act:FireServer("Job", state.hint, "work") else follow() end
 			task.wait(0.8)
+		elseif state.goal == "swap" then
+			if inside then act:FireServer("Job", state.hint, "army") task.wait(0.8) else human:MoveTo(Paths.guide(root.Position, home:GetAttribute("At").Position, walls)) end
 		elseif state.goal == "home" then
 			if inside then human:MoveTo(home:GetAttribute("At").Position) else follow() end
-		elseif state.goal == "camp" then
+		elseif state.goal == "egg" then
+			local egg = home.Egg
+			if (egg:GetPivot().Position - root.Position).Magnitude < 11 then
+				local prompt = egg:FindFirstChildWhichIsA("ProximityPrompt", true)
+				prompt:InputHoldBegin() task.wait(prompt.HoldDuration + 0.4) prompt:InputHoldEnd() task.wait(2)
+			else follow() end
+		elseif state.goal == "camp" or state.goal == "none" then
 			if inside then -- spend first: army, training, sword, then clones
-				for _, name in { "Army", "Training", "Sword", "Work" } do
+				for _, name in { "Sword", "Health", "Army", "Training", "Work" } do
 					local price = state.upgrades[name]
 					if price > 0 and state.coins >= price then act:FireServer("Upgrade", name) task.wait(0.3) end
 				end
@@ -64,11 +87,11 @@ task.spawn(function()
 				local d = (each:GetAttribute("At").Position - root.Position).Magnitude
 				local status = each:GetAttribute("State")
 				if (status == "open" and d < 70) then camp, far = each, -1
-				elseif status == "guarded" and each:GetAttribute("Level") == state.goalLevel and d < far then camp, far = each, d end
+				elseif status == "guarded" and each:GetAttribute("Level") == (if quest or (state.goal == "none" and os.clock() - started < 300) then 1 else state.goalLevel) and d < far then camp, far = each, d end
 			end
 			if camp then
 				if state.coins > 1e5 and inside and #state.clones < 30 then continue end -- rich test player: fill up first
-				if far == -1 then human:MoveTo(camp.Pod.Position) elseif far < 60 then human:MoveTo(camp:GetAttribute("At").Position) else follow() end
+				if far == -1 then human:MoveTo(camp.Pod.Position) elseif far < 60 then human:MoveTo(camp:GetAttribute("At").Position) else human:MoveTo(Paths.guide(root.Position, camp:GetAttribute("At").Position, walls)) end
 				if far == -1 and (camp.Pod.Position - root.Position).Magnitude < 9 then
 					for _, prompt in workspace:GetDescendants() do
 						if prompt:IsA("ProximityPrompt") and prompt.Name == "Grab" and prompt.Enabled and (prompt.Parent.Position - root.Position).Magnitude < 14 then

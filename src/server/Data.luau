@@ -36,6 +36,7 @@ function Data.load(player: Player): Rules.Profile?
 		return nil
 	end
 	session:AddUserId(player.UserId)
+	Rules.rescale(session.Data)
 	session:Reconcile()
 	Rules.repair(session.Data)
 	-- Studio only: DebugBest on ServerScriptService starts players with that camp level beaten and
@@ -45,7 +46,7 @@ function Data.load(player: Player): Rules.Profile?
 		local profile: Rules.Profile = session.Data
 		profile.best = best
 		for name in profile.levels do
-			profile.levels[name] = best
+			profile.levels[name] = best + #((Config.Upgrades :: any)[name].first or {})
 		end
 		local kinds, pods = { "Brawler", "Archer", "Tank" }, (Config.Camps :: any)[best].pods
 		for index = 1, Rules.slots(profile, "army") do

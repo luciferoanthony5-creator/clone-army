@@ -25,6 +25,8 @@ export type State = {
 	freshUntil: number, -- just started: at peace with other players
 	swing: Rules.Swing?, -- the last plain hit with a weapon in the hand
 	restUntil: number, -- no clash before then
+	armyLeft: number, -- what the clones of others may still take at `armyAt`: see Rules.armyDamage
+	armyAt: number,
 }
 
 local Fight = {}
@@ -45,6 +47,8 @@ function Fight.new(): State
 		quick = false,
 		safe = false,
 		freshUntil = 0,
+		armyLeft = 0,
+		armyAt = 0,
 		swing = nil,
 		restUntil = 0,
 	}
@@ -132,7 +136,13 @@ Army.onCloneHit = function(rival, damage, by)
 	local human = rival.Character and rival.Character:FindFirstChildOfClass("Humanoid")
 	if human and exposed(rival) then
 		Army.engage(by, rival)
-		Fight.onRivalHit(rival, Rules.duelDamage(damage, human.MaxHealth), by)
+		local fight, now = Fight.states[rival], os.clock()
+		local taken, left =
+			Rules.armyDamage(damage, human.MaxHealth, fight.armyLeft, fight.armyAt, now)
+		if taken >= 1 then -- otherwise the army has done all it may for now
+			fight.armyLeft, fight.armyAt = left, now
+			Fight.onRivalHit(rival, taken, by)
+		end
 	end
 end
 

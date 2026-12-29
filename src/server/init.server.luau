@@ -48,10 +48,8 @@ local function upgradeValue(name: string, level: number): string
 		return tostring(upgrade.values[math.min(level + 1, #upgrade.values)])
 	elseif name == "Training" then
 		return `+{math.round(Config.TrainingStep * level * 100)}%`
-	elseif name == "Health" then
-		return tostring(Config.Health.start + Config.Health.step * level)
 	end
-	return tostring(Config.Sword.damage + Config.Sword.step * level)
+	return tostring(Rules.strengthAt(name, level))
 end
 
 local function atHome(player: Player, session: Session, margin: number): boolean
