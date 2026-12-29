@@ -2,9 +2,15 @@
 # Stop Play and save_place first. Studio's own log says whether it worked: the place's updateTime
 # in Open Cloud does not change on a publish. -CheckOnly prints the last publish and presses nothing.
 param([switch]$CheckOnly)
+# The log says "Publish succeeded" after a plain save too: only publishType=1 is a release, 2 is a save.
 function Get-LastPublish {
-  Get-ChildItem "$env:LOCALAPPDATA\Roblox\logs" -Filter *Studio* | Where-Object LastWriteTime -gt (Get-Date).AddDays(-2) |
-    Select-String -Pattern 'Publish succeeded for placeId 109896577977666' | ForEach-Object { $_.Line.Split(',')[0] } | Sort-Object | Select-Object -Last 1
+  Get-ChildItem "$env:LOCALAPPDATA\Roblox\logs" -Filter *Studio* | Where-Object LastWriteTime -gt (Get-Date).AddDays(-2) | ForEach-Object {
+    $release = $false
+    Select-String -Path $_.FullName -Pattern 'publishType=\d', 'Publish succeeded for placeId 109896577977666' | ForEach-Object {
+      if ($_.Line -match 'publishType=(\d)') { $release = $Matches[1] -eq '1' }
+      elseif ($release) { $_.Line.Split(',')[0]; $release = $false }
+    }
+  } | Sort-Object | Select-Object -Last 1
 }
 if ($CheckOnly) { "last publish: $(Get-LastPublish)"; exit 0 }
 $before = Get-LastPublish
