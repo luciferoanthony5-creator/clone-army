@@ -423,7 +423,7 @@ def text(body, at, size, color=(1, 1, 1), rot=(90, 0, 180)):
     return ob
 
 
-def sheet(name, models, spacing=5.2, view=(0.0, 0.2, 1), size=(2000, 1000), ground="grass", plinth=True, turn=-20, label=0.42, wide=1.9, lens=70, floor_color=(0.10, 0.30, 0.58), extra=(), film=None):
+def sheet(name, models, spacing=5.2, view=(0.0, 0.2, 1), size=(2000, 1000), ground="grass", plinth=True, turn=-20, label=0.42, wide=1.9, lens=70, floor_color=(0.10, 0.30, 0.58), extra=(), film=None, floor=None):
     """Stands the models in a row, left to right, and saves options/models/<name>.png."""
     sc = bpy.context.scene
     fit = [v.co.copy() for ob in extra for v in ob.data.vertices]
@@ -449,7 +449,7 @@ def sheet(name, models, spacing=5.2, view=(0.0, 0.2, 1), size=(2000, 1000), grou
             text(mo.title.upper(), (x, -0.47 if plinth else 0.05, zf - (0.0 if plinth else 0)), label if plinth else label, rot=(90, 0, 180) if plinth else (0, 0, 180))
             fit.append(C @ Vector((x, -0.8, zf)))
         x -= sp[i] / 2
-    shoot(name, fit, view, size, lens, -0.7 if plinth else 0, floor_color, film)
+    shoot(name, fit, view, size, lens, floor if floor is not None else -0.7 if plinth else 0, floor_color, film)
 
 
 def shoot(name, fit, view=(0.0, 0.2, 1), size=(2000, 1000), lens=70, floor=-0.7, floor_color=(0.10, 0.30, 0.58), film=None):

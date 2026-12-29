@@ -1,5 +1,5 @@
 """Short films that prove the joints: a walk, then an attack. Run
-blender --background --factory-startup --python art/models/films.py -- <film> <folder for the pictures> [first picture]"""
+blender --background --factory-startup --python art/models/films.py -- <film> <folder for the pictures> [which pictures, as start:stop:step]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
@@ -88,60 +88,161 @@ def people(group, folder):
             m.plant()
             m.repose()
     sheet("film", ms, spacing=[6.6, 6.4, 8.2], size=(1440, 810), ground=enemies.GROUND[group], floor_color=(0.36, 0.30, 0.52) if group == "frost-trolls" else (0.10, 0.30, 0.58), turn=-28,
-          film=(range(FIRST, int((steps * W + A) * FPS)), folder, pose))
+          film=(range(int((steps * W + A) * FPS))[PART], folder, pose))
 
 
 def kaboom(folder):
+    """The heavy walk. Every foot is put down on a fixed spot of a floor of loose stone blocks; the
+    blocks sink under it, a wave runs outward, stones fly up and the camera shakes."""
     import bosses
     m = bosses.old_kaboom()
-    W, steps, A = 1.8, 2, 2.6
-    soles = [("Foot" + a + b, (4.4 * (1 if b == "R" else -1), 0, (-3.6 if a == "F" else 3.6) + z)) for a in "FB" for b in "RL" for z in (-1.0, 1.0)]
+    W, cycles, A = 2.8, 2, 2.8          # seconds a stride, strides, seconds of roar
+    STRIDE, SWING, LOW, SINK = 3.2, 0.22, 0.95, 0.62
+    T = W * cycles
+    LEGS = {"BR": (4.4, 3.6, 0.0), "FR": (4.4, -3.6, 0.25), "BL": (-4.4, 3.6, 0.5), "FL": (-4.4, -3.6, 0.75)}
+    START = STRIDE * cycles / 2
+    body_z = lambda t: START - STRIDE * min(max(t, -9), T) / W
+    spot = lambda z0, land: z0 + START - STRIDE * (land / W + (1 - SWING) / 2)
+    # every footfall: leg, place, moment it lands, moment it lifts again
+    falls = {}
+    for leg, (x, z0, off) in LEGS.items():
+        falls[leg] = []
+        for n in range(-1, cycles):
+            land = (n + off + SWING) * W
+            falls[leg].append((x, spot(z0, land), land, land + (1 - SWING) * W if n < cycles - 1 else 1e9))
+    hits = [(h, 1.0 if leg[0] == "F" else 0.8) for leg in LEGS for h in falls[leg] if h[2] > 0]
+    ring = lambda q, decay, speed: math.exp(-decay * q) * math.sin(speed * q) if q > 0 else 0.0
 
-    def stroll(p):
-        out = {"Shell": (1.5 * math.sin(2 * p), 0, 3.0 * math.sin(p)), "Neck": (4 * math.sin(2 * p + 0.6), 9 * math.sin(p), 0), "Neck2": (-5 * math.sin(2 * p + 0.2), 7 * math.sin(p - 0.5), 0),
-               "Skull": (3 * math.sin(2 * p), -8 * math.sin(p - 0.8), 0), "Jaw": (0, 0, 0), "Brows": (2 * math.sin(2 * p), 0, 0)}
+    def press(h, t):
+        """How far the floor is pushed in by one footfall: slams in, bounces, and leaves a footprint."""
+        x, z, land, lift = h
+        if t < land:
+            return 0.0
+        q = t - land
+        down = 1 - math.exp(-11 * q) * math.cos(19 * q) if land > 0 else 1.0
+        return SINK * down * (1 - 0.3 * ease((t - lift) / 0.9))
+
+    # -- the floor
+    world = mat4((-9.2, 0, 0), (0, -38, 0))
+    under = Geo(5)
+    under.box((0, -1.75, 0), (21.6, 0.5, 23.6), "dark", bevel=0.1)
+    under.box((0, -1.45, 0), (21.0, 0.2, 23.0), "!lava", bevel=0)
+    build("under", under, world)
+    tiles, size = [], 1.9
+    for i in range(11):
+        for j in range(12):
+            g = Geo(i * 31 + j)
+            g.box((0, -0.65, 0), (size - 0.1, 1.3, size - 0.1), ("stone_d", "grey", "stone_d", "basalt_l")[(i * 7 + j * 5 + i * j) % 4], bevel=0.09)
+            tiles.append((build("tile", g, Matrix.Identity(4)), (i - 5) * size, (j - 5.5) * size))
+    # -- stones thrown up by each footfall
+    bits = []
+    for n, (h, big) in enumerate(hits):
+        for k in range(12):
+            r = math.sin(n * 12.9 + k * 78.2) * 43758.5 % 1
+            g = Geo(n * 20 + k)
+            q = 0.36 + 0.5 * r
+            g.rock((0, 0, 0), (q, q, q), ("stone_d", "stone_l", "grey")[k % 3], n * 13 + k)
+            a = TAU * (k + r) / 12
+            bits.append((build("bit", g, Matrix.Identity(4)), h, a, 3.0 + 3.2 * r, (4.2 + 4.0 * (1 - r)) * big))
+    put = lambda ob, q: setattr(ob, "matrix_world", C @ world @ q @ C.inverted())
+    cam0 = []
+
+    def ground(t, tremble):
+        for ob, x, z in tiles:
+            y = rx = rz = 0.0
+            for leg in LEGS:
+                for h in falls[leg]:
+                    if t < h[2]:
+                        continue
+                    dx, dz = x - h[0], z - h[1]
+                    r = math.hypot(dx, dz) + 1e-6
+                    p = press(h, t)
+                    y = min(y, -p * max(0.0, min(1.0, (2.9 - r) / 0.9)))
+                    if r < 4.6:  # blocks round the foot tip towards it
+                        k = 21 * p / SINK * min(1.0, r / 1.8) * min(1.0, (4.6 - r) / 1.6)
+                        rx, rz = rx - k * dz / r, rz + k * dx / r
+                    if h[2] > 0:
+                        y += 0.75 * math.exp(-r / 6) * ring(t - h[2] - r / 17, 5.5, 20) * min(1.0, r / 2.5)
+            y += tremble * 0.07 * math.sin(t * 61 + x * 2.1 + z * 3.7)
+            put(ob, mat4((x, y, z), (max(-22, min(22, rx)), 0, max(-22, min(22, rz)))))
+        for ob, h, a, out, up in bits:
+            q = t - h[2]
+            y = 0.1 + up * q - 11 * q * q
+            k = 0.0 if q <= 0 or y < -0.4 else min(1.0, 1.25 - q)
+            put(ob, mat4((h[0] + math.cos(a) * (1.5 + out * q), y, h[1] + math.sin(a) * (1.5 + out * q)), (q * 400, a * 57, q * 260), max(k, 1e-4)))
+        cam = bpy.context.scene.camera
+        if not cam0:
+            cam0.append(cam.location.copy())
+        jolt = sum(big * ring(t - h[2], 7, 38) for h, big in hits)
+        side = sum(big * ring(t - h[2], 7, 29) for h, big in hits)
+        cam.location = cam0[0] + cam.matrix_world.to_3x3() @ Vector((0.13 * side + tremble * 0.07 * math.sin(t * 57), 0.36 * jolt + tremble * 0.09 * math.sin(t * 71), 0))
+
+    def legs(t):
+        """Bends hip and knee so that each foot is exactly where the footfall says."""
+        shell = m.joint("Shell")
+        back = shell.inverted()
+        for leg, (x, z0, off) in LEGS.items():
+            before = [h for h in falls[leg] if h[2] <= t]
+            h = before[-1]
+            z, y = h[1], -press(h, t)
+            if t > h[3]:  # in the air: lifted slowly, held, then dropped hard
+                nxt = falls[leg][falls[leg].index(h) + 1]
+                u = (t - h[3]) / (nxt[2] - h[3])
+                z = h[1] + (nxt[1] - h[1]) * ease(u / 0.82)
+                y = -SINK * (1 - ease(u * 3)) + 1.05 * math.sin(math.pi * u ** 1.9)
+            q = back @ Vector((x, 0.75 + y, z))
+            dy, dz = q.y - 3.5, q.z - z0
+            D = max(0.6, min(2.745, math.hypot(dy, dz)))
+            al = math.acos(max(-1, min(1, (1.5 ** 2 + D * D - 1.25 ** 2) / (3 * D))))
+            be = math.acos(max(-1, min(1, (1.25 ** 2 + D * D - 1.5 ** 2) / (2.5 * D))))
+            hip, knee = math.degrees(math.atan2(-dz, -dy) + al), -math.degrees(al + be)
+            m.pose["Thigh" + leg], m.pose["Shin" + leg] = (hip, 0, 0), (knee, 0, 0)
+            m.pose["Foot" + leg] = (-hip - knee - m.pose["Shell"][0], 0, 0)
+
+    CROUCH = {"Shell": (-1, 0, 0), "Neck": (-9, 0, 0), "Neck2": (-10, 0, 0), "Skull": (12, 0, 0), "Brows": (-6, 0, 0), "Tail1": (-8, 0, 0)}
+    ROAR = {"Shell": (4, 0, 0), "Neck": (15, 0, 0), "Neck2": (14, 0, 0), "Skull": (6, 0, 0), "Jaw": (-34, 0, 0), "Brows": (10, 0, 0), "Tail1": (16, 0, 0), "Tail2": (10, 0, 0)}
+
+    def stroll(t):
+        p = TAU * t / W
+        jolt = lambda late, decay=4.5, speed=11: sum(b * ring(t - h[2] - late, decay, speed) for h, b in hits)
+        roll = sum(b * ring(t - h[2], 4, 9) * (1 if h[0] > 0 else -1) for h, b in hits)
+        nod = jolt(0.07)
+        out = {"Shell": (-1.6 * sum(b * ring(t - h[2], 4, 9) * (1 if h[1] < body_z(h[2]) else -1) for h, b in hits), 2.0 * math.sin(p), 2.4 * math.sin(p + 0.5) - 1.8 * roll),
+               "Neck": (-9 * nod, 6 * math.sin(p - 0.4), 0), "Neck2": (-8 * jolt(0.13), 5 * math.sin(p - 0.9), 0), "Skull": (7 * jolt(0.2), -7 * math.sin(p - 1.0), 0),
+               "Jaw": (-7 * max(0.0, jolt(0.05)), 0, 0), "Brows": (-5 * jolt(0.1), 0, 0)}
         for i in range(3):
-            out[f"Tail{i + 1}"] = (0, 15 * math.sin(p - 0.7 * i), 0)
-        for leg, off in (("FR", 0), ("BL", 0.25), ("FL", math.pi), ("BR", math.pi + 0.25)):
-            q = p + off
-            hip, knee = 5 + 20 * math.sin(q), -(6 + 38 * max(0.0, math.cos(q)) ** 1.3)
-            out["Thigh" + leg], out["Shin" + leg], out["Foot" + leg] = (hip, 0, 0), (knee, 0, 0), (-(hip + knee) * 0.92, 0, 0)
-        return out
-    base = stroll(0)
-    legs = {}
-    for leg in ("FR", "FL", "BR", "BL"):
-        legs.update({"Thigh" + leg: (18, 0, 0), "Shin" + leg: (-36, 0, 0), "Foot" + leg: (18, 0, 0)})
-    crouch = {**base, **legs, "Shell": (0, 0, 0), "Neck": (-7, 0, 0), "Neck2": (-9, 0, 0), "Skull": (10, 0, 0), "Brows": (-6, 0, 0), "Tail1": (-8, 0, 0)}
-    front = {k + leg: v for leg in ("FR", "FL") for k, v in (("Thigh", (-4, 0, 0)), ("Shin", (0, 0, 0)), ("Foot", (0, 0, 0)))}
-    front.update({k + leg: v for leg in ("BR", "BL") for k, v in (("Thigh", (34, 0, 0)), ("Shin", (-68, 0, 0)), ("Foot", (30, 0, 0)))})
-    roar = {**crouch, **front, "Shell": (4, 0, 0), "Neck": (15, 0, 0), "Neck2": (14, 0, 0), "Skull": (6, 0, 0), "Jaw": (-34, 0, 0), "Brows": (10, 0, 0), "Tail1": (16, 0, 0), "Tail2": (10, 0, 0)}
+            out[f"Tail{i + 1}"] = (-7 * jolt(0.1 + 0.08 * i), 9 * math.sin(p - 0.7 * i), 0)
+        return out, 0.34 * jolt(0, 5, 11)
 
     def pose(i):
         t = i / FPS
-        m.shift = {}
-        if t < W * steps:
-            m.pose = stroll(TAU * t / W)
-            hop = 0.12 * math.sin(TAU * 2 * t / W)
-        else:
-            u = (t - W * steps) / A
-            m.pose = track([(0, base), (0.24, crouch), (0.4, roar), (0.74, roar), (1, base)], u)
-            if 0.38 < u < 0.76:  # the roar shakes him
-                n, y, r = m.pose["Skull"]
-                m.pose["Skull"] = (n, y + 3 * math.sin(t * 46), r)
-            hop = 3.2 * math.sin(math.pi * max(0, min(1, (u - 0.3) / 0.5)))
-        m.shift["Rocks"] = (0, hop, 0)
-        m.plant(soles)
+        m.lift, tremble = 0, 0.0
+        m.pose, dip = stroll(t)
+        rocks = 0.5 * dip
+        if t > T:
+            u = (t - T) / A
+            m.pose = track([(0, m.pose), (0.24, CROUCH), (0.38, ROAR), (0.76, ROAR), (1, stroll(T + 9)[0])], u)
+            dip += 0.35 * ease(u / 0.24) * (1 - ease((u - 0.24) / 0.12)) - 0.12 * ease((u - 0.26) / 0.12) * (1 - ease((u - 0.76) / 0.24))
+            tremble = ease((u - 0.32) / 0.08) * (1 - ease((u - 0.7) / 0.14))
+            n, y, r = m.pose["Skull"]
+            m.pose["Skull"] = (n, y + 3 * tremble * math.sin(t * 46), r)
+            rocks = 3.2 * math.sin(math.pi * max(0, min(1, (u - 0.3) / 0.5)))
+        m.shift = {"Shell": (0, -LOW - dip, body_z(t)), "Rocks": (0, rocks, 0)}
+        legs(t)
         m.repose()
-    guy = [C @ Vector((x, y, z)) for x in (-1, -17.4) for y in (-0.8, 16.8) for z in (-9, 6)]
+        ground(t, tremble)
+
+    corners = [C @ (world @ Vector((x, y, z))) for x in (-8, 8) for y in (-1.4, 0) for z in (-11.8, 7)] + [C @ (world @ Vector((0, 15.6, 0)))]
     tmp = bpy.data.meshes.new("room")
-    tmp.from_pydata([tuple(v) for v in guy], [], [])
+    tmp.from_pydata([tuple(v) for v in corners], [], [])
     room = bpy.data.objects.new("room", tmp)
-    sheet("film", [m], spacing=18.4, size=(1280, 900), ground="basalt_l", wide=9.2, turn=-38, label=0.6, view=(0.1, 0.24, 1), extra=[room], film=(range(FIRST, int((W * steps + A) * FPS)), folder, pose))
+    pose_all = range(int((T + A) * FPS))
+    sheet("film", [m], spacing=18.4, size=(1280, 900), plinth=False, floor=-2.0, turn=-38, label=0, view=(0.1, 0.46, 1), extra=[room], film=(pose_all[PART], folder, pose))
 
 
 if __name__ == "__main__":
     what, folder, *first = sys.argv[sys.argv.index("--") + 1:]
-    FIRST = int(first[0]) if first else 0
+    PART = slice(*(int(k) if k else None for k in first[0].split(":"))) if first else slice(None)
     os.makedirs(folder, exist_ok=True)
     reset()
     kaboom(folder) if what == "old-kaboom" else people(what, folder)
