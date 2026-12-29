@@ -4,6 +4,8 @@
 //        node scripts/import-models.js <id>   to use a model that is uploaded already
 //        node scripts/import-models.js beasts [id]   the bosses (art/beasts.py), which become
 //        ReplicatedStorage.BeastModels: a folder for each, a mesh for each moving part
+//        node scripts/import-models.js bosses [id]   the new bosses (art/models/bosses.py -- export art/export),
+//        which take the place of the old ones of the same name in BeastModels
 //        node scripts/import-models.js gear [id]   weapons, fists, staffs, hats (art/export_gear.py), which
 //        become ReplicatedStorage.GearModels; Config.Gear says which are worn
 // Studio must be in Edit mode with this code synced, and the art folder approved for uploads in
@@ -18,7 +20,7 @@ function run(tool, args) {
 	fs.writeFileSync(f, JSON.stringify(args));
 	return execFileSync("node", [path.join(__dirname, "studio-mcp.js"), "call", tool, f], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 28 }).trim();
 }
-const kind = process.argv[2], beasts = kind === "beasts", gear = kind === "gear", file = beasts || gear ? kind : "home";
+const kind = process.argv[2], bosses = kind === "bosses", beasts = kind === "beasts" || bosses, gear = kind === "gear", file = beasts || gear ? kind : "home";
 const studio_id = require("./studio-id.js")(run).id;
 const lua = (code) => run("execute_luau", { studio_id, datamodel_type: "Edit", code });
 function upload() {
@@ -57,6 +59,7 @@ for _, mesh in import:GetDescendants() do
 		piece.CFrame = CFrame.new(table.unpack(info.center))
 		piece.Material = if info.kind == "neon" then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		piece.Transparency = if info.kind == "jelly" then 0.38 else 0
+		if ${bosses} then piece:SetAttribute("Sculpted", true) end
 		piece.Anchored, piece.CanCollide, piece.CanQuery, piece.CanTouch = true, false, false, false
 		piece.CastShadow = info.kind ~= "neon"
 		piece.CollisionFidelity = Enum.CollisionFidelity.Box
@@ -71,6 +74,11 @@ end
 for name in manifest do table.insert(problems, "missing " .. name) end
 if #problems == 0 then
 	local old = game.ReplicatedStorage:FindFirstChild("BeastModels")
+	if old and ${bosses} then -- the bosses not in this file stay
+		for _, own in old:GetChildren() do
+			if not folder:FindFirstChild(own.Name) then own:Clone().Parent = folder end
+		end
+	end
 	if old then old:Destroy() end
 	folder.Parent = game.ReplicatedStorage
 end

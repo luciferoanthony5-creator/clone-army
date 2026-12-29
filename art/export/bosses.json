@@ -1,0 +1,574 @@
+{
+ "KingGloop_body__plain": {
+  "beast": "King Gloop",
+  "node": "body",
+  "parent": null,
+  "kind": "plain",
+  "triangles": 88,
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   13.466,
+   2.4254,
+   1.3938
+  ],
+  "center": [
+   -0.0095,
+   11.9903,
+   -4.5021
+  ]
+ },
+ "KingGloop_body__jelly": {
+  "beast": "King Gloop",
+  "node": "body",
+  "parent": null,
+  "kind": "jelly",
+  "triangles": 92,
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   20.5632,
+   17.51,
+   18.36
+  ],
+  "center": [
+   0.0,
+   8.925,
+   0.0
+  ]
+ },
+ "KingGloop_head1__plain": {
+  "beast": "King Gloop",
+  "node": "head1",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 856,
+  "pivot": [
+   0.0,
+   7.82,
+   0.0
+  ],
+  "size": [
+   14.9634,
+   12.0564,
+   14.5197
+  ],
+  "center": [
+   0.0,
+   11.9918,
+   -0.8798
+  ]
+ },
+ "KingGloop_puddle__plain": {
+  "beast": "King Gloop",
+  "node": "puddle",
+  "parent": null,
+  "kind": "plain",
+  "triangles": 332,
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   29.584,
+   0.765,
+   29.1518
+  ],
+  "center": [
+   0.4763,
+   0.3825,
+   -0.5835
+  ]
+ },
+ "KingGloop_crown__plain": {
+  "beast": "King Gloop",
+  "node": "crown",
+  "parent": "head1",
+  "kind": "plain",
+  "triangles": 834,
+  "pivot": [
+   0.85,
+   17.51,
+   0.0
+  ],
+  "size": [
+   9.0103,
+   5.6573,
+   9.0674
+  ],
+  "center": [
+   1.1476,
+   20.2156,
+   0.0
+  ]
+ },
+ "KingGloop_arm1__plain": {
+  "beast": "King Gloop",
+  "node": "arm1",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 122,
+  "pivot": [
+   7.48,
+   7.82,
+   -1.02
+  ],
+  "size": [
+   8.5469,
+   7.8859,
+   7.9771
+  ],
+  "center": [
+   11.3665,
+   5.8129,
+   -3.9165
+  ]
+ },
+ "KingGloop_arm2__plain": {
+  "beast": "King Gloop",
+  "node": "arm2",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 124,
+  "pivot": [
+   -7.48,
+   7.82,
+   -1.02
+  ],
+  "size": [
+   8.56,
+   7.8859,
+   7.9771
+  ],
+  "center": [
+   -11.373,
+   5.8129,
+   -3.9165
+  ]
+ },
+ "KingGloop_inside__plain": {
+  "beast": "King Gloop",
+  "node": "inside",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 3448,
+  "pivot": [
+   0.0,
+   5.78,
+   -2.55
+  ],
+  "size": [
+   18.9473,
+   8.5537,
+   4.4217
+  ],
+  "center": [
+   -0.1983,
+   4.4148,
+   -5.856
+  ]
+ },
+ "Bonejaw_hips__plain": {
+  "beast": "Bonejaw",
+  "node": "hips",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 204,
+  "pivot": [
+   0.0,
+   7.82,
+   0.85
+  ],
+  "size": [
+   8.33,
+   5.7172,
+   7.701
+  ],
+  "center": [
+   0.0,
+   7.1099,
+   0.3145
+  ]
+ },
+ "Bonejaw_body__plain": {
+  "beast": "Bonejaw",
+  "node": "body",
+  "parent": null,
+  "kind": "plain",
+  "triangles": 440,
+  "pivot": [
+   0.0,
+   9.69,
+   0.85
+  ],
+  "size": [
+   14.8906,
+   12.9489,
+   12.9607
+  ],
+  "center": [
+   0.0,
+   15.4079,
+   0.8636
+  ]
+ },
+ "Bonejaw_body__neon": {
+  "beast": "Bonejaw",
+  "node": "body",
+  "parent": null,
+  "kind": "neon",
+  "triangles": 24,
+  "pivot": [
+   0.0,
+   9.69,
+   0.85
+  ],
+  "size": [
+   5.78,
+   5.61,
+   8.058
+  ],
+  "center": [
+   0.0,
+   14.195,
+   -1.649
+  ]
+ },
+ "Bonejaw_head1__plain": {
+  "beast": "Bonejaw",
+  "node": "head1",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 322,
+  "pivot": [
+   0.0,
+   19.38,
+   -1.36
+  ],
+  "size": [
+   15.7977,
+   11.73,
+   6.46
+  ],
+  "center": [
+   0.0,
+   23.205,
+   -4.25
+  ]
+ },
+ "Bonejaw_head1__neon": {
+  "beast": "Bonejaw",
+  "node": "head1",
+  "parent": "body",
+  "kind": "neon",
+  "triangles": 232,
+  "pivot": [
+   0.0,
+   19.38,
+   -1.36
+  ],
+  "size": [
+   12.884,
+   4.0749,
+   4.2894
+  ],
+  "center": [
+   0.0,
+   23.2909,
+   -4.8559
+  ]
+ },
+ "Bonejaw_jaw1__plain": {
+  "beast": "Bonejaw",
+  "node": "jaw1",
+  "parent": "head1",
+  "kind": "plain",
+  "triangles": 164,
+  "pivot": [
+   0.0,
+   19.55,
+   -1.7
+  ],
+  "size": [
+   8.16,
+   5.865,
+   4.335
+  ],
+  "center": [
+   0.0,
+   18.2325,
+   -6.0775
+  ]
+ },
+ "Bonejaw_leg1__plain": {
+  "beast": "Bonejaw",
+  "node": "leg1",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 44,
+  "pivot": [
+   3.23,
+   7.48,
+   0.51
+  ],
+  "size": [
+   3.8077,
+   4.4274,
+   4.2423
+  ],
+  "center": [
+   3.2385,
+   6.0025,
+   0.5161
+  ]
+ },
+ "Bonejaw_shin1__plain": {
+  "beast": "Bonejaw",
+  "node": "shin1",
+  "parent": "leg1",
+  "kind": "plain",
+  "triangles": 64,
+  "pivot": [
+   3.4,
+   4.25,
+   0.51
+  ],
+  "size": [
+   3.2907,
+   5.5,
+   4.484
+  ],
+  "center": [
+   3.583,
+   3.2,
+   0.032
+  ]
+ },
+ "Bonejaw_foot1__plain": {
+  "beast": "Bonejaw",
+  "node": "foot1",
+  "parent": "shin1",
+  "kind": "plain",
+  "triangles": 96,
+  "pivot": [
+   3.57,
+   1.53,
+   0.51
+  ],
+  "size": [
+   4.2357,
+   1.6201,
+   6.6533
+  ],
+  "center": [
+   3.6524,
+   0.7747,
+   -1.4334
+  ]
+ },
+ "Bonejaw_leg2__plain": {
+  "beast": "Bonejaw",
+  "node": "leg2",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 44,
+  "pivot": [
+   -3.23,
+   7.48,
+   0.51
+  ],
+  "size": [
+   3.7929,
+   4.5354,
+   4.2201
+  ],
+  "center": [
+   -3.2561,
+   5.9432,
+   0.4922
+  ]
+ },
+ "Bonejaw_shin2__plain": {
+  "beast": "Bonejaw",
+  "node": "shin2",
+  "parent": "leg2",
+  "kind": "plain",
+  "triangles": 64,
+  "pivot": [
+   -3.4,
+   4.25,
+   0.51
+  ],
+  "size": [
+   3.2884,
+   5.395,
+   4.5813
+  ],
+  "center": [
+   -3.5626,
+   3.2525,
+   0.0807
+  ]
+ },
+ "Bonejaw_foot2__plain": {
+  "beast": "Bonejaw",
+  "node": "foot2",
+  "parent": "shin2",
+  "kind": "plain",
+  "triangles": 98,
+  "pivot": [
+   -3.57,
+   1.53,
+   0.51
+  ],
+  "size": [
+   4.1567,
+   1.6687,
+   6.5979
+  ],
+  "center": [
+   -3.6386,
+   0.7681,
+   -1.461
+  ]
+ },
+ "Bonejaw_arm1__plain": {
+  "beast": "Bonejaw",
+  "node": "arm1",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 138,
+  "pivot": [
+   8.67,
+   16.83,
+   0.0
+  ],
+  "size": [
+   7.1562,
+   12.1711,
+   6.3068
+  ],
+  "center": [
+   9.3419,
+   16.0145,
+   -0.014
+  ]
+ },
+ "Bonejaw_fore1__plain": {
+  "beast": "Bonejaw",
+  "node": "fore1",
+  "parent": "arm1",
+  "kind": "plain",
+  "triangles": 170,
+  "pivot": [
+   10.2,
+   10.71,
+   -1.02
+  ],
+  "size": [
+   4.6904,
+   9.7619,
+   6.494
+  ],
+  "center": [
+   10.9384,
+   6.0709,
+   -2.9458
+  ]
+ },
+ "Bonejaw_fore1__neon": {
+  "beast": "Bonejaw",
+  "node": "fore1",
+  "parent": "arm1",
+  "kind": "neon",
+  "triangles": 28,
+  "pivot": [
+   10.2,
+   10.71,
+   -1.02
+  ],
+  "size": [
+   5.1,
+   0.68,
+   5.1
+  ],
+  "center": [
+   10.54,
+   10.71,
+   -1.53
+  ]
+ },
+ "Bonejaw_arm2__plain": {
+  "beast": "Bonejaw",
+  "node": "arm2",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 140,
+  "pivot": [
+   -8.67,
+   16.83,
+   0.0
+  ],
+  "size": [
+   7.1621,
+   12.0745,
+   6.3528
+  ],
+  "center": [
+   -9.3389,
+   16.0627,
+   0.0122
+  ]
+ },
+ "Bonejaw_fore2__plain": {
+  "beast": "Bonejaw",
+  "node": "fore2",
+  "parent": "arm2",
+  "kind": "plain",
+  "triangles": 172,
+  "pivot": [
+   -10.2,
+   10.71,
+   -1.02
+  ],
+  "size": [
+   4.7823,
+   9.7982,
+   6.5517
+  ],
+  "center": [
+   -10.8668,
+   6.0891,
+   -2.917
+  ]
+ },
+ "Bonejaw_fore2__neon": {
+  "beast": "Bonejaw",
+  "node": "fore2",
+  "parent": "arm2",
+  "kind": "neon",
+  "triangles": 28,
+  "pivot": [
+   -10.2,
+   10.71,
+   -1.02
+  ],
+  "size": [
+   5.1,
+   0.68,
+   5.1
+  ],
+  "center": [
+   -10.54,
+   10.71,
+   -1.53
+  ]
+ }
+}

@@ -247,7 +247,65 @@ def bonejaw():
 
 ALL = {"old-kaboom": (old_kaboom, "basalt_l", 9.2, 26), "king-gloop": (king_gloop, "green", 9.6, 0), "bonejaw": (bonejaw, "bone_d", 8.6, 16)}
 
-if __name__ == "__main__":
+# For the game: each piece of the model becomes a node of client/Beasts.luau, which moves it round its joint.
+# piece: (node, what it hangs from). A piece without a joint of its own turns round the point given here.
+GAME = {
+    "King Gloop": (king_gloop, 1.7, {"Jelly": ("body", None, (0, 0, 0)), "Puddle": ("puddle", None, (0, 0, 0)), "Skin": ("head1", "body", (0, 4.6, 0)), "Swallowed": ("inside", "body", (0, 3.4, -1.5)),
+                                     "Crown": ("crown", "head1", (0.5, 10.3, 0)), "ArmR": ("arm1", "body"), "ArmL": ("arm2", "body")}),
+    "Bonejaw": (bonejaw, 1.7, {"Hips": ("hips", "body"), "Body": ("body", None), "Skull": ("head1", "body"), "Jaw": ("jaw1", "head1"),
+                               "ArmR": ("arm1", "body"), "ForeR": ("fore1", "arm1"), "ArmL": ("arm2", "body"), "ForeL": ("fore2", "arm2"),
+                               "LegR": ("leg1", "body"), "ShinR": ("shin1", "leg1"), "FootR": ("foot1", "shin1"), "LegL": ("leg2", "body"), "ShinL": ("shin2", "leg2"), "FootL": ("foot2", "shin2")}),
+}
+
+
+def export(folder):
+    """Writes bosses.fbx and bosses.json for scripts/import-models.js: one mesh for each node and surface."""
+    import json, kit
+    reset()
+    kit.LITE = True
+    info, obs = {}, []
+    for boss, (make, k, nodes) in GAME.items():
+        m = make()
+        m.finish()
+        for ob, piece, world, back in m.built:
+            node, up, *own = nodes[piece]
+            pivot = [round(q * k, 4) for q in (own[0] if own else m.joints[piece])]
+            for kind, looks in (("plain", (0, 1)), ("neon", (2,)), ("jelly", (3,))):
+                bm = bmesh.new()
+                bm.from_mesh(ob.data)
+                bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index not in looks], context="FACES")
+                if not bm.faces:
+                    bm.free()
+                    continue
+                bmesh.ops.triangulate(bm, faces=bm.faces[:], ngon_method="EAR_CLIP")
+                pts = [C.inverted() @ v.co * k for v in bm.verts]
+                lo, hi = ([f(p[i] for p in pts) for i in range(3)] for f in (min, max))
+                bm.transform(Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Scale(k, 4))  # Roblox turns a mesh round on import
+                me = ob.data.copy()
+                bm.to_mesh(me)
+                name = f"{boss.replace(' ', '')}_{node}__{kind}"
+                info[name] = {"beast": boss, "node": node, "parent": up, "kind": kind, "triangles": len(bm.faces), "pivot": pivot,
+                              "size": [round(b - a, 4) for a, b in zip(lo, hi)], "center": [round((a + b) / 2, 4) for a, b in zip(lo, hi)]}
+                bm.free()
+                obs.append(bpy.data.objects.new(name, me))
+                me.name = name
+        for ob, *_ in m.built:
+            bpy.data.objects.remove(ob)
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in obs:
+        bpy.context.scene.collection.objects.link(ob)
+        ob.select_set(True)
+    bpy.ops.export_scene.fbx(filepath=os.path.join(folder, "bosses.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False, colors_type="SRGB",
+                             mesh_smooth_type="FACE", apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y")
+    with open(os.path.join(folder, "bosses.json"), "w") as f:
+        json.dump(info, f, indent=1)
+    for name, q in info.items():
+        print("EXPORT", name, q["triangles"], "size", q["size"], "center", q["center"])
+
+
+if __name__ == "__main__" and "export" in sys.argv:
+    export(sys.argv[-1])
+elif __name__ == "__main__":
     for name in sys.argv[sys.argv.index("--") + 1:] or ALL:
         fn, ground, wide, turn = ALL[name]
         reset()

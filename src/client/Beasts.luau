@@ -1,5 +1,5 @@
 --!strict
--- The beast bosses: sculpted in art/beasts.py, moved by code, and the show around their big moves.
+-- The beast bosses: sculpted in art/models/bosses.py (Old Kaboom still in art/beasts.py), moved by code, and the show around their big moves.
 -- The server decides where and when a move lands (server/Beasts.luau); this only draws it.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,12 +21,21 @@ type Foot = {
 	pair: number, -- feet of one pair may be up together
 	knee: { node: any, thigh: Vector3, shin: Vector3 }?, -- from hip to knee, from knee to the ground
 }
-type Node = { parent: Node?, rest: CFrame, turn: CFrame, now: CFrame, foot: Foot? }
+type Node = {
+	parent: Node?,
+	rest: CFrame,
+	turn: CFrame,
+	now: CFrame,
+	foot: Foot?,
+	level: boolean?, -- a sole: stays flat however the shin leans
+}
 type Spring = { x: number, v: number }
 type Look = {
 	glow: Color3, -- its marks, breath and rings
 	hot: Color3,
 	mouth: Vector3, -- from the middle of its head
+	top: number, -- where the health bar hangs over the joint of the head
+	stoop: number?, -- how far it sinks into its knees when standing
 	soft: boolean?, -- squashes like jelly
 	shot: "rock" | "glob", -- what it rains
 }
@@ -54,18 +63,22 @@ local LOOKS: { [string]: Look } = {
 		glow = rgb(255, 106, 28),
 		hot = rgb(255, 214, 90),
 		mouth = Vector3.new(0, -0.8, -7),
+		top = 7,
 		shot = "rock",
 	},
 	["Bonejaw"] = {
 		glow = rgb(255, 92, 40),
 		hot = rgb(255, 196, 110),
-		mouth = Vector3.new(0, -1, -12),
+		mouth = Vector3.new(0, -1, -6),
+		top = 12,
+		stoop = 0.9,
 		shot = "rock",
 	},
 	["King Gloop"] = {
 		glow = rgb(40, 214, 140),
 		hot = rgb(200, 255, 130),
-		mouth = Vector3.new(0, 0, -9.5),
+		mouth = Vector3.new(0, -1, -8.5),
+		top = 18,
 		soft = true,
 		shot = "glob",
 	},
@@ -135,7 +148,7 @@ function Beasts.build(name: string): Beast
 	end
 	for _, piece in pieces do
 		local part = piece:Clone() :: BasePart
-		if piece:GetAttribute("Kind") == "plain" then
+		if piece:GetAttribute("Kind") == "plain" and not piece:GetAttribute("Sculpted") then
 			local surface = SURFACES[piece.Name]
 			if surface then
 				part.Material = surface
@@ -146,6 +159,10 @@ function Beasts.build(name: string): Beast
 		hold(part, node(piece.Name), part.CFrame - piece:GetAttribute("Pivot") :: Vector3)
 	end
 	for index = 1, 4 do
+		local sole = beast.nodes["foot" .. index]
+		if sole then
+			sole.level = true
+		end
 		local leg = from["leg" .. index] :: BasePart?
 		if leg then
 			local hip = leg:GetAttribute("Pivot") :: Vector3
@@ -176,7 +193,7 @@ function Beasts.build(name: string): Beast
 	local top = plain("Part", Vector3.one * 0.2, Color3.new())
 	top.Name = "Head"
 	top.Transparency = 1
-	hold(top, beast.nodes.head1, CFrame.new(0, if beast.look.soft then 13 else 7, 0))
+	hold(top, beast.nodes.head1, CFrame.new(0, beast.look.top, 0))
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Color = ColorSequence.new(beast.look.hot, beast.look.glow)
 	sparks.LightEmission = 0.9
@@ -447,7 +464,7 @@ function Beasts.pose(
 		set("body", CFrame.new(shiver, drop, 0) * CFrame.Angles(pitch, 0, roll))
 		-- those he swallowed drift on after he stops
 		local drift = spring(beast, "drift", beast.spin * -0.25, 4, 0.2, dt)
-		set("inside", CFrame.Angles(math.sin(now * 0.7) * 0.12 - pitch, drift, -roll * 1.5))
+		set("inside", CFrame.Angles(math.sin(now * 0.7) * 0.06 - pitch * 0.5, drift * 0.5, -roll))
 		local crown = math.max(0, spring(beast, "crown", 0, 15, 0.22, dt))
 		set("crown", CFrame.new(0, crown, 0) * CFrame.Angles(pitch * 0.8, 0, roll * 1.6))
 	else
@@ -495,7 +512,11 @@ function Beasts.pose(
 		drop = spring(
 			beast,
 			"drop",
-			(front + hind) / 2 + breathe * 0.12 - crouch * (if two then 2.6 else 1.7) + rear * 3.4,
+			(front + hind) / 2
+				+ breathe * 0.12
+				- (beast.look.stoop or 0)
+				- crouch * (if two then 2.6 else 1.7)
+				+ rear * 3.4,
 			14,
 			0.3,
 			dt
@@ -521,6 +542,9 @@ function Beasts.pose(
 	local look =
 		spring(beast, "look", math.clamp(beast.spin * 0.22, -0.5, 0.5) - whip * 0.7, 7, 0.45, dt)
 	local idle = math.sin(now * 0.9) * 0.07 * (1 - math.min(1, pace / 8))
+	if soft then -- a face in the jelly cannot turn away from it
+		neck, look, idle = 0, look * 0.12, 0
+	end
 	set(
 		"neck1",
 		CFrame.new(0, 0, draw * 1.8 - snap * 2.4 - roar * 0.8)
@@ -548,15 +572,28 @@ function Beasts.pose(
 				and beast.springs.fist.x > 0 == (side > 0)
 			then snap
 			else snap * 0.3
+		local step = 0 -- walking, an arm goes forward with the foot of the other side
+		local other = if #beast.feet == 2 then beast.feet[3 - index] else nil
+		if other then
+			local ahead = other.rest.Z - at:PointToObjectSpace(other.at).Z
+			step = math.clamp(ahead * 0.14, -0.6, 0.6)
+		end
 		local swing = spring(
 			beast,
 			"arm" .. index,
-			rear * 1.4 + draw * 0.8 + fly * 1.2 + mine * 1.1 - pitch,
+			rear * 1.4 + draw * 0.8 + fly * 1.2 + mine * 1.1 - pitch + step - fore * 2.2,
 			11,
 			0.25,
 			dt
 		)
-		set("arm" .. index, CFrame.Angles(swing, side * (breathe * 0.05 + swing * 0.12), 0))
+		local wide = if other then math.abs(whip) * 0.9 + 0.1 else 0 -- arms fly out in the great turn
+		set(
+			"arm" .. index,
+			CFrame.Angles(swing, side * (breathe * 0.05 + swing * 0.12), -side * wide)
+		)
+		-- the forearm comes a beat after
+		local lag = spring(beast, "fore" .. index, 0.35 + swing * 0.55 + mine * 0.5, 7, 0.3, dt)
+		set("fore" .. index, CFrame.Angles(math.clamp(lag, 0, 1.6), 0, 0))
 	end
 	if bite > 0.95 then
 		beast.springs.fist = { x = if math.random() < 0.5 then 1 else -1, v = 0 }
@@ -593,6 +630,9 @@ function Beasts.pose(
 				foot.at = Ground.point(foot.at.X, foot.at.Z)
 			end
 			stretch(node, hip, foot)
+		end
+		if node.level then
+			node.turn = hip.Rotation:Inverse() * at.Rotation
 		end
 		node.now = hip * node.turn
 	end
