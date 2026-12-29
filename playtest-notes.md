@@ -60,6 +60,7 @@ Green land with homes and shops in the west, level 1 camps to the east, then mou
 - [x] Impact flash: once when a boss falls, as in the finishing moves.
 - [x] Shake, bloom and colour correction were there already. Clashing blades by raycast: left out, too costly with whole armies.
 - [ ] The owner's feel of it.
+- [ ] Idea (owner, "maybe", 2026-12-28): clashing blades for player-only combat, without the clones. Not decided. Open: players against each other (the game has no such fights yet), or the player's own sword against guards.
 
 ## Not tested yet
 Bosses, carrying a cage home, home upgrades, volume sliders, phone, gamepad.
