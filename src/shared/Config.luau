@@ -355,7 +355,12 @@ Config.Dock = 46 -- how far a dock reaches out from the shore
 Config.Boat = { speed = 48, back = 14, turn = 1.1, wide = 16, long = 38, deck = 2.6, alone = 60 } -- deck: over the water; alone: seconds until an empty one is put away
 
 -- Which designs the fighting styles wear (options/gear-*.png has the numbers). All are in the game.
-Config.Gear = { Sword = "Sword4", Fist = "Fist1", Staff = "Staff1", Hat = "Hat1" }
+Config.Gear = { Sword = "Sword4", Fist = "Fist1", Hat = "Hat1" }
+-- The Wizard's staff (art/models/gear.py) is a new one after every `each` steps of "Better sword".
+Config.Staffs = {
+	each = 4,
+	names = { "ember_root", "raw_crystal", "horned_skull", "storm_claw" },
+}
 
 -- Measured with scripts/measure.luau: { where the recording is first heard in seconds, the volume
 -- that makes them all equally loud }.

@@ -215,6 +215,8 @@ local function questDid(player: Player, session: Session)
 end
 
 -- `inTown`: at the counter of the shop, which sells the same to everybody.
+local dressStyle: (Player, Session) -> ()
+
 local function buyUpgrade(player: Player, session: Session, name: string, inTown: boolean?)
 	if not inTown and not atHome(player, session, 4) then
 		return
@@ -232,6 +234,12 @@ local function buyUpgrade(player: Player, session: Session, name: string, inTown
 				unit.maxHp, unit.damage = Rules.cloneStats(session.profile, clone)
 				unit.hp = unit.maxHp * share
 			end
+		end
+	end
+	if name == "Sword" and session.profile.style == "Wizard" then
+		local before = session.profile.levels.Sword - 1
+		if before // Config.Staffs.each ~= (before + 1) // Config.Staffs.each then
+			dressStyle(player, session) -- a new staff
 		end
 	end
 	session.dirty = true
@@ -275,8 +283,6 @@ local function buyEgg(player: Player, session: Session, nest: Model?)
 end
 
 local ORDERS = { follow = true, charge = true, retreat = true }
-
-local dressStyle: (Player, Session) -> ()
 
 local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 	Ready = function(player, session)
@@ -523,8 +529,8 @@ local function deliver(player: Player, session: Session, camp: Camps.Camp)
 end
 
 -- What a fighting style looks like on the player: the models chosen in Config.Gear, from
--- ReplicatedStorage.GearModels (scripts/import-models.js gear).
-local function giveGear(character: Model, style: string)
+-- ReplicatedStorage.GearModels (scripts/import-models.js gear). `sword`: the level of the weapon.
+local function giveGear(character: Model, style: string, sword: number)
 	local old = character:FindFirstChild("Gear")
 	if old then
 		old:Destroy()
@@ -541,19 +547,39 @@ local function giveGear(character: Model, style: string)
 	end
 	local gear = Instance.new("Model")
 	gear.Name = "Gear"
+	local function attach(on: BasePart, part: BasePart)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = on, part
+		weld.Parent = part
+		part.Anchored, part.Massless = false, true
+		part.Parent = gear
+	end
 	local function wear(on: BasePart, name: string, scale: number, at: CFrame)
 		local model = (ReplicatedStorage :: any).GearModels[name]:Clone() :: Model
 		model:ScaleTo(scale)
 		model:PivotTo(on.CFrame * at)
 		for _, piece in model:GetChildren() do
-			local part = piece :: BasePart
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1 = on, part
-			weld.Parent = part
-			part.Anchored, part.Massless = false, true
-			part.Parent = gear
+			attach(on, piece :: BasePart)
 		end
 		model:Destroy()
+	end
+	local function hold(on: BasePart, name: string, scale: number, at: CFrame)
+		for _, piece in { name, name .. "_glow" } do -- not every design glows
+			local source = (ReplicatedStorage :: any).PeopleModels:FindFirstChild(
+					piece
+				) :: MeshPart?
+			if source then
+				local part = source:Clone()
+				part.Size *= scale
+				part.CFrame = on.CFrame
+					* at
+					* CFrame.new(source:GetAttribute("Middle") :: Vector3 * scale)
+				if piece ~= name then
+					part.Material = Enum.Material.Neon
+				end
+				attach(on, part)
+			end
+		end
 	end
 	-- an R6 arm reaches down to its hand; an R15 hand is one already
 	local low = CFrame.new(0, if right.Name == "RightHand" then -0.1 else -0.8, 0)
@@ -563,7 +589,10 @@ local function giveGear(character: Model, style: string)
 		wear(right, worn.Fist .. "R", 0.72, low * CFrame.new(0, -0.3, 0) * ahead)
 		wear(left, worn.Fist .. "L", 0.72, low * CFrame.new(0, -0.3, 0) * ahead)
 	elseif style == "Wizard" then
-		wear(right, worn.Staff, 0.8, low * CFrame.Angles(math.rad(-40), 0, math.rad(-32)))
+		local staffs = Config.Staffs
+		local staff = staffs.names[math.min(#staffs.names, sword // staffs.each + 1)]
+		local lean = CFrame.Angles(math.rad(-40), 0, math.rad(-32))
+		hold(right, staff, 0.7, low * lean * CFrame.new(0, 0.6, 0))
 		wear(head, worn.Hat, 0.8, CFrame.new(0, head.Size.Y / 2 - 0.12, 0))
 	else
 		wear(right, worn.Sword, 0.75, low * ahead * CFrame.new(0, 0.55, 0))
@@ -580,7 +609,7 @@ dressStyle = function(player: Player, session: Session)
 			session.fight.size = 1
 			character:ScaleTo(1)
 		end
-		giveGear(character, session.profile.style)
+		giveGear(character, session.profile.style, session.profile.levels.Sword)
 	end
 end
 
@@ -601,7 +630,7 @@ local function onCharacter(player: Player, character: Model)
 	local start = session.home:FindFirstChild("Start") :: BasePart
 	character:PivotTo(start.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.pi, 0))
 	task.spawn(pcall, player.RequestStreamAroundAsync, player, start.Position, 5) -- the home loads first
-	giveGear(character, session.profile.style)
+	giveGear(character, session.profile.style, session.profile.levels.Sword)
 	human.Died:Connect(function()
 		Camps.drop(player)
 	end)

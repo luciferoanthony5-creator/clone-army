@@ -94,7 +94,32 @@ local WOOD = Color3.fromRGB(120, 80, 48)
 local STEEL = Color3.fromRGB(215, 222, 232)
 local GOLD = Color3.fromRGB(250, 200, 60)
 
-local function arm(model: Model, kind: string, working: boolean)
+-- A weapon made in Blender (art/models/gear.py), held at its origin.
+local function hold(part: BasePart, name: string, at: CFrame, scale: number)
+	local all = ReplicatedStorage:FindFirstChild("PeopleModels")
+	for _, piece in { name, name .. "_glow" } do
+		local source = all and all:FindFirstChild(piece) :: MeshPart?
+		if source then
+			local made = source:Clone()
+			made.Size *= scale
+			made.Anchored, made.CastShadow = false, false
+			if piece ~= name then
+				made.Material = Enum.Material.Neon
+			end
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1 = part, made
+			weld.C0 = at * CFrame.new(source:GetAttribute("Middle") :: Vector3 * scale)
+			weld.Parent = made
+			made.Parent = part.Parent
+		end
+	end
+end
+
+local BOWS = { "hunter_bow", "bone_bow" }
+local SHIELDS = { "shield_knight", "shield_iron_wood", "shield_moss" }
+
+-- `id` picks one of the designs, so an army is not all alike.
+local function arm(model: Model, kind: string, working: boolean, id: number)
 	local right, left = bodyPart(model, "Right Arm"), bodyPart(model, "Left Arm")
 	if not right or not left then
 		return
@@ -104,34 +129,11 @@ local function arm(model: Model, kind: string, working: boolean)
 		weldTo(right, Vector3.new(0.25, 0.25, 2.6), grip * CFrame.new(0, 0, -0.9), WOOD)
 		weldTo(right, Vector3.new(0.7, 1.5, 0.7), grip * CFrame.new(0, 0, -2.1), STEEL)
 	elseif kind == "Archer" then
-		for side = -1, 1, 2 do
-			weldTo(
-				left,
-				Vector3.new(0.25, 1.9, 0.3),
-				grip * CFrame.new(0, side * 0.85, -0.55) * CFrame.Angles(math.rad(side * 24), 0, 0),
-				WOOD
-			)
-		end
-		weldTo(
-			left,
-			Vector3.new(0.06, 3.3, 0.06),
-			grip * CFrame.new(0, 0, -0.05),
-			Color3.new(1, 1, 1)
-		)
+		local ahead = CFrame.new(0, 0, -0.35) * CFrame.Angles(0, -math.pi / 2, 0) -- the string to the archer
+		hold(left, BOWS[id % #BOWS + 1], grip * ahead, 0.68)
 	elseif kind == "Tank" then
-		weldTo(
-			left,
-			Vector3.new(0.4, 3.6, 2.8),
-			CFrame.new(-0.7, -0.4, -0.3),
-			STEEL,
-			Enum.Material.Metal
-		)
-		weldTo(
-			left,
-			Vector3.new(0.5, 1.2, 1.2),
-			CFrame.new(-0.75, -0.4, -0.3) * CFrame.Angles(math.rad(45), 0, 0),
-			GOLD
-		)
+		local out = CFrame.new(-0.72, -0.4, -0.3) * CFrame.Angles(0, math.pi / 2, 0)
+		hold(left, SHIELDS[id % #SHIELDS + 1], out, 0.95)
 		weldTo(right, Vector3.new(0.3, 0.3, 2), grip * CFrame.new(0, 0, -0.8), WOOD)
 		weldTo(right, Vector3.new(1, 1, 1), grip * CFrame.new(0, 0, -2), STEEL, Enum.Material.Metal)
 	else
@@ -341,7 +343,7 @@ local function dress(view: View)
 			end
 		end)
 	end
-	arm(model, info.kind, info.working)
+	arm(model, info.kind, info.working, info.id)
 	local torso = bodyPart(model, "Torso")
 	if torso then
 		sparkle(info, torso)

@@ -1,8 +1,8 @@
 """The map models for the game, one file for each mesh: few triangles, flat colours, hidden faces gone.
 Run: blender --background --factory-startup --python art/models/ship.py -- <folder> <group or name> ...
-Groups: trees, camps, bosses, eggs, shops, signs; names as in GROUPS, for example raider_tents.
+Groups: trees, camps, bosses, eggs, shops, signs, gear; names as in GROUPS, for example raider_tents.
 Writes <name>.fbx and <name>.json: triangles, size and middle in studs, for scripts/import-people.js.
-The origin is the foot (a camp: the middle of its floor). With no turn at all the front looks to -Z in Roblox.
+The origin is the foot (a camp: the middle of its floor; gear: where it is held). With no turn at all the front looks to -Z in Roblox.
   <camp>         what one can bump into
   <camp>_floor   ground, path and rim
   <name>_glow    what shines, made neon by the game; trees stay one mesh, there are thousands of them
@@ -12,13 +12,14 @@ import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
 from kit import *
-import camps, nature, shops, light
+import camps, nature, shops, light, gear
 
 TREES = {n.lower().replace(" ", "_"): fn for n, (fn, _) in nature.TREES.items()}
 TREES["palm"] = lambda g: camps.palm(g, 10.0)
 RADIUS = {"raider_tents": 23, "log_fort": 26, "rock_towers": 28, "troll_tents": 30, "volcano_throne": 35, "jungle_ruin": 35, "frozen_bowl": 35}
 SIGNS = {"sign_" + n.lower().replace(" ", "_"): n for n in camps.THEMES}
-GROUPS = {"trees": list(TREES), "camps": list(RADIUS)[:4], "bosses": list(RADIUS)[4:], "eggs": ["egg_stripes", "egg_lava", "egg_star"], "shops": ["market_stall", "egg_house"], "signs": list(SIGNS)}
+GEAR = ("hunter_bow", "bone_bow", "shield_knight", "shield_moss", "shield_iron_wood", "storm_claw", "raw_crystal", "horned_skull", "ember_root")
+GROUPS = {"gear": list(GEAR), "trees": list(TREES), "camps": list(RADIUS)[:4], "bosses": list(RADIUS)[4:], "eggs": ["egg_stripes", "egg_lava", "egg_star"], "shops": ["market_stall", "egg_house"], "signs": list(SIGNS)}
 
 
 def words(m):
@@ -43,9 +44,9 @@ def words(m):
 
 def drawn(name):
     """What a thing is made of: suffix -> Geo, and the words on it."""
-    if name in TREES:
+    if name in TREES or name in GEAR:
         g = Geo(5)
-        TREES[name](g)
+        (TREES.get(name) or getattr(gear, name))(g)
         return {"": g}, []
     m = Model(name)
     if name in SIGNS:
