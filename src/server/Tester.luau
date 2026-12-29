@@ -143,6 +143,7 @@ local COMMANDS: { [string]: Command } = {
 				end
 				session.profile.levels[name] = math.clamp(level, 0, upgrade.max)
 			end
+			game_.dress(player, session) -- the staff may be another one now
 			refreshClones(player, session)
 			return "Upgrades set"
 		end,

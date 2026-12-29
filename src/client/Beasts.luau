@@ -18,6 +18,7 @@ type Foot = {
 	to: Vector3,
 	since: number?, -- when it left the ground
 	held: boolean, -- up with the body, as when it rears
+	hung: boolean, -- was up a moment ago
 	pair: number, -- feet of one pair may be up together
 	knee: { node: any, thigh: Vector3, shin: Vector3 }?, -- from hip to knee, from knee to the ground
 }
@@ -169,6 +170,7 @@ function Beasts.build(name: string): Beast
 				to = Vector3.zero,
 				since = nil,
 				held = false,
+				hung = false,
 				pair = if index == 1 or index == 4 then 1 else 2,
 				knee = nil,
 			}
@@ -242,6 +244,9 @@ local function walk(beast: Beast, at: CFrame, now: number)
 	local swing = math.clamp(0.42 - pace * 0.009, 0.24, 0.42) -- seconds a foot is up
 	local up = 0 -- the pair that is in the air
 	for _, foot in beast.feet do
+		if foot.hung and not foot.held then -- the body came down, and the foot with it
+			foot.at, foot.hung = Ground.point(foot.at.X, foot.at.Z), false
+		end
 		if foot.since then
 			up = foot.pair
 		end
@@ -617,7 +622,7 @@ function Beasts.pose(
 			if foot.held then -- hangs from the raised body, and is planted again when it comes down
 				foot.at = hip
 					* (foot.reach + Vector3.new(0, 1.2, 1.5) * rear + Vector3.new(0, 2.5, 3) * fly)
-				foot.since = nil
+				foot.since, foot.hung = nil, true
 			elseif foot.at.Y > at.Y + 5 then
 				foot.at = Ground.point(foot.at.X, foot.at.Z)
 			end

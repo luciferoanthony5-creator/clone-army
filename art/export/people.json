@@ -1248,5 +1248,229 @@
 		"map": true,
 		"id": "77572635930941",
 		"print": "7ce08daade30b8f1db01e7df0212e3fa6de95b9d"
+	},
+	"hunter_bow": {
+		"triangles": 361,
+		"size": [
+			1.761,
+			5.427,
+			0.48
+		],
+		"middle": [
+			0.061,
+			0,
+			0
+		],
+		"map": true,
+		"id": "85100461293287",
+		"print": "22592f903963b98feb671ba4951dd87ace7e0ed7"
+	},
+	"shield_moss": {
+		"triangles": 183,
+		"size": [
+			3.15,
+			3.8,
+			0.915
+		],
+		"middle": [
+			-0.025,
+			0.05,
+			-0.183
+		],
+		"map": true,
+		"id": "102870281725414",
+		"print": "a34bd8245fadb341489fbe7de7c37c8a68dfb237"
+	},
+	"bone_bow": {
+		"triangles": 260,
+		"size": [
+			2.055,
+			5.5,
+			0.661
+		],
+		"middle": [
+			-0.078,
+			0,
+			-0.009
+		],
+		"map": true,
+		"id": "101966950059582",
+		"print": "2de148d28cdb4e699f87cec005d0ceb77faa08e0"
+	},
+	"bone_bow_glow": {
+		"triangles": 17,
+		"size": [
+			0.279,
+			5.005,
+			0.049
+		],
+		"middle": [
+			0.735,
+			0,
+			0
+		],
+		"map": true,
+		"id": "139710811187902",
+		"print": "a9c2cf6d68c7210f19c61bf93ff052556a3ba345"
+	},
+	"shield_knight": {
+		"triangles": 211,
+		"size": [
+			3,
+			3.78,
+			0.55
+		],
+		"middle": [
+			0,
+			-0.09,
+			-0.125
+		],
+		"map": true,
+		"id": "101980779360194",
+		"print": "cf639c7954bb948f6a724c4f7d0ea6e4767fc051"
+	},
+	"shield_iron_wood": {
+		"triangles": 414,
+		"size": [
+			3.574,
+			3.574,
+			1.15
+		],
+		"middle": [
+			0,
+			0,
+			-0.375
+		],
+		"map": true,
+		"id": "108003216884073",
+		"print": "82549a54036b1d91035d6400452b0de1a69865b0"
+	},
+	"storm_claw": {
+		"triangles": 415,
+		"size": [
+			1.458,
+			7.6,
+			1.445
+		],
+		"middle": [
+			0,
+			0.2,
+			0.002
+		],
+		"map": true,
+		"id": "109356199249023",
+		"print": "93bbde427d27dd3f6ee0c3ff7bea618d0c5a7a37"
+	},
+	"horned_skull": {
+		"triangles": 332,
+		"size": [
+			2.995,
+			8.1,
+			1.31
+		],
+		"middle": [
+			0,
+			0.65,
+			-0.035
+		],
+		"map": true,
+		"id": "88393366811065",
+		"print": "c23dd9ebe4388c6b02b683daa7ca4508876e2a0b"
+	},
+	"storm_claw_glow": {
+		"triangles": 96,
+		"size": [
+			2.685,
+			1.22,
+			1
+		],
+		"middle": [
+			0.056,
+			3.16,
+			0
+		],
+		"map": true,
+		"id": "129307922659326",
+		"print": "92c04899bca9e0f50cdf3eef46880dc7b1382212"
+	},
+	"raw_crystal": {
+		"triangles": 290,
+		"size": [
+			1.649,
+			7.908,
+			1.281
+		],
+		"middle": [
+			-0.208,
+			0.546,
+			0.259
+		],
+		"map": true,
+		"id": "96993988790556",
+		"print": "8025f38d40ded9b04ab30ab2d9e1e9d8607c6308"
+	},
+	"raw_crystal_glow": {
+		"triangles": 43,
+		"size": [
+			1.175,
+			1.635,
+			1.068
+		],
+		"middle": [
+			0.43,
+			2.783,
+			-0.366
+		],
+		"map": true,
+		"id": "118025289916287",
+		"print": "9f9d416585114f34d9382db255f7d08e49b60471"
+	},
+	"ember_root_glow": {
+		"triangles": 92,
+		"size": [
+			0.805,
+			1.939,
+			0.807
+		],
+		"middle": [
+			0,
+			3.231,
+			-0.003
+		],
+		"map": true,
+		"id": "107008238609060",
+		"print": "80d0b9bc59922796e19f2698b93b335a14a35622"
+	},
+	"horned_skull_glow": {
+		"triangles": 20,
+		"size": [
+			0.744,
+			0.184,
+			0.06
+		],
+		"middle": [
+			0,
+			3.02,
+			-0.65
+		],
+		"map": true,
+		"id": "140089257293221",
+		"print": "4fa5a6ff8bc212c7b788234bb2ab34cfbd322be8"
+	},
+	"ember_root": {
+		"triangles": 562,
+		"size": [
+			1.55,
+			7.332,
+			1.53
+		],
+		"middle": [
+			0.03,
+			0.234,
+			0.032
+		],
+		"map": true,
+		"id": "115356813929229",
+		"print": "6de15083fb289bfc18d443c90f58b7f692b9f217"
 	}
 }

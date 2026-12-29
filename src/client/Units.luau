@@ -118,7 +118,7 @@ end
 local BOWS = { "hunter_bow", "bone_bow" }
 local SHIELDS = { "shield_knight", "shield_iron_wood", "shield_moss" }
 
--- `id` picks one of the designs, so an army is not all alike.
+-- `id` picks one of the designs, so an army is not all alike; three in a row are often one of each kind.
 local function arm(model: Model, kind: string, working: boolean, id: number)
 	local right, left = bodyPart(model, "Right Arm"), bodyPart(model, "Left Arm")
 	if not right or not left then
@@ -130,10 +130,10 @@ local function arm(model: Model, kind: string, working: boolean, id: number)
 		weldTo(right, Vector3.new(0.7, 1.5, 0.7), grip * CFrame.new(0, 0, -2.1), STEEL)
 	elseif kind == "Archer" then
 		local ahead = CFrame.new(0, 0, -0.35) * CFrame.Angles(0, -math.pi / 2, 0) -- the string to the archer
-		hold(left, BOWS[id % #BOWS + 1], grip * ahead, 0.68)
+		hold(left, BOWS[id // 3 % #BOWS + 1], grip * ahead, 0.68)
 	elseif kind == "Tank" then
 		local out = CFrame.new(-0.72, -0.4, -0.3) * CFrame.Angles(0, math.pi / 2, 0)
-		hold(left, SHIELDS[id % #SHIELDS + 1], out, 0.95)
+		hold(left, SHIELDS[id // 3 % #SHIELDS + 1], out, 0.95)
 		weldTo(right, Vector3.new(0.3, 0.3, 2), grip * CFrame.new(0, 0, -0.8), WOOD)
 		weldTo(right, Vector3.new(1, 1, 1), grip * CFrame.new(0, 0, -2), STEEL, Enum.Material.Metal)
 	else
