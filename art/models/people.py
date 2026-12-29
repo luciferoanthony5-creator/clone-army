@@ -112,13 +112,14 @@ class Face:
 
 # -- the body -------------------------------------------------------------------------------
 
+HEAD = [(0.44, 0), (0.56, 0.05), (R, 0.17), (R, 1.03), (0.56, 1.15), (0.44, 1.2)]  # outline of the head; modern.py rounds it
 EDGE = 0.07  # how soft the edges of the body are; lean.py raises it
 
 
 def body(m, skin="skin", shirt="blue", pants="blue_d", sleeve=None, shoes=None, head=True):
     """The plain blocky avatar, five studs tall, before any gear."""
     if head:
-        m["Head"].lathe((0, 4, 0), [(0.44, 0), (0.56, 0.05), (R, 0.17), (R, 1.03), (0.56, 1.15), (0.44, 1.2)], skin, 24)
+        m["Head"].lathe((0, 4, 0), HEAD, skin, 24 if len(HEAD) < 8 else 40)
     m["Torso"].box((0, 3, 0), (2, 2, 1), shirt, bevel=EDGE)
     for s, a, l in ((1, "RArm", "RLeg"), (-1, "LArm", "LLeg")):
         m[a].box((s * 1.5, 3, 0), (0.98, 2, 0.98), skin, bevel=EDGE)

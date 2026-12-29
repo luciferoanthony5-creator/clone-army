@@ -1,0 +1,491 @@
+"""Characters on Roblox's new kind of avatar: shaped limbs, a bending spine, hands with five fingers.
+avatar.blend is Roblox's own reference body (Mannequin, create.roblox.com/docs/avatar/resources) with
+its real joint names, scaled to our size. Clothes are cut from the body itself, so they bend with it.
+Run: blender --background --factory-startup --python art/models/modern.py -- stand | hands | run <folder> [pictures]"""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kit import *
+import people, classes, enemies
+from people import SIDES, sword, cutlass, heater, grow, mirror
+
+HERE_BLEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatar.blend")
+HAND = 1.28  # hands a little larger than life, so fingers read from afar
+TILT = 32.8  # the arms of the resting body point this far outward
+SIDE = {1: "Right", -1: "Left"}
+ROUND = [(0.0, -0.02), (0.2, -0.01), (0.38, 0.04), (0.5, 0.12), (0.575, 0.22), (people.R, 0.34), (people.R, 0.92), (0.58, 1.04), (0.5, 1.14), (0.36, 1.21), (0.18, 1.245), (0.0, 1.25)]
+
+
+def color_index(name):
+    """Colour and material number the way the kit writes them: ! glows."""
+    g = Geo(1)
+    g.box((0, 0, 0), (1, 1, 1), name, bevel=0)
+    return g.c[0], g.m[0]
+
+
+class Avatar:
+    def __init__(self, title, scale=1.0):
+        self.title, self.scale = title, scale
+        with bpy.data.libraries.load(HERE_BLEND) as (src, dst):
+            dst.objects = list(src.objects)
+        self.body = {}
+        for o in dst.objects:
+            bpy.context.scene.collection.objects.link(o)
+            if o.type == "ARMATURE":
+                self.arm = o
+                o.hide_render = True
+            else:
+                self.body[o.name.split("_Geo")[0]] = o
+        self.all = []
+        for o in self.body.values():
+            self.wear(o)
+        self.pose, self.at, self.turn, self.lift = {}, (0, 0, 0), 0, 0
+
+    def wear(self, o):
+        o.parent = self.arm
+        o.matrix_parent_inverse = Matrix.Identity(4)
+        o.matrix_local = Matrix.Identity(4)
+        mod = next((m for m in o.modifiers if m.type == "ARMATURE"), None) or o.modifiers.new("a", "ARMATURE")
+        mod.object = self.arm
+        self.all.append(o)
+        return o
+
+    def color(self, me, name):
+        rgb, mi = color_index(name)
+        for a in list(me.color_attributes):
+            me.color_attributes.remove(a)
+        col = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+        for d in col.data:
+            d.color_srgb = rgb
+        me.materials.clear()
+        for mt in materials():
+            me.materials.append(mt)
+        for p in me.polygons:
+            p.material_index, p.use_smooth = mi, True
+
+    def paint(self, name, *parts):
+        for q in parts:
+            self.color(self.body[q].data, name)
+
+    def shell(self, part, name, out=0.05, cuts=(), thick=0.045, flare=None):
+        """Clothing: a copy of a body part, grown outward and trimmed by planes (point, direction kept)."""
+        src = self.body[part]
+        o = src.copy()
+        o.data = src.data.copy()
+        bpy.context.scene.collection.objects.link(o)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        c3 = C.to_3x3()
+        for p, d in cuts:
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=c3 @ Vector(p), plane_no=c3 @ Vector(d), clear_inner=True)
+        bm.normal_update()
+        for v, n in [(v, v.normal.copy()) for v in bm.verts]:
+            k = out if flare is None else out + flare(c3.inverted() @ v.co)
+            v.co += n * k
+        bm.to_mesh(o.data)
+        bm.free()
+        self.color(o.data, name)
+        so = o.modifiers.new("s", "SOLIDIFY")
+        so.thickness, so.offset = thick, -1
+        return self.wear(o)
+
+    def rigid(self, bone, g):
+        """A hard piece that follows one joint; drawn on the resting body."""
+        o = build("piece", g, Matrix.Identity(4))
+        o.data.set_sharp_from_angle(angle=math.radians(52))  # rounder than the block models
+        o.vertex_groups.new(name=bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+        return self.wear(o)
+
+    def split(self, o, second, weight):
+        """Lets part of a hard piece follow a second joint; weight(point) is that joint's share."""
+        first = o.vertex_groups[0]
+        g = o.vertex_groups.new(name=second)
+        for v in o.data.vertices:
+            w = max(0.0, min(1.0, weight(C.to_3x3().inverted() @ v.co)))
+            first.add([v.index], 1 - w, "REPLACE")
+            g.add([v.index], w, "REPLACE")
+        return o
+
+    def joints(self, arms, legs):
+        """Cloth over elbows and knees, so no doll joints show."""
+        for s, side in SIDE.items():
+            for a, b, at, r, color in ((side + "UpperArm", side + "LowerArm", (s * 0.885, 3.615, 0.045), 0.142, arms), (side + "UpperLeg", side + "LowerLeg", (s * 0.325, 1.56, -0.03), 0.182, legs)):
+                if color:
+                    g = Geo(4)
+                    with g.at(at, (0, 0, s * TILT if "Arm" in a else 0)):
+                        g.lathe((0, 0, 0), [(0, -r * 1.5), (r * 0.6, -r * 1.35), (r * 0.94, -r * 0.8), (r, 0), (r * 0.94, r * 0.8), (r * 0.6, r * 1.35), (0, r * 1.5)], color, 20)
+                    self.split(self.rigid(a, g), b, lambda v: 0.5)
+
+    def boots(self, color, sole, cuff=None):
+        """A closed boot over the bare foot; its front bends with the toes."""
+        for s, side in SIDE.items():
+            self.body[side + "Foot"].hide_render = True
+            g = Geo(5)
+            rows = [(0.05, 0.60), (0.12, 0.61), (0.22, 0.56), (0.32, 0.42), (0.44, 0.24), (0.56, 0.215)]
+            n, vs = 20, []
+            for y, L in rows:  # rounded outline, long at the sole and narrow at the ankle
+                ring = []
+                for i in range(n):
+                    a = 2 * math.pi * i / n
+                    c, d = math.cos(a), math.sin(a)
+                    wide = 0.20 if y > 0.3 else 0.215 - 0.03 * max(0, -d)
+                    ring.append((s * 0.345 + wide * c, y, 0.03 + (d * 0.215 if d > 0 else d * L * (1 - 0.06 * c * c))))
+                vs.append(ring)
+            g.rings(vs, color)
+            g.rings([[(s * 0.345 + (x - s * 0.345) * 1.05, y0, (z - 0.03) * 1.04 + 0.03) for x, _, z in vs[0]] for y0 in (0.0, 0.075)], sole)
+            self.split(self.rigid(side + "Foot", g), side + "ToeBase", lambda v: (-0.24 - v.z) / 0.16)
+
+    def belt(self, color, buckle, y=3.0, h=0.17, r=0.485):
+        g = Geo(6)
+        with g.at((0, y, -0.075), (0, 0, 0), (1, 1, 0.78)):
+            g.lathe((0, 0, 0), [(r, -h / 2), (r + 0.045, -h / 2 + 0.02), (r + 0.045, h / 2 - 0.02), (r, h / 2)], color, 32)
+        if buckle:
+            g.box((0, y, -0.075 - (r + 0.05) * 0.78), (0.22, h + 0.05, 0.05), buckle, bevel=0.025)
+            g.box((0, y, -0.09 - (r + 0.06) * 0.78), (0.11, h - 0.05, 0.04), color, bevel=0.01)
+        return self.rigid("LowerTorso", g)
+
+    def head(self, maker):
+        """Head, face and hat of one of our characters, on a rounder skull with a real jaw."""
+        old, people.HEAD = people.HEAD, ROUND
+        m = maker()
+        people.HEAD = old
+        g, k = m["Head"], 0.84
+
+        def shape(v):
+            t = v.y - 4
+            jaw = max(0.0, min(1.0, (0.62 - t) / 0.62)) ** 1.4
+            return Vector((v.x * k * (1 - 0.24 * jaw), 4.58 + t * k * 1.04, (v.z * (1 - 0.10 * jaw)) * k - 0.02))
+        g.v = [shape(v) for v in g.v]
+        return self.rigid("Head", g)
+
+    # -- moving
+    def bend(self, bone, m3):
+        pb = self.arm.pose.bones[bone]
+        rest = pb.bone.matrix_local.to_3x3()
+        c3 = C.to_3x3()
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (rest.inverted() @ c3 @ m3 @ c3.inverted() @ rest).to_quaternion()
+
+    def set(self, pose, fists=(), hop=0.0):
+        r = lambda q, k=1.0: mat4((0, 0, 0), tuple(a * k for a in q)).to_3x3()
+        get = lambda n: pose.get(n, (0, 0, 0))
+        for b, k in (("UpperTorso", 0.4), ("Spine", 0.35), ("Chest", 0.25)):
+            self.bend(b, r(get("Torso"), k))
+        self.bend("LowerTorso", r(get("Hips")))
+        self.bend("Head", r(get("Head")))
+        for s, side in SIDE.items():
+            q = side[0]
+            down = r((0, 0, -s * (TILT - 6)))
+            self.bend(side + "UpperArm", r(get(q + "Arm")) @ down)
+            self.bend(side + "LowerArm", down.inverted() @ r(get(q + "Fore")) @ down)
+            self.bend(side + "Hand", down.inverted() @ r(get(q + "Hand")) @ down)
+            self.bend(side + "UpperLeg", r(get(q + "Leg")))
+            self.bend(side + "LowerLeg", r(get(q + "Shin")))
+            self.bend(side + "Foot", r(get(q + "Foot")))
+            self.bend(side + "ToeBase", r(get(q + "Toe")))
+            self.arm.pose.bones[side + "Hand"].scale = (HAND, HAND, HAND)
+            fist = s in fists
+            for f, w in (("Index", 0), ("Middle", 1), ("Ring", 2), ("Pinky", 3)):
+                a = (78, 84, 58) if fist else (10 + 5 * w, 16 + 4 * w, 12)
+                for i in range(3):
+                    self.bend(f"{side}Hand{f}{i + 1}", r((0, 0, -s * a[i])))
+            for i, a in enumerate(((0, 28, -34), (0, 10, -38), (0, 0, -34)) if fist else ((0, 0, -4), (0, 0, -8), (0, 0, -8))):
+                self.bend(f"{side}HandThumb{i + 1}", r((a[0], -s * a[1], s * a[2])))
+        world = mat4(self.at, (0, self.turn, 0), self.scale)
+        self.arm.matrix_world = C @ world @ C.inverted()
+        bpy.context.view_layer.update()
+        low = 9
+        for side in SIDE.values():
+            for b, z in (("Foot", 0.2), ("Foot", -0.25), ("ToeBase", -0.52)):
+                pb = self.arm.pose.bones[side + b]
+                low = min(low, (pb.matrix @ pb.bone.matrix_local.inverted() @ (C @ Vector((0.3, 0, z)))).z)
+        self.arm.matrix_world = C @ world @ Matrix.Translation((0, hop - low, 0)) @ C.inverted()
+        bpy.context.view_layer.update()
+
+    def corners(self):
+        dg = bpy.context.evaluated_depsgraph_get()
+        return [o.matrix_world @ v.co for o in self.all for v in o.evaluated_get(dg).data.vertices]
+
+
+# -- cutting planes along the limbs -----------------------------------------------------------
+
+UP, DOWN = (0, 1, 0), (0, -1, 0)
+above = lambda y: ((0, y, 0), UP)
+below = lambda y: ((0, y, 0), DOWN)
+
+
+def along(s, y0, y1):
+    """Keeps the arm between two heights measured along the arm: 0 is the shoulder, 1 the wrist."""
+    a, b = Vector((s * 0.47, 4.26, 0.05)), Vector((s * 1.30, 2.97, 0.04))
+    d = (b - a).normalized()
+    return ((a.lerp(b, y0), tuple(d)), (a.lerp(b, y1), tuple(-d)))
+
+
+def shoulder(g, s, t=0.0, out=0.0):
+    """A frame on the arm at t (0 shoulder, 1 wrist), local -Y running down the arm."""
+    a, b = Vector((s * 0.47, 4.26, 0.05)), Vector((s * 1.30, 2.97, 0.04))
+    n = Vector((s * math.cos(math.radians(TILT)), math.sin(math.radians(TILT)), 0))
+    return g.at(tuple(a.lerp(b, t) + n * out), (0, 0, s * TILT))
+
+
+def grip(g, s=1, k=0.56):
+    """In the fist, the blade pointing forward from a hanging arm and up from a raised one."""
+    return g.at((s * 1.325, 2.70, -0.01), (-90, 0, 0), k)
+
+
+def plate(g, s, color, trim, w=0.36, tiers=2):
+    """Round shoulder armour in layers."""
+    with shoulder(g, s, 0.02, 0.05):
+        for i in range(tiers - 1, -1, -1):
+            d, q = -0.17 * i, w * (1 - 0.06 * i)
+            g.lathe((0, d, 0), [(q * 1.0, -0.14), (q * 1.03, 0.0), (q * 0.93, 0.14), (q * 0.66, 0.26), (q * 0.3, 0.32), (0, 0.335)], color, 20)
+            g.lathe((0, d, 0), [(q * 1.0, -0.19), (q * 1.07, -0.17), (q * 1.07, -0.11), (q * 1.0, -0.09)], trim, 20)
+
+
+def cloak(a, color, trim, L=2.2, ragged=False):
+    g = Geo(4)
+    n, rows = 12, 9
+    v, f = [], []
+    for r in range(rows + 1):
+        t = r / rows
+        w = 0.40 + 0.30 * t
+        for i in range(n + 1):
+            u = 2 * i / n - 1
+            y = 4.34 - L * t - (0.18 * (i % 2) if ragged and r == rows else 0)
+            v.append((u * w, y, 0.27 + 0.32 * t - 0.16 * u * u + 0.035 * math.cos(u * 9) * t))
+    m = len(v)
+    v += [(x, y, z + 0.05) for x, y, z in v]
+    row = n + 1
+    for r in range(rows):
+        for i in range(n):
+            q = r * row + i
+            f += [(q, q + 1, q + row + 1, q + row), (m + q, m + q + row, m + q + row + 1, m + q + 1)]
+    for r in range(rows):
+        for i in (0, n):
+            q = r * row + i
+            f.append((q, q + row, m + q + row, m + q))
+    for i in range(n):
+        for r in (0, rows):
+            q = r * row + i
+            f.append((q, q + 1, m + q + 1, m + q))
+    g.mesh(v, f, color)
+    o = a.rigid("Chest", g)
+    # the hem hangs from the hips and swings less than the shoulders
+    hips = o.vertex_groups.new(name="LowerTorso")
+    chest = o.vertex_groups["Chest"]
+    for vert in o.data.vertices:
+        t = max(0.0, min(1.0, (4.3 - vert.co.z) / 1.5))
+        chest.add([vert.index], 1 - t, "REPLACE")
+        hips.add([vert.index], t, "REPLACE")
+    return o
+
+
+ARMS = [s + p for s in ("Right", "Left") for p in ("UpperArm", "LowerArm")]
+HANDS = ["RightHand", "LeftHand"]
+LEGS = [s + p for s in ("Right", "Left") for p in ("UpperLeg", "LowerLeg")]
+FEET = ["RightFoot", "LeftFoot"]
+
+
+def armour(a, plates, trim, under, glove, boot):
+    """What both knights share: fitted plate over dark cloth."""
+    a.paint(under, "UpperTorso", "LowerTorso", *ARMS, *LEGS)
+    a.paint(glove, *HANDS)
+    a.paint(boot, *FEET)
+    a.shell("UpperTorso", plates, 0.07, [above(3.42), below(4.36)], 0.06)
+    a.shell("UpperTorso", trim, 0.095, [above(3.40), below(3.47)], 0.05)
+    a.shell("UpperTorso", trim, 0.075, [above(4.36), below(4.47)], 0.05)
+    a.belt("leather_d" if trim == "gold" else "ink", "gold" if trim == "gold" else "steel_d")
+    a.joints(under, under)
+    a.boots(boot, "gold_d" if trim == "gold" else "ink")
+    for s, side in SIDE.items():
+        a.shell(side + "LowerArm", plates, 0.055, along(s, 0.58, 0.93))
+        a.shell(side + "LowerArm", trim, 0.075, along(s, 0.90, 0.95))
+        a.shell(side + "LowerArm", trim, 0.08, along(s, 0.56, 0.61))
+        a.shell(side + "UpperLeg", plates, 0.05, [above(1.86), below(2.5), ((0, 0, -0.02), (0, 0, -1))])
+        a.shell(side + "LowerLeg", plates, 0.055, [above(0.42), below(1.42)])
+        a.shell(side + "LowerLeg", trim, 0.075, [above(1.37), below(1.45)])
+        g = Geo(6)
+        g.prism((s * 0.32, 1.58, -0.29), mirror([(0, 0.2), (0.15, 0.09), (0.12, -0.1), (0, -0.2)]), 0.12, trim, bevel=0.04)
+        a.rigid(side + "LowerLeg", g)
+
+
+def knight():
+    a = Avatar("Knight")
+    armour(a, "steel_l", "gold", "navy", "leather", "steel")
+    a.head(classes.knight)
+    g = Geo(2)
+    g.prism((0, 3.98, -0.44), mirror([(0, 0.27), (0.23, 0.27), (0.23, -0.04), (0.13, -0.2), (0, -0.3)]), 0.09, "blue", (4, 0, 0), 0.025)
+    g.prism((0, 4.02, -0.5), mirror([(0, 0.18), (0.045, 0.055), (0.15, 0.03), (0.055, -0.03), (0, -0.2)]), 0.06, "gold", (4, 0, 0), 0.012)
+    a.rigid("Chest", g)
+    g = Geo(3)
+    g.prism((0, 2.5, -0.47), mirror([(0, 0.42), (0.19, 0.42), (0.21, -0.26), (0, -0.44)]), 0.05, "blue", (-3, 0, 0), 0.015)
+    g.prism((0, 2.14, -0.49), mirror([(0, 0.02), (0.21, 0.18), (0.21, 0.1), (0, -0.07)]), 0.06, "gold", (-3, 0, 0), 0.01)
+    a.rigid("LowerTorso", g)
+    for s, side in SIDE.items():
+        g = Geo(5)
+        plate(g, s, "steel_l", "gold")
+        a.rigid(side + "UpperArm", g)
+        g = Geo(5)
+        g.prism((s * 0.5, 2.68, -0.2), [(-0.17, 0.2), (0.17, 0.2), (0.2, -0.18), (0, -0.28), (-0.17, -0.18)], 0.07, "steel", (4, s * -38, 0), 0.025)
+        a.rigid(side + "UpperLeg", g)
+    cloak(a, "red", "gold")
+    g = Geo(7)
+    with grip(g, 1):
+        sword(g)
+    a.rigid("RightHand", g)
+    g = Geo(8)
+    with shoulder(g, -1, 0.80, 0.2):  # strapped to the forearm, facing out and forward
+        with g.at((0, 0.05, -0.06), (0, 52, 0), 0.72):
+            g.prism((0, 0, 0), heater(0.98, 1.2), 0.18, "gold", bevel=0.05)
+            g.prism((0, 0, -0.09), grow(heater(0.98, 1.2), 0.86), 0.12, "blue", bevel=0.03)
+            g.box((0, 0.02, -0.17), (0.2, 2.02, 0.08), "white", bevel=0.02)
+            g.box((0, 0.42, -0.17), (1.62, 0.2, 0.08), "white", bevel=0.02)
+            g.cyl((0, 0.42, -0.22), 0.27, 0.16, "gold", (90, 0, 0), 16)
+    a.rigid("LeftLowerArm", g)
+    return a
+
+
+def raider():
+    a = Avatar("Raider")
+    a.paint("white", "UpperTorso", "RightUpperArm", "LeftUpperArm")
+    a.paint("skin_tan", "RightLowerArm", "LeftLowerArm", *HANDS)
+    a.paint("brown_d", "LowerTorso", *LEGS)
+    a.paint("leather_d", *FEET)
+    for i in range(6):  # striped shirt
+        a.shell("UpperTorso", "red", 0.022, [above(3.2 + i * 0.2), below(3.3 + i * 0.2)], 0.02)
+    for s, side in SIDE.items():
+        for i in range(3):
+            a.shell(side + "UpperArm", "red", 0.028, along(s, 0.08 + 0.11 * i, 0.135 + 0.11 * i), 0.02)
+        g = Geo(4)
+        with shoulder(g, s, 0.415):  # rolled-up sleeve
+            g.lathe((0, 0, 0), [(0.1, -0.07), (0.17, -0.065), (0.195, 0), (0.18, 0.06), (0.1, 0.07)], "white", 20)
+        a.rigid(side + "UpperArm", g)
+        a.shell(side + "LowerArm", "leather", 0.045, along(s, 0.70, 0.95))
+        a.shell(side + "LowerArm", "leather_d", 0.06, along(s, 0.79, 0.84))
+        a.shell("UpperTorso", "leather", 0.065, [((s * 0.15, 3.9, 0), (s, 0.22, 0)), below(4.4), above(3.12)], 0.05)
+        a.shell(side + "LowerLeg", "leather", 0.06, [below(1.18)], 0.05, lambda v: 0.05 * max(0, v.y - 0.8))
+        a.shell(side + "LowerLeg", "leather_d", 0.11, [above(1.06), below(1.2)], 0.05)
+    a.boots("leather", "ink")
+    a.joints("skin_tan", "brown_d")
+    a.belt("red", None, 3.0, 0.24, 0.49)
+    a.shell("UpperTorso", "skin_tan", 0.012, [above(4.44)], 0.01)
+    a.head(enemies.raider_sword)
+    g = Geo(2)
+    for x, L in ((0.62, 0.75), (0.69, 0.55)):
+        g.prism((x, 2.95, -0.16), [(-0.07, 0.05), (0.07, 0.05), (0.12, -L), (0, -L + 0.1), (-0.1, -L)], 0.05, "red", (0, -70, 0), 0.01)
+    g.rock((0.55, 2.98, -0.2), (0.2, 0.18, 0.16), "red_d", 2)
+    a.rigid("LowerTorso", g)
+    g = Geo(3)
+    plate(g, -1, "steel", "brass", 0.37, 1)
+    with shoulder(g, -1, 0, 0):
+        g.crystal((0, 0.3, 0), (0, 0.72, 0), 0.1, "bone", 8, 0.2)
+    a.rigid("LeftUpperArm", g)
+    g = Geo(7)
+    with grip(g, 1):
+        cutlass(g)
+    a.rigid("RightHand", g)
+    return a
+
+
+def dark_knight():
+    a = Avatar("Dark Knight", 1.06)
+    armour(a, "night_l", "purple", "night", "ink", "steel_d")
+    a.head(enemies.dark_sword)
+    g = Geo(2)
+    g.prism((0, 3.96, -0.45), mirror([(0, 0.34), (0.3, 0.26), (0.2, -0.1), (0, -0.4)]), 0.08, "ink", (4, 0, 0), 0.025)
+    g.prism((0, 4.0, -0.51), mirror([(0, 0.2), (0.075, 0), (0, -0.22)]), 0.05, "!crimson", (4, 0, 0), 0.0)
+    a.rigid("Chest", g)
+    for s, side in SIDE.items():
+        g = Geo(5)
+        plate(g, s, "night_l", "purple", 0.39, 3)
+        with shoulder(g, s, 0, 0):
+            g.crystal((0, 0.3, 0.02), (s * 0.06, 0.86, 0.02), 0.1, "steel_d", 8, 0.2)
+        a.rigid(side + "UpperArm", g)
+        g = Geo(5)
+        g.prism((s * 0.47, 2.62, -0.22), [(-0.18, 0.24), (0.18, 0.24), (0.2, -0.2), (0, -0.36), (-0.18, -0.2)], 0.07, "night_l", (4, s * -36, 0), 0.025)
+        a.rigid(side + "UpperLeg", g)
+    cloak(a, "purple_d", "purple", 2.0, True)
+    m = enemies.dark_sword()  # borrow the sword as it is
+    m.rig()
+    src, g = m["RFore"], Geo(9)
+    fist = Vector((1.5, 2.16, -0.08))
+    turn = mat4((1.325, 2.70, -0.01), (-90 + 55, 0, 0), 0.5)
+    for (v0, f0, held), (v1, f1, _) in zip(src.shapes, src.shapes[1:] + [(len(src.v), len(src.f), 0)]):
+        if held:
+            base = len(g.v)
+            g.v += [turn @ (v - fist) for v in src.v[v0:v1]]
+            g.f += [[base + i - v0 for i in f] for f in src.f[f0:f1]]
+            g.c += src.c[f0:f1]
+            g.m += src.m[f0:f1]
+    a.rigid("RightHand", g)
+    return a
+
+
+ALL = (knight, raider, dark_knight)
+READY = {"Torso": (-2, 8, 0), "Head": (0, -8, 0), "RArm": (4, 0, 20), "RFore": (62, 0, 0), "LArm": (2, 0, -12), "LFore": (38, 0, 0), "RLeg": (-6, -8, 5), "RShin": (-8, 0, 0), "RFoot": (12, 0, 0), "LLeg": (12, 8, -5), "LShin": (-14, 0, 0), "LFoot": (2, 0, 0)}
+
+
+def stand():
+    fit, x = [], 0
+    for f in ALL:
+        a = f()
+        x -= 2.3
+        g = Geo(3)
+        g.lathe((x, -0.7, 0), [(2.0, 0), (2.0, 0.42), (1.85, 0.5), (1.85, 0.7)], "dark", 8, turn=0.5)
+        g.lathe((x, 0, 0), [(1.75, 0), (1.75, 0.1), (1.66, 0.16)], "purple_d" if f is dark_knight else "grass", 8, turn=0.5)
+        build("plinth", g, Matrix.Identity(4))
+        a.at, a.turn = (x, 0.16, 0), -20
+        a.set(READY, (1, -1) if f is knight else (1,))
+        text(a.title.upper(), (x, -0.47, -2.0 * math.cos(math.pi / 8) - 0.02), 0.42)
+        fit += a.corners() + [C @ Vector((x + q * 2.05, -0.8, -1.9)) for q in SIDES]
+        x -= 2.3
+    return fit
+
+
+def running(folder, part):
+    N, FAR, w = 36, 8.4, 2.1
+    from films import run
+    gap, turn = 4.9, -48
+    ms, lanes, slabs = [f() for f in ALL], [], []
+    fit = []
+    for i, a in enumerate(ms):
+        a.at, a.turn = (-(i + 0.5) * gap, 0, 0), turn
+        world = mat4(a.at, (0, turn, 0))
+        g = Geo(3)
+        g.box((0, -0.55, 0), (3.0, 0.5, 8.6), "dark", bevel=0.12)
+        ob = build("lane", g, world)
+        fit += [v.co.copy() for v in ob.data.vertices] + [C @ (world @ Vector((0, 6.2, 0)))]
+        for k in range(6):
+            g = Geo(k)
+            g.box((0, -0.17, 0), (2.7, 0.34, w - 0.08), "grass" if k % 2 else "green_l", bevel=0.06)
+            lanes.append((build("turf", g, Matrix.Identity(4)), world, k))
+
+    def pose(i):
+        for ob, world, k in lanes:
+            z = (k * w + FAR * i / N) % (6 * w) - 3 * w
+            inside = min(1.0, (4.2 - abs(z)) / (w * 0.5))
+            ob.matrix_world = C @ world @ mat4((0, 0, z), (0, 0, 0), (1.0, 1.0, inside) if inside > 0.01 else (1e-3, 1e-3, 1e-3)) @ C.inverted()
+        for k, a in enumerate(ms):
+            p = 2 * math.pi * (i / N + (0, 0.37, 0.7)[k])
+            q = run(p, ("R",), k == 0)
+            q["Hips"] = (-3, -8 * math.sin(p), 0)
+            for s, e in (("R", p), ("L", p + math.pi)):
+                push = max(0.0, -math.sin(e + 0.5)) ** 1.5
+                q[s + "Toe"] = (38 * push, 0, 0)
+                q[s + "Foot"] = (q[s + "Foot"][0] - 12 * push, 0, 0)
+                q[s + "Hand"] = (6 * math.sin(e), 0, 0)
+            a.set(q, (1, -1) if k == 0 else (1,), 0.3 * max(0.0, math.cos(2 * p + 0.5)) ** 1.5)
+    pose(0)
+    shoot("film", fit, size=(1920, 1080), floor=-0.8, film=(range(N)[part], folder, pose))
+
+
+if __name__ == "__main__":
+    what, *rest = sys.argv[sys.argv.index("--") + 1:]
+    reset()
+    if what == "run":
+        os.makedirs(rest[0], exist_ok=True)
+        running(rest[0], slice(*(int(k) if k else None for k in rest[1].split(":"))) if len(rest) > 1 else slice(None))
+    else:
+        fit = stand()
+        if what == "hands":  # a close look at the first two
+            fit = [C @ Vector((x, y, z)) for x in (-5.6, -8.1) for y in (2.5, 4.0) for z in (-1, 0.0)]
+        shoot("35-modern-" + what, fit, size=(2000, 1100))
