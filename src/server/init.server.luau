@@ -214,9 +214,9 @@ local function questDid(player: Player, session: Session)
 	end
 end
 
--- `inTown`: at the counter of the shop, which sells the same to everybody.
 local dressStyle: (Player, Session) -> ()
 
+-- `inTown`: at the counter of the shop, which sells the same to everybody.
 local function buyUpgrade(player: Player, session: Session, name: string, inTown: boolean?)
 	if not inTown and not atHome(player, session, 4) then
 		return
