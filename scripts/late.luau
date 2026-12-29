@@ -39,7 +39,7 @@ task.spawn(function()
 								task.wait(0.2)
 							until camp:FindFirstChild("Ground") and math.abs(ground.at(root.Position.X, root.Position.Z) - middle.Y) < 12 or os.clock() - waited > 12
 							root.Anchored = false
-							act:FireServer("Order", "follow")
+							act:FireServer("Order", "charge")
 							task.wait(5) -- gather outside the camp; the army sprints after its leader
 						end
 						act:FireServer("Order", "charge")

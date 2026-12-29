@@ -7,8 +7,15 @@
 1. **Clone.** Press E at the machine. Your copies wear your avatar. The starting coins buy exactly three.
 2. **March.** Walk to a camp. Its sign shows what is frozen inside before you fight.
 3. **Smash.** Swing your sword beside your clones. Orders: follow, charge, retreat.
+   - **Charge** is the only order in which clones fight: guards, and the player you are fighting.
+   - **Follow** keeps them beside you without fighting. **Retreat** sends them home over roads and bridges, where
+     they wait at the gate (owner, 2026-12-28).
 4. **Carry.** Grab the frozen pod. You are slow and cannot fight, chasers come, your clones cover you.
 5. **Grow.** At home the pod opens and that clone joins you. Spend coins, try a harder camp.
+
+**The first minutes, one thing at a time** (owner, 2026-12-28): clone three times; put a clone to work, because
+workers earn the coins; beat a camp and take its cage home; quest: beat 3 camps; its reward buys an egg, and the
+arrow leads to it.
 
 Long goals: five camp levels, Archer and Tank unlocks, five mutations, the beasts of the crater.
 
@@ -111,7 +118,8 @@ sea. `scripts/layout.py` places everything; `Rules.gapTo` measures the distance 
 Players can fight each other everywhere except in the shop hub; homes are not safe either. Nobody is hurt on a
 boat, or for 5 seconds after a start unless they attack first. A hit does 45% of what a guard would take and never more
 than 30% of the other's full health (60% for a finishing move), so strong players cannot end a new one in
-one hit. Three hits knock a carried cage loose. The winner gets no coins yet, and clones do not join in.
+one hit. Three hits knock a carried cage loose. The clones of both sides join in while their
+player has them on Charge, and fight each other too. It is only combat: no reward, no record, no parties (owner).
 
 **Clashing weapons**, wherever a player fights: two swings that meet within a quarter of a second give sparks and
 a ring of metal, hurt nobody and push both players apart. A guard's blow can be met the same way. Not for

@@ -477,10 +477,22 @@ function Units.bossNear(at: Vector3, within: number): boolean
 	return false
 end
 
-function Units.nearestFoe(x: number, z: number, within: number, mine: boolean): View?
+-- rival: a player whose charging clones count as well.
+function Units.nearestFoe(
+	x: number,
+	z: number,
+	within: number,
+	mine: boolean,
+	rival: number?
+): View?
+	local other = rival and Players:GetPlayerByUserId(rival)
+	local theirs = if other and other:GetAttribute("Order") == "charge" then rival else nil
 	local best, bestFar = nil, within
 	for _, view in views do
-		if (view.info.owner == 0) == mine and not view.info.working then
+		if
+			((view.info.owner == 0) == mine or (theirs and view.info.owner == theirs))
+			and not view.info.working
+		then
 			local far = math.sqrt((view.x - x) ^ 2 + (view.z - z) ^ 2)
 			if far < bestFar then
 				best, bestFar = view, far
@@ -911,6 +923,31 @@ local function add(list: { any })
 	end
 end
 
+-- Whom a unit strikes at: for a clone also the player its owner fights with, and their clones.
+local function foeOf(view: View): any
+	local owner = view.info.owner
+	if owner == 0 then
+		return Units.nearestFoe(view.x, view.z, 45, false)
+	end
+	local leader = Players:GetPlayerByUserId(owner)
+	local id = leader and leader:GetAttribute("Rival") :: number?
+	local foe: any = Units.nearestFoe(view.x, view.z, 45, true, id)
+	local rival = id and Players:GetPlayerByUserId(id)
+	local root = rival
+		and rival.Character
+		and rival.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		local function far(x: number, z: number): number
+			return math.sqrt((x - view.x) ^ 2 + (z - view.z) ^ 2)
+		end
+		local at = root.Position
+		if far(at.X, at.Z) < math.min(45, if foe then far(foe.x, foe.z) else 45) then
+			return { x = at.X, z = at.Z, info = { scale = 1 } }
+		end
+	end
+	return foe
+end
+
 local function moved(packed: buffer)
 	for _, each in Wire.unpack(packed) do
 		local view = views[each.id]
@@ -920,7 +957,7 @@ local function moved(packed: buffer)
 			if each.hits ~= view.hits % 16 then
 				view.hits = each.hits
 				view.swing = 1
-				local foe = Units.nearestFoe(view.x, view.z, 45, view.info.owner ~= 0)
+				local foe = foeOf(view)
 				if foe then
 					view.angle = math.atan2(-(foe.x - view.x), -(foe.z - view.z))
 					strike(view, foe)

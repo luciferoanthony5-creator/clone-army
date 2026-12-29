@@ -17,6 +17,7 @@ local Camps = require(script.Camps)
 local Data = require(script.Data)
 local Fight = require(script.Fight)
 local Land = require(script.Land)
+local March = require(script.March)
 local Tester = require(script.Tester)
 local Valley = require(script.Valley)
 
@@ -100,7 +101,10 @@ local function push(player: Player, session: Session)
 		goal = goal,
 		goalText = text,
 		goalLevel = level,
-		hint = if goal == "swap" then (Rules.shouldFight(profile) :: Rules.Clone).id else nil,
+		hint = if goal == "swap"
+			then (Rules.shouldFight(profile) :: Rules.Clone).id
+			elseif goal == "work" then (Rules.shouldWork(profile) :: Rules.Clone).id
+			else nil,
 		home = session.home.Name,
 		volume = profile.volume,
 		style = profile.style,
@@ -205,8 +209,8 @@ local function buyClone(player: Player, session: Session, kind: string)
 	fx:FireAllClients("Cloned", { user = player.UserId, home = session.home.Name })
 end
 
-local function questDid(player: Player, session: Session, what: string)
-	if Rules.questDid(session.profile, what) then
+local function questDid(player: Player, session: Session)
+	if Rules.questDid(session.profile) then
 		session.dirty = true
 		tell(player, "Quest", { done = true })
 	end
@@ -234,7 +238,6 @@ local function buyUpgrade(player: Player, session: Session, name: string, inTown
 	end
 	session.dirty = true
 	tell(player, "Upgraded", name)
-	questDid(player, session, "upgrades")
 end
 
 local random = Random.new()
@@ -321,6 +324,7 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 	Order = function(player, session, order)
 		if type(order) == "string" and ORDERS[order] then
 			Army.leaders[player].order = order
+			player:SetAttribute("Order", order)
 			session.dirty = true
 		end
 	end,
@@ -468,14 +472,13 @@ Camps.onCleared = function(camp, player)
 				else unlocked or clones,
 			camp = camp.model.Name,
 		})
-		questDid(player, session, "camps")
+		questDid(player, session)
 	end
 end
 
 Camps.onGrabbed = function(camp, player)
 	local session = sessions[player]
 	if session then
-		Army.leaders[player].order = "follow" -- hands are full, so the clones stay close and cover
 		session.dirty = true
 		tell(player, "Grabbed", Camps.podName(camp))
 	end
@@ -638,6 +641,7 @@ local function join(player: Player)
 		dirX = session.homeAt.LookVector.X,
 		dirZ = session.homeAt.LookVector.Z,
 		order = "follow",
+		gate = session.homeAt * CFrame.new(0, 0, -Config.HomeSize / 2 - 14),
 		alive = false,
 	}
 	sessions[player] = session
@@ -746,6 +750,15 @@ Boats.tell = function(player, line)
 end
 Boats.start(Valley.get():FindFirstChild("Ground") :: Instance)
 Camps.start()
+local walled = {}
+for _, home in freeHomes do
+	local frame = home:GetPivot() * CFrame.Angles(0, math.pi, 0) -- a home's open front is -Z
+	table.insert(walled, { frame = frame, radius = Config.HomeSize / 2 })
+end
+for _, camp in Camps.list do
+	table.insert(walled, { frame = camp.frame, radius = Rules.campRadius(camp.level) })
+end
+March.start(walled)
 Tester.start({
 	session = function(player: Player): any
 		return sessions[player]
@@ -817,6 +830,7 @@ while true do
 		end
 		Fight.step(player, session.profile, session.fight, dt)
 		local camp = Camps.carriedBy(player)
+		Army.leaders[player].carrying = camp ~= nil
 		if camp and atHome(player, session, 0) then
 			deliver(player, session, camp)
 		end

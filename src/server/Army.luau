@@ -36,6 +36,7 @@ export type Unit = {
 	cool: number,
 	hits: number,
 	working: boolean,
+	way: Vector3?, -- the next point of a long march (see March)
 	aboard: boolean?, -- on the deck of its owner's boat
 	turn: number?, -- the way the owner's home faces, for workers
 	target: Unit?,
@@ -56,6 +57,10 @@ export type Leader = {
 	dirZ: number,
 	order: string,
 	alive: boolean,
+	gate: CFrame?, -- before their home, looking out: where retreating clones wait
+	carrying: boolean?, -- a cage: the clones stay close
+	rival: Player?, -- the player they fight with
+	rivalUntil: number?,
 	boat: CFrame?, -- the deck they are on; no fighting there
 }
 
@@ -71,6 +76,45 @@ Army.onBeastTurn = function(_unit: Unit, _x: number, _z: number): boolean
 	return false
 end
 Army.onDamage = function(_unit: Unit, _by: Player?) end
+
+-- A clone hits the player its owner fights with.
+Army.onCloneHit = function(_rival: Player, _damage: number, _by: Player) end
+
+-- Two players fight: for a while their clones may join in, if they are told to charge.
+function Army.engage(a: Player, b: Player)
+	for _, pair in { { a, b }, { b, a } } do
+		local leader = Army.leaders[pair[1]]
+		if leader then
+			leader.rival, leader.rivalUntil = pair[2], os.clock() + Config.Duel.lasts
+			pair[1]:SetAttribute("Rival", pair[2].UserId) -- for the screens: whom to aim at
+		end
+	end
+end
+
+-- The other player of a running fight, when both are out in the open.
+local function rivalOf(leader: Leader): Leader?
+	local other = leader.rival and Army.leaders[leader.rival]
+	return if other
+			and other.alive
+			and not other.boat
+			and not Rules.inTown(other.x, other.z)
+			and not Rules.inTown(leader.x, leader.z)
+		then other
+		else nil
+end
+
+-- Whether a player's attacks hurt this unit: guards, and the charging clones of the one they fight.
+function Army.hostile(player: Player, unit: Unit): boolean
+	if not unit.owner then
+		return true
+	end
+	local leader = Army.leaders[player]
+	local other = leader and rivalOf(leader)
+	return other ~= nil
+		and other.player == unit.owner
+		and other.order == "charge"
+		and not unit.working
+end
 
 local nextId = 0
 local unitsRemote, goneRemote, moveRemote
@@ -256,16 +300,60 @@ local function stepDeck(boat: CFrame, squad: { Unit })
 	end
 end
 
-local function stepSquad(leader: Leader, squad: { Unit }, guards: { Unit }, dt: number)
-	if leader.boat then
-		return stepDeck(leader.boat, squad)
+-- Retreat: they march home and wait before the gate in rows.
+local function stepHome(gate: CFrame, squad: { Unit }, dt: number)
+	table.sort(squad, function(a, b)
+		return a.id < b.id
+	end)
+	for index, unit in squad do
+		unit.aboard, unit.target = nil, nil
+		unit.cool -= dt
+		if unit.way then
+			walk(unit, unit.way.X, unit.way.Z, 1, dt, 1.8)
+		else
+			local spot = gate * CFrame.new(((index - 1) % 6 - 2.5) * 4, 0, -((index - 1) // 6) * 4)
+			walk(unit, spot.X, spot.Z, 0.8, dt, 1.4)
+		end
+	end
+	spread(squad, 2.8)
+end
+
+-- Clones join a fight only when told to charge; otherwise they stay with their leader.
+local function stepSquad(
+	leader: Leader,
+	squad: { Unit },
+	guards: { Unit },
+	others: { [Player]: { Unit } },
+	dt: number
+)
+	if leader.boat then -- it takes along whoever is close; the others go on by land
+		local crew, rest = {}, {}
+		for _, unit in squad do
+			local near = distance(unit.x, unit.z, leader.x, leader.z) < 120
+			table.insert(
+				if unit.aboard or (near and leader.order ~= "retreat") then crew else rest,
+				unit
+			)
+		end
+		stepDeck(leader.boat, crew)
+		squad = rest
+	end
+	if leader.order == "retreat" and leader.gate then
+		return stepHome(leader.gate, squad, dt)
 	end
 	local rows: { [number]: { Unit } } = {}
 	for _, unit in squad do
 		rows[unit.row] = rows[unit.row] or {}
 		table.insert(rows[unit.row], unit)
 	end
-	local within = if leader.order == "charge" then Config.ChargeRange else Config.FollowRange
+	local within = if leader.carrying then Config.FollowRange else Config.ChargeRange
+	local charging = leader.order == "charge" and leader.alive
+	local rival = if charging then rivalOf(leader) else nil
+	local foes = guards
+	if rival and rival.order == "charge" and others[rival.player] then
+		foes = table.clone(guards)
+		table.move(others[rival.player], 1, #others[rival.player], #foes + 1, foes)
+	end
 	for row, list in rows do
 		table.sort(list, function(a, b)
 			return a.id < b.id
@@ -274,22 +362,41 @@ local function stepSquad(leader: Leader, squad: { Unit }, guards: { Unit }, dt: 
 			unit.aboard = nil
 			unit.cool -= dt
 			local target = unit.target
-			if leader.order == "retreat" or not leader.alive then
+			if not charging then
 				target = nil
 			elseif
 				not target
 				or target.dead
+				or (target.owner and foes == guards)
 				or distance(target.x, target.z, leader.x, leader.z) > within + 12
 			then
-				target = nearest(unit, guards, leader.x, leader.z, within)
+				target = nearest(unit, foes, leader.x, leader.z, within)
+			end
+			-- the other player is one more target, for the clones who have nobody nearer
+			local far = if rival then distance(unit.x, unit.z, rival.x, rival.z) else math.huge
+			if
+				rival
+				and distance(rival.x, rival.z, leader.x, leader.z) <= within
+				and (not target or far < distance(unit.x, unit.z, target.x, target.z))
+			then
+				unit.target = nil
+				if walk(unit, rival.x, rival.z, unit.range, dt) and unit.cool <= 0 then
+					unit.cool = unit.rate
+					unit.hits += 1
+					Army.onCloneHit(rival.player, unit.damage, leader.player)
+				end
+				continue
 			end
 			unit.target = target
 			if target then
 				fight(unit, target, dt)
 			else
 				local x, z = Army.place(leader, index, row, #list)
-				local far = distance(unit.x, unit.z, x, z)
+				far = distance(unit.x, unit.z, x, z)
 				-- stragglers and freshly healed clones sprint to catch up
+				if unit.way and (far > 150 or leader.boat) then
+					x, z = unit.way.X, unit.way.Z
+				end
 				walk(unit, x, z, 0.8, dt, if far > 40 then 2.6 elseif far > 10 then 1.8 else 1.05)
 			end
 		end
@@ -419,6 +526,19 @@ function Army.readLeaders()
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local human = character and character:FindFirstChildOfClass("Humanoid")
 		leader.alive = root ~= nil and human ~= nil and human.Health > 0
+		local rival = leader.rival
+		if
+			rival
+			and (
+				os.clock() > (leader.rivalUntil or 0)
+				or not leader.alive
+				or not Army.leaders[rival]
+				or not Army.leaders[rival].alive
+			)
+		then
+			leader.rival = nil
+			player:SetAttribute("Rival", nil)
+		end
 		if root and leader.alive then
 			local dx, dz = root.Position.X - leader.x, root.Position.Z - leader.z
 			local far = math.sqrt(dx * dx + dz * dz)
@@ -450,7 +570,7 @@ function Army.step(dt: number)
 	for player, squad in clones do
 		local leader = Army.leaders[player]
 		if leader then
-			stepSquad(leader, squad, guards, dt)
+			stepSquad(leader, squad, guards, clones, dt)
 		end
 	end
 	local awake: { [any]: { Unit } } = {}
@@ -474,11 +594,11 @@ function Army.step(dt: number)
 	send(os.clock())
 end
 
--- The guards for whom `test` holds; it gets their place and how much wider than a person they are.
-function Army.inside(test: (number, number, number) -> boolean): { Unit }
+-- The enemies of a player for whom `test` holds; it gets their place and how much wider than a person they are.
+function Army.inside(player: Player, test: (number, number, number) -> boolean): { Unit }
 	local found = {}
 	for _, unit in Army.units do
-		if not unit.owner and test(unit.x, unit.z, (unit.scale - 1) * 3) then
+		if Army.hostile(player, unit) and test(unit.x, unit.z, (unit.scale - 1) * 3) then
 			table.insert(found, unit)
 		end
 	end
@@ -505,7 +625,7 @@ function Army.inFront(player: Player, dirX: number, dirZ: number, range: number)
 	local found = {}
 	if leader then
 		for _, unit in Army.units do
-			if not unit.owner then
+			if Army.hostile(player, unit) then
 				local dx, dz = unit.x - leader.x, unit.z - leader.z
 				local far = math.sqrt(dx * dx + dz * dz)
 				if

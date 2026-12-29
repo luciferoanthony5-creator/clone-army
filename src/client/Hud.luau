@@ -137,7 +137,7 @@ local function drawCard(clone: any)
 	local fights = clone.job == "army"
 	pressJob.Visible = clone.id == state.hint
 	if pressJob.Visible then
-		clonecard.note.Text = "Stronger than a fighter!"
+		clonecard.note.Text = if fights then "Workers earn coins!" else "Stronger than a fighter!"
 	end
 	Theme.setIcon(clonecard.jobIcon, if fights then "work" else "charge")
 	clonecard.job.Text = if fights then "Go work" else "Go fight"
@@ -830,7 +830,7 @@ local function makeScreen(touch: boolean)
 		Size = UDim2.new(1, -120, 0, 24),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	Theme.label(carryBar.Face, "Your clones cover you", 13, {
+	Theme.label(carryBar.Face, "Charge: your clones cover you", 13, {
 		Position = UDim2.fromOffset(24, 28),
 		Size = UDim2.new(1, -120, 0, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,

@@ -98,7 +98,13 @@ end
 -- Turns toward the nearest guard, so it works the same with a thumb or a mouse.
 local function aimAt(root: BasePart, reach: number): (Vector3, any)
 	local way = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
-	local foe = Units.nearestFoe(root.Position.X, root.Position.Z, reach, true)
+	local foe: any = Units.nearestFoe(
+		root.Position.X,
+		root.Position.Z,
+		reach,
+		true,
+		player:GetAttribute("Rival") :: number?
+	)
 	local rival = rivalAhead(root, way, reach, foe)
 	if rival then
 		foe = { x = rival.X, z = rival.Z, info = {} }
@@ -330,6 +336,9 @@ Hud.onAttack = swing
 Hud.onOrder = function(order)
 	act:FireServer("Order", order)
 	Sounds.play(if order == "charge" then "Charge" else "Follow", nil, 0.8)
+	if order == "retreat" and state and state.order ~= order then
+		Hud.say("Your clones head home!")
+	end
 	if order == "charge" then
 		shake = math.max(shake, 0.25)
 	end
@@ -382,7 +391,10 @@ local function goalAt(root: BasePart): Vector3?
 		not state
 		or not map
 		or state.goal == "none"
-		or (state.goal == "swap" and homeDistance(root) < Config.HomeSize / 2)
+		or (
+			(state.goal == "swap" or state.goal == "work")
+			and homeDistance(root) < Config.HomeSize / 2
+		)
 	then
 		return nil
 	end
@@ -394,7 +406,7 @@ local function goalAt(root: BasePart): Vector3?
 		local egg = home and home:FindFirstChild("Egg") :: Model?
 		local at = home and home:GetAttribute("At") :: CFrame?
 		return if egg then egg:GetPivot().Position else at and at.Position
-	elseif state.goal == "home" or state.goal == "swap" then
+	elseif state.goal == "home" or state.goal == "swap" or state.goal == "work" then
 		local at = home and home:GetAttribute("At") :: CFrame?
 		return at and at.Position
 	end
@@ -481,6 +493,26 @@ local function onGround(root: BasePart, target: Vector3): Vector3
 	return Vector3.new(target.X, math.max(target.Y, Ground.at(target.X, target.Z)), target.Z)
 end
 
+-- Clones only fight when told to charge: says so in a fight where they stand by, now and then.
+local calledAt = -math.huge
+local function callArmy()
+	if not state or state.order == "charge" or os.clock() - calledAt < 40 then
+		return
+	end
+	local ready = false
+	for _, clone in state.clones do
+		ready = ready or (clone.job == "army" and not clone.down)
+	end
+	if ready then
+		calledAt = os.clock()
+		Hud.say(
+			if UserInputService.KeyboardEnabled
+				then "Press 2 to charge: your clones join the fight!"
+				else "Tap Charge: your clones join the fight!"
+		)
+	end
+end
+
 -- Reactions -------------------------------------------------------------------------------
 local FX: { [string]: (any, any?) -> () } = {
 	Say = function(line)
@@ -513,7 +545,7 @@ local FX: { [string]: (any, any?) -> () } = {
 				Sounds.play("Upgraded")
 				Hud.banner(
 					"NEW QUEST!",
-					`{quest.upgrades} upgrades and {quest.camps} more camps. Reward: {quest.reward} coins`,
+					`Beat {quest.camps} camps. Reward: {quest.reward} coins`,
 					YELLOW
 				)
 			end
@@ -560,6 +592,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		Sounds.play("Upgraded")
 	end,
 	Hits = function(hits, heavy)
+		callArmy()
 		shake = math.max(shake, 0.18)
 		if heavy and not GuiService.ReducedMotionEnabled then
 			Units.freeze(hits)
@@ -614,6 +647,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		end
 	end,
 	Hurt = function()
+		callArmy()
 		shake = math.max(shake, 0.3)
 		Sounds.play("Hurt", nil, 0.15)
 	end,
@@ -686,9 +720,13 @@ Beasts.onStep = function(at, weight) -- you feel a boss walk before you see it
 end
 Units.start()
 Wire.get("State").OnClientEvent:Connect(function(now)
+	local learned = state and state.goal == "work" and now.income > state.income
 	state = now
 	style = now.style
 	Hud.update(now)
+	if learned then
+		Hud.banner("IT WORKS!", `+{now.income} coin every second, even while you fight`, GREEN)
+	end
 end)
 task.spawn(function()
 	repeat -- the server may still be loading this player's save

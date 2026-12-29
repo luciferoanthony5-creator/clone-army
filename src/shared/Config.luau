@@ -238,7 +238,7 @@ Config.BeastMoves = {
 } :: { [string]: { any } }
 
 -- After the first cage the guide goes quiet and this quest starts. Its reward buys one egg.
-Config.Quest = { upgrades = 2, camps = 2, reward = 150 }
+Config.Quest = { camps = 3, reward = 150 }
 -- Eggs cost coins, never Robux; the sign on the nest shows the odds (out of 100).
 Config.Egg = {
 	price = 150,
@@ -293,8 +293,9 @@ Config.RecoverSeconds = 10 -- a knocked-out clone is back this soon
 
 -- Players fight players everywhere but in the town. `share` of the damage a guard would take, and
 -- never more than `most` of the other's full health in one hit (`mostUlt` for a finishing move).
--- fresh: seconds of peace after a start, or until the first attack.
-Config.Duel = { share = 0.45, most = 0.3, mostUlt = 0.6, fresh = 5 }
+-- fresh: seconds of peace after a start, or until the first attack. lasts: seconds after the last hit
+-- during which the clones still fight the other side.
+Config.Duel = { share = 0.45, most = 0.3, mostUlt = 0.6, fresh = 5, lasts = 8 }
 -- Two weapons that meet: how close in time the swings are, the wait before a hit on a player counts,
 -- the rest before the next clash with a player or a guard, and the push apart.
 Config.Clash = { window = 0.25, wait = 0.12, rest = 0.8, restGuard = 1.2, push = 42 }

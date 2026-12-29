@@ -94,9 +94,10 @@ local function strike(
 	push: Vector3 | number,
 	heavy: boolean?
 )
-	local hits = {}
+	local hits, guards = {}, false
 	local leader = Army.leaders[player]
 	for _, unit in units do
+		guards = guards or not unit.owner
 		if not unit.boss then
 			local out = push
 			if typeof(out) == "number" then
@@ -112,7 +113,27 @@ local function strike(
 	if #hits > 0 then
 		Wire.get("Fx"):FireClient(player, "Hits", hits, heavy)
 	end
-	return #hits > 0
+	return guards -- only these charge the finishing move: a fight between players pays nothing
+end
+
+-- Whether another player can hurt this one now.
+local function exposed(player: Player): boolean
+	local leader, fight = Army.leaders[player], Fight.states[player]
+	return leader ~= nil
+		and fight ~= nil
+		and leader.alive
+		and not leader.boat
+		and not Fight.isSafe(fight)
+		and os.clock() > fight.freshUntil
+		and not Rules.inTown(leader.x, leader.z)
+end
+
+Army.onCloneHit = function(rival, damage, by)
+	local human = rival.Character and rival.Character:FindFirstChildOfClass("Humanoid")
+	if human and exposed(rival) then
+		Army.engage(by, rival)
+		Fight.onRivalHit(rival, Rules.duelDamage(damage, human.MaxHealth), by)
+	end
 end
 
 -- The other players for whom `test` holds and who may be hurt: nobody in the town or on a boat,
@@ -125,16 +146,7 @@ local function rivals(player: Player, test: (number, number, number) -> boolean)
 	end
 	for other, leader in Army.leaders do
 		local fight = Fight.states[other]
-		if
-			other ~= player
-			and fight
-			and leader.alive
-			and not leader.boat
-			and not Fight.isSafe(fight)
-			and os.clock() > fight.freshUntil
-			and not Rules.inTown(leader.x, leader.z)
-			and test(leader.x, leader.z, 1)
-		then
+		if other ~= player and fight and exposed(other) and test(leader.x, leader.z, 1) then
 			table.insert(found, other)
 		end
 	end
@@ -149,6 +161,7 @@ local function strikeRivals(player: Player, list: { Player }, damage: number, ul
 		if human and leader then
 			local taken = Rules.duelDamage(damage, human.MaxHealth, ult)
 			table.insert(hits, { x = leader.x, z = leader.z, damage = math.round(taken) })
+			Army.engage(player, other)
 			Fight.onRivalHit(other, taken, player, ult)
 		end
 	end
@@ -232,6 +245,7 @@ local function swingAtRivals(
 				fight.restUntil, theirs.restUntil = now + Config.Clash.rest, now + Config.Clash.rest
 				fight.swing, theirs.swing = nil, nil
 				local leader = Army.leaders[other]
+				Army.engage(player, other)
 				clash(player, leader.x, leader.z, other)
 				return
 			end
@@ -335,7 +349,7 @@ function Fight.move(
 		local unit = if type(aim) == "number" then Army.units[aim] else nil
 		if
 			unit
-			and not unit.owner
+			and Army.hostile(player, unit)
 			and not unit.dead
 			and Army.distance(unit.x, unit.z, from.X, from.Z) < move.reach + 8
 		then
@@ -374,7 +388,7 @@ function Fight.move(
 					local on = math.clamp(ox * way.X + oz * way.Z, 0, along)
 					return Army.distance(ox, oz, way.X * on, way.Z * on) <= radius + extra
 				end
-				local units = Army.inside(touched)
+				local units = Army.inside(player, touched)
 				local mult = if prey then move.mult else move.mult * 3
 				strikeRivals(player, rivals(player, touched), damageOf(profile, fight, mult))
 				if
@@ -400,7 +414,7 @@ function Fight.move(
 			local function touched(x: number, z: number, extra: number): boolean
 				return Army.distance(x, z, at.X, at.Z) <= radius + extra
 			end
-			local units = Army.inside(touched)
+			local units = Army.inside(player, touched)
 			strikeRivals(player, rivals(player, touched), damageOf(profile, fight, move.mult))
 			if
 				strike(player, units, damageOf(profile, fight, move.mult), move.push or 0.6, true)
@@ -440,7 +454,7 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 		return Army.distance(x, z, at.X, at.Z) <= ult.radius + extra
 	end
 	local function caught()
-		return Army.inside(touched)
+		return Army.inside(player, touched)
 	end
 	local foes = {}
 	for _, unit in caught() do -- everyone in it stops and stares

@@ -20,6 +20,7 @@ export type Profile = {
 	power: number, -- how full the finishing move is, 0 to 100
 	step: string, -- "first" (guided to a cage), "quest", "egg" (guided to an egg), then "done"
 	did: { [string]: number }, -- how far the quest is
+	worked: boolean, -- has put a clone to work once
 	taught: boolean, -- has made a worker a fighter once
 }
 
@@ -39,7 +40,8 @@ function Rules.newProfile(): Profile
 		ults = {},
 		power = 0,
 		step = "first",
-		did = { upgrades = 0, camps = 0 },
+		did = { camps = 0 },
+		worked = false,
 		taught = false,
 	}
 end
@@ -60,6 +62,7 @@ function Rules.repair(profile: Profile)
 	end
 	profile.ults = if type(profile.ults) == "table" then profile.ults else {}
 	profile.power = math.clamp(tonumber(profile.power) or 0, 0, 100)
+	profile.worked = profile.worked == true or Rules.count(profile, "work") > 0
 	profile.taught = profile.taught == true
 	if type(profile.did) ~= "table" then
 		profile.did = Rules.newProfile().did
@@ -223,6 +226,14 @@ function Rules.shouldFight(profile: Profile): Clone?
 	return best
 end
 
+-- The clone to put to work, for a player who has never done it: nothing earns coins until then.
+function Rules.shouldWork(profile: Profile): Clone?
+	if profile.worked or Rules.count(profile, "work") > 0 or Rules.count(profile, "army") < 2 then
+		return nil
+	end
+	return weakest(profile, "army")
+end
+
 -- A worker can always go and fight: from a full army the weakest fighter takes its place at work.
 function Rules.setJob(profile: Profile, id: number, job: string): (boolean, string?)
 	if job ~= "army" and job ~= "work" then
@@ -242,6 +253,7 @@ function Rules.setJob(profile: Profile, id: number, job: string): (boolean, stri
 			end
 			clone.job = job
 			profile.taught = profile.taught or job == "army"
+			profile.worked = profile.worked or job == "work"
 			return true
 		end
 	end
@@ -318,21 +330,19 @@ function Rules.startQuest(profile: Profile): boolean
 	if profile.step ~= "first" or profile.best < 1 then
 		return false
 	end
-	profile.step, profile.did = "quest", { upgrades = 0, camps = 0 }
+	profile.step, profile.did = "quest", { camps = 0 }
 	return true
 end
 
--- Counts an upgrade or a beaten camp. Returns whether that finished the quest, which pays at once.
-function Rules.questDid(profile: Profile, what: string): boolean
+-- Counts a beaten camp. Returns whether that finished the quest, which pays at once.
+function Rules.questDid(profile: Profile): boolean
 	if profile.step ~= "quest" then
 		return false
 	end
 	local quest: any = Config.Quest
-	profile.did[what] = math.min(quest[what], profile.did[what] + 1)
-	for name, done in profile.did do
-		if done < quest[name] then
-			return false
-		end
+	profile.did.camps = math.min(quest.camps, profile.did.camps + 1)
+	if profile.did.camps < quest.camps then
+		return false
 	end
 	profile.step = "egg"
 	profile.coins += quest.reward
@@ -655,6 +665,9 @@ function Rules.goal(profile: Profile, carrying: boolean): (string, string, numbe
 		return "machine", "Clone yourself!"
 	end
 	local level = math.min(profile.best + 1, #Config.Camps)
+	if Rules.shouldWork(profile) then
+		return "work", "Put a clone to work: it earns coins!", level
+	end
 	local strong = if profile.step == "first" then nil else Rules.shouldFight(profile)
 	if strong then
 		return "swap", `Make your {strong.mut} {strong.kind} a fighter!`, level
@@ -665,9 +678,7 @@ function Rules.goal(profile: Profile, carrying: boolean): (string, string, numbe
 		return "camp", `Beat a level 1 camp: {Config.Camps[1].name}`, 1
 	elseif profile.step == "quest" then
 		local quest, did = Config.Quest, profile.did
-		return "none",
-			`Quest: {did.upgrades}/{quest.upgrades} upgrades, {did.camps}/{quest.camps} camps`,
-			level
+		return "none", `Quest: beat {quest.camps} camps! {did.camps}/{quest.camps}`, level
 	elseif profile.step == "egg" then
 		if profile.coins >= Config.Egg.price then
 			return "egg", "Open an egg at home!", level

@@ -42,6 +42,9 @@ task.spawn(function()
 		if state.goal == "machine" and inside then
 			act:FireServer("Clone", "Brawler")
 			task.wait(0.8)
+		elseif state.goal == "work" then
+			if inside then act:FireServer("Job", state.hint, "work") else follow() end
+			task.wait(0.8)
 		elseif state.goal == "home" then
 			if inside then human:MoveTo(home:GetAttribute("At").Position) else follow() end
 		elseif state.goal == "camp" then

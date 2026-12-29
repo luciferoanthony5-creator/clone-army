@@ -61,7 +61,10 @@ Green land with homes and shops in the west, level 1 camps to the east, then mou
 - [x] Shake, bloom and colour correction were there already. Clashing blades by raycast: left out, too costly with whole armies.
 - [ ] The owner's feel of it.
 - [x] Players fight players everywhere but in the shop hub, and weapons clash wherever a player fights, never between clones and guards (owner, 2026-12-28). Tested with two players in Studio.
-- [ ] Open: a reward for the winner; whether clones should join a fight between players; friends at the same camp can hit each other with wide moves; the clash sound (sound board, "Two weapons clash").
+- [x] Decided by the owner: no reward, no record and no parties for fights between players. Clones join any fight of their player, only on Charge.
+- [x] Retreat sends the clones home; Follow keeps them close.
+- [x] The first quest is one thing: beat 3 camps. The guide shows how to put a clone to work, and leads to the egg after the quest.
+- [ ] The owner's ear for the clash sound (sound board, "Two weapons clash").
 
 ## Not tested yet
 Bosses, carrying a cage home, home upgrades, volume sliders, phone, gamepad.

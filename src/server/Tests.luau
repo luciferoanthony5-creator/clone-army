@@ -152,6 +152,10 @@ local CASES: { [string]: () -> () } = {
 		for _ = 1, 3 do
 			Rules.buyClone(profile, "Brawler")
 		end
+		check(Rules.goal(profile, false) == "work", "the guide shows how coins are earned")
+		check(Rules.income(profile) == 0)
+		check(Rules.setJob(profile, (Rules.shouldWork(profile) :: Rules.Clone).id, "work"))
+		check(Rules.income(profile) == Config.IncomePerWorker and not Rules.shouldWork(profile))
 		local goal, _, level = Rules.goal(profile, false)
 		check(goal == "camp" and level == 1)
 		check(Rules.goal(profile, true) == "home")
@@ -165,18 +169,18 @@ local CASES: { [string]: () -> () } = {
 		for _ = 1, 3 do
 			Rules.buyClone(profile, "Brawler")
 		end
+		check(Rules.setJob(profile, profile.clones[1].id, "work"))
 		check(not Rules.startQuest(profile), "no quest before a camp is beaten")
-		check(not Rules.questDid(profile, "camps") and profile.did.camps == 0)
+		check(not Rules.questDid(profile) and profile.did.camps == 0)
 		profile.best = 1
 		check(Rules.goal(profile, false) == "camp") -- its cage
 		check(Rules.startQuest(profile) and not Rules.startQuest(profile))
 		check(Rules.goal(profile, false) == "none")
-		for _ = 1, 5 do -- more of one thing does not replace the other
-			check(not Rules.questDid(profile, "upgrades"))
+		for _ = 2, Config.Quest.camps do
+			check(not Rules.questDid(profile))
 		end
-		check(not Rules.questDid(profile, "camps"))
 		profile.coins = 0
-		check(Rules.questDid(profile, "camps") and not Rules.questDid(profile, "camps"))
+		check(Rules.questDid(profile) and not Rules.questDid(profile))
 		check(profile.coins == Config.Egg.price, "the reward buys exactly one egg")
 		check(Rules.goal(profile, false) == "egg")
 		check(Rules.buyEgg(profile, 0, 0) and profile.coins == 0)
@@ -225,7 +229,7 @@ local CASES: { [string]: () -> () } = {
 			profile.did = nil :: any
 			Rules.repair(profile)
 			check(profile.step == each[3], `{each[1]} {each[2]} {profile.step}`)
-			check(profile.did.camps == 0 and profile.did.upgrades == 0)
+			check(profile.did.camps == 0)
 		end
 	end,
 	["eggs keep to their odds and never make the army weaker"] = function()
