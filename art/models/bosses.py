@@ -1,0 +1,223 @@
+"""The three bosses. A player is 5 studs tall, each boss 13 to 17."""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from people import *
+from classes import hair
+
+
+def hexagon(r, turn=0.0):
+    return [(r * math.cos(math.radians(60 * i + turn)), r * math.sin(math.radians(60 * i + turn))) for i in range(6)]
+
+
+def old_kaboom():
+    """An ancient tortoise that carries a volcano. Slow, grumpy, white eyebrows and beard."""
+    m = Model("Boss_OldKaboom", "Old Kaboom")
+    s0, h = m["Shell"], m["Head_"]
+    # belly plate and shell rim
+    s0.lathe((0, 0, 0), [(4.6, 2.3), (5.4, 2.8), (5.6, 3.4)], "bone_d", 10, turn=0.5)
+    s0.lathe((0, 0, 0), [(5.7, 3.1), (6.5, 3.3), (6.5, 3.9), (5.9, 4.3)], "canyon_d", 10, turn=0.5)
+    for i in range(10):  # scutes along the rim
+        a = 36 * i
+        with s0.at((0, 0, 0), (0, a, 0)):
+            s0.box((0, 3.6, -6.3), (2.9, 0.95, 0.9), "canyon" if i % 2 else "sand", (14, 0, 0), 0.18)
+    # the mountain: stepped rings of rock plates with lava showing between
+    s0.lathe((0, 0, 0), [(5.8, 4.0), (4.9, 6.0), (3.4, 8.4), (2.2, 10.4), (1.7, 10.4), (1.4, 9.6)], "!lava", 10, turn=0.5)
+    for k, (y0, y1, r0, r1, n, cs) in enumerate(((4.1, 6.0, 6.0, 5.15, 10, ("basalt_l", "basalt")), (6.15, 8.3, 5.05, 3.7, 9, ("basalt", "basalt_l")), (8.45, 10.6, 3.6, 2.35, 7, ("basalt_l", "basalt")))):
+        for i in range(n):
+            if (k, i) in ((1, 0), (2, 0), (2, 3), (1, 4)):
+                continue  # lava runs down here
+            a0, a1 = 2 * math.pi * (i + 0.04 - 0.5) / n, 2 * math.pi * (i + 0.96 - 0.5) / n
+            pt = lambda r, y, a: (r * math.sin(a), y, -r * math.cos(a))
+            am = (a0 + a1) / 2
+            v = [pt(r0, y0, a0), pt(r0 * 1.03, y0, am), pt(r0, y0, a1), pt(r1, y1, a1), pt(r1 * 1.05, y1 + 0.12, am), pt(r1, y1, a0)]
+            v += [pt(r0 - 0.7, y0, a0), pt(r0 - 0.7, y0, am), pt(r0 - 0.7, y0, a1), pt(r1 - 0.6, y1, a1), pt(r1 - 0.6, y1, am), pt(r1 - 0.6, y1, a0)]
+            s0.mesh(v, [(0, 1, 4, 5), (1, 2, 3, 4), (6, 7, 10, 11), (7, 8, 9, 10), (0, 1, 7, 6), (1, 2, 8, 7), (2, 3, 9, 8), (3, 4, 10, 9), (4, 5, 11, 10), (5, 0, 6, 11)], cs[i % 2], bevel=0.12)
+    s0.cyl((0, 10.15, 0), 1.75, 0.3, "!lava_l", segs=10, bevel=0)
+    # lava tongues over the rim
+    for a, L in ((0, 3), (0, 0), (154, 2), (165, 0)):
+        with s0.at((0, 0, 0), (0, -a, 0)):
+            if L:
+                s0.path([(0, 10.6, -2.0), (0, 10.3, -2.6), (0.1, 8.4, -3.75), (-0.05, 6.4, -4.95), (0.05, 5.2, -5.6)][:L + 2], [0.5, 0.62, 0.7, 0.55, 0.3][:L + 2], "!lava_l", 6, flat=0.5)
+    # rocks thrown from the crater
+    for x, y, z, q in ((0.6, 12.2, -0.4, 0.8), (-0.9, 11.7, 0.2, 0.6), (1.6, 11.6, 0.6, 0.5)):
+        s0.rock((x, y, z), (q, q, q), "basalt", int(y * 10))
+        s0.crystal((x, y - 0.15, z), (x * 0.5, y - 1.2, z * 0.5), q * 0.34, "!lava", 5, 0.2)
+    # palm-tree-sized greenery on the old shell's lower ledge
+    for a, y, r in ((62, 6.05, 5.05), (285, 6.05, 5.05)):
+        ar = math.radians(a)
+        p = Vector((r * math.sin(ar), y, -r * math.cos(ar)))
+        s0.path([p, p + Vector((0, 0.7, 0))], [0.12, 0.1], "wood_d", 6)
+        for j in range(3):
+            s0.lathe(tuple(p + Vector((0, 0.5 + j * 0.5, 0))), [(0.62 - 0.15 * j, 0), (0, 0.8)], "green", 6)
+    # legs like tree stumps
+    for sx in SIDES:
+        for z, part in ((-3.6, "F"), (3.6, "B")):
+            g = m[f"Leg{part}{'R' if sx > 0 else 'L'}"]
+            with g.at((sx * 4.4, 0, z), (0, -sx * (30 if z < 0 else 150), 0)):
+                g.tube([(0, 1.5, 1.6, 0, 0.3), (0.9, 1.3, 1.35, 0, 0.3), (3.4, 1.25, 1.25, 0, 0.3)], "moss", bevel=0.12)
+                g.box((0, 1.9, -1.32), (1.5, 0.9, 0.3), "green_l", bevel=0.1)
+                g.box((0, 0.95, -1.44), (1.1, 0.55, 0.3), "green_l", bevel=0.1)
+                for x in (-0.85, 0, 0.85):
+                    g.box((x, 0.32, -1.62), (0.6, 0.6, 0.5), "bone", bevel=0.12)
+    m["Tail"].path([(0, 2.9, 5.4), (0.2, 2.2, 7.0), (0.5, 1.8, 8.2)], [0.9, 0.6, 0.1], "moss", 6)
+    # neck and head
+    h.path([(0, 3.4, -4.6), (0, 3.7, -6.4), (0, 4.9, -7.6)], [1.35, 1.2, 1.1], "moss", 8)
+    with h.at((0, 5.2, -8.3)):
+        h.tube([(-1.5, 1.25, 1.35, -0.2, 0.3), (-0.6, 1.65, 1.75, -0.3, 0.3), (0.6, 1.6, 1.6, -0.1, 0.3), (1.5, 1.1, 1.1, 0.1, 0.3)], "green_l", bevel=0.14)
+        h.tube([(-1.35, 1.3, 1.15, -0.95, 0.35), (-0.45, 1.42, 1.25, -0.95, 0.35), (-0.05, 1.1, 0.95, -0.85, 0.35)], "moss", bevel=0.12)  # beak
+        f = Face(h, y=0, r=0, flat=-2.22, s=1.9)
+        f.frown(w=0.42, v=-0.36, bend=0.5, t=0.07)
+        f = Face(h, y=0, r=0, flat=-1.95, s=2.9)
+        f.eyes(v=0.16, w=0.15, h=0.25, gap=0.3, cut=0.35)
+        for x in SIDES:
+            h.box((x * 0.88, 1.02, -1.98), (1.3, 0.42, 0.5), "snow", (0, 0, x * 16), 0.12)
+            h.taper((x * 1.42, 1.22, -1.95), (0.46, 0.44), (0.2, 0.18), 0.95, "snow", (0, 0, -x * 142), 0.08)
+            h.box((x * 0.3, -0.3, -2.18), (0.14, 0.14, 0.06), "ink", bevel=0)
+        for i, (x, L) in enumerate(((-0.75, 1.0), (-0.38, 1.5), (0, 1.9), (0.38, 1.5), (0.75, 1.0))):
+            h.taper((x, -1.2, -1.55 + abs(x) * 0.25), (0.62, 0.6), (0.42, 0.4), L, "snow" if i % 2 == 0 else "ice_l", (180, 0, -x * 9), 0.1)
+        for x, z, q in ((0, 0.5, 0.6), (-0.6, 0.2, 0.45), (0.6, 0.3, 0.45)):
+            h.rock((x, 1.5, z), (q * 1.6, q, q * 1.6), "basalt_l", int(q * 100 + x * 10))
+    return m
+
+
+def swallowed(m, i, at, rot, shirt, face, k=0.95):
+    """A clone caught inside the slime."""
+    c = Model("c", seed=i)
+    body(c, "skin", shirt, "blue_d")
+    f = Face(c["Head"])
+    f.eyes()
+    face(f)
+    hair(c["Head"], "brown")
+    c.pose = [{"RArm": (150, 0, 30), "LArm": (150, 0, -30), "RLeg": (20, 0, 8), "LLeg": (-20, 0, -8)},
+              {"RArm": (100, 0, 10), "LArm": (30, 0, -50), "RLeg": (-25, 0, 0), "LLeg": (25, 0, 0)},
+              {"RArm": (20, 0, 60), "LArm": (160, 0, -20), "RLeg": (30, 0, 10), "LLeg": (0, 0, -16)}][i % 3]
+    g = m["Swallowed"]
+    with g.at(at, rot, k):
+        g.add(c, (0, -3, 0))
+
+
+def king_gloop():
+    """A block of jelly wearing a crown, with last week's clones still inside."""
+    m = Model("Boss_KingGloop", "King Gloop")
+    b, g = m["Jelly"], m["Skin"]
+    W = 5.4
+    b.tube([(0.1, W * 1.1, W * 0.98, 0, 0.3), (0.9, W * 1.12, W, 0, 0.3), (2.6, W, W * 0.88, 0, 0.3), (7.4, W * 0.9, W * 0.78, 0, 0.3), (9.4, W * 0.8, W * 0.68, 0, 0.3), (10.4, W * 0.56, W * 0.48, 0, 0.3)], "~lime", bevel=0.35)
+    # puddle, drips and a shiny edge
+    g.lathe((0, 0, 0), [(8.0, 0), (7.7, 0.3), (6.6, 0.45)], "lime", 12, turn=0.5)
+    for a, r, q in ((20, 8.6, 0.9), (75, 7.9, 0.6), (150, 8.8, 0.8), (210, 8.4, 0.65), (300, 8.7, 1.0), (262, 8.5, 0.5)):
+        g.lathe((r * math.cos(math.radians(a)), 0, r * math.sin(math.radians(a))), [(q, 0), (q * 0.85, 0.22), (q * 0.4, 0.34)], "lime", 8)
+    for x, y, L in ((-3.3, 0, 1.9), (-2.2, 0, 0.7), (3.2, 0, 2.3), (2.2, 0, 1.0), (0.2, 0, 0.6)):
+        g.box((x, 9.75 - L / 2 - 0.2, -3.98 - L * 0.06), (0.85, L + 0.8, 0.5), "green_l", (7, 0, 0), 0.2)
+    g.tube([(9.35, W * 0.815, W * 0.695, 0, 0.3), (10.3, W * 0.62, W * 0.53, 0, 0.3), (10.6, W * 0.5, W * 0.42, 0, 0.3)], "green_l", bevel=0.25)
+    # face on the front, big and simple
+    f = Face(g, y=4.6, r=0, flat=-4.72, s=5.2)
+    f.eyes(v=0.5, w=0.17, h=0.36, gap=0.34)
+    f.brows(0.35, v=0.8, w=0.09, gap=0.34, half=0.17)
+    f.grin(w=0.42, v=0.17, h=0.36, teeth=False)
+    for x in (-0.3, -0.1, 0.1, 0.3):
+        f.strip([(x - 0.07, 0.185), (x + 0.07, 0.185)], [(x - 0.015, 0.05), (x + 0.015, 0.05)], "white")
+    # crown
+    with g.at((0.5, 10.5, 0), (0, 0, -7)):
+        g.lathe((0, 0, 0), [(2.35, 0), (2.5, 0.1), (2.5, 0.8), (2.35, 0.9)], "gold", 10, turn=0.5)
+        g.lathe((0, 0, 0), [(2.2, 0.9), (1.6, 1.7), (0, 1.9)], "red", 10, turn=0.5)
+        for i in range(10):
+            with g.at((0, 0, 0), (0, 36 * i, 0)):
+                g.prism((0, 0.85, -2.34), mirror([(0, 1.7), (0.34, 0.75), (0.74, 0)]), 0.3, "gold", (-6, 0, 0), 0.06)
+                g.cyl((0, 2.6, -2.17), 0.26, 0.4, "cyan" if i % 2 else "red", segs=6)
+                g.box((0, 0.45, -2.42), (0.5, 0.42, 0.16), "red" if i % 2 else "cyan", (0, 0, 45), 0.05)
+    # arms of slime with fists of goo
+    for s in SIDES:
+        g.path([(s * 4.6, 4.6, -0.8), (s * 6.8, 4.9, -1.8), (s * 7.8, 3.4, -3.0)], [1.0, 0.95, 1.05], "lime", 8)
+        g.rock((s * 7.9, 2.5, -3.3), (2.5, 2.2, 2.5), "green_l", 4 + s, cut=0.24)
+        for x in (-0.7, 0, 0.7):
+            g.box((s * 7.9 + x, 1.6, -4.3), (0.6, 1.0, 0.7), "lime", bevel=0.18)
+    swallowed(m, 0, (-3.4, 3.1, -3.0), (0, 14, 22), "red", lambda f: f.grin(w=0.13, v=0.4, h=0.2, teeth=False), 0.72)
+    swallowed(m, 1, (3.4, 3.0, -3.0), (0, -12, -28), "blue", lambda f: f.frown(), 0.72)
+    swallowed(m, 2, (0.2, 1.7, -3.7), (0, 0, 82), "orange", lambda f: f.grin(w=0.13, v=0.4, h=0.2, teeth=False), 0.72)
+    b.rock((-3.6, 7.4, -2.6), (0.7, 0.7, 0.7), "green_l", 3)
+    b.rock((3.7, 6.6, -2.8), (0.5, 0.5, 0.5), "green_l", 4)
+    return m
+
+
+def bonejaw():
+    """A horned tyrant: black rock muscle in a cage of bone, all jaw."""
+    m = Model("Boss_Bonejaw", "Bonejaw")
+    t, h = m["Body"], m["Skull"]
+    # hips, waist, great chest
+    t.rock((0, 4.6, 0.6), (4.2, 2.4, 3.2), "basalt_d", 3, cut=0.2)
+    t.rock((0, 6.4, 0.4), (4.6, 2.2, 3.4), "basalt", 4, cut=0.2)
+    t.rock((0, 9.0, 0.2), (8.4, 4.0, 4.8), "basalt", 5, cut=0.2)
+    t.box((0, 7.4, 0), (3.4, 1.4, 2.8), "!crimson", bevel=0.3)
+    # ribs over the chest, breastbone, spine blades
+    for i, (y, w) in enumerate(((10.1, 3.4), (9.1, 3.5), (8.1, 3.1))):
+        for s in SIDES:
+            t.path([(s * 0.45, y - 0.3, -2.75), (s * w * 0.6, y, -2.95), (s * (w + 0.35), y + 0.2, -1.9), (s * (w + 0.75), y + 0.4, -0.4)], [0.3, 0.42, 0.38, 0.14], "bone", 6)
+    t.prism((0, 9.1, -2.9), mirror([(0, 1.7), (0.6, 1.4), (0.45, -0.9), (0, -1.9)]), 0.6, "bone", bevel=0.14)
+    t.prism((0, 9.3, -3.24), mirror([(0, 0.7), (0.3, 0), (0, -0.8)]), 0.2, "!crimson")
+    for i, (y, z, L) in enumerate(((11.0, 1.6, 2.6), (9.8, 2.4, 2.4), (8.4, 2.5, 2.0), (6.9, 2.0, 1.5))):
+        t.crystal((0, y, z), (0, y + L * 0.72, z + L * 0.8), 0.62 - 0.07 * i, "bone", 5, 0.25)
+    # belt of skull and cloth
+    t.tube([(4.9, 2.4, 1.9, 0.5, 0.3), (5.6, 2.45, 1.95, 0.5, 0.3)], "leather_d", bevel=0.1)
+    for x, L in ((-1.5, 1.9), (-0.5, 2.6), (0.5, 2.5), (1.5, 1.8)):
+        t.prism((x, 5.1, -1.5), [(-0.5, 0), (0.5, 0), (0.42, -L * 0.8), (0, -L), (-0.42, -L * 0.8)], 0.16, "red_d", (4, 0, 0), 0.03)
+    t.rock((0, 5.25, -1.72), (1.3, 1.2, 0.6), "bone", 6, cut=0.22)
+    for s in SIDES:
+        t.box((s * 0.28, 5.35, -2.03), (0.3, 0.34, 0.1), "ink", bevel=0.03)
+    # legs
+    for s, p in ((1, "LegR"), (-1, "LegL")):
+        g = m[p]
+        g.rock((s * 1.9, 3.5, 0.3), (2.2, 2.6, 2.4), "basalt", 7 + s, cut=0.2)
+        g.rock((s * 2.1, 1.5, 0.3), (1.9, 2.4, 2.1), "basalt_l", 9 + s, cut=0.2)
+        g.prism((s * 2.05, 2.6, -1.1), mirror([(0, 0.9), (0.6, 0.5), (0.5, -0.4), (0, -0.9)]), 0.4, "bone", bevel=0.1)
+        g.rock((s * 2.15, 0.45, -0.5), (2.4, 0.95, 3.2), "basalt", 11 + s, cut=0.2)
+        for x in (-0.75, 0, 0.75):
+            g.crystal((s * 2.15 + x, 0.45, -1.7), (s * 2.15 + x * 1.15, 0.12, -2.8), 0.34, "bone", 5, 0.2)
+    # arms hang to the knees and end in claws
+    for s, p in ((1, "ArmR"), (-1, "ArmL")):
+        g = m[p]
+        g.rock((s * 5.1, 9.9, 0), (3.4, 3.0, 3.6), "basalt_l", 14 + s, cut=0.22)
+        g.rock((s * 5.9, 7.4, -0.3), (2.2, 3.0, 2.2), "basalt", 16 + s, cut=0.2)
+        g.rock((s * 6.4, 4.8, -1.2), (2.7, 3.2, 2.7), "basalt_l", 18 + s, cut=0.2)
+        g.tube([(6.1, 1.5, 1.5, -0.9, 0.3), (6.5, 1.5, 1.5, -0.9, 0.3)], "!crimson", (s * 6.2, 0, 0))
+        for i, (x, L) in enumerate(((4.3, 1.9), (5.3, 2.6), (6.3, 2.0))):
+            g.crystal((s * x, 10.8 - i * 0.4, 0), (s * (x + 0.5 + i * 0.4), 10.9 + L - i * 0.5, 0.3), 0.55, "bone", 5, 0.25)
+        g.prism((s * 6.5, 4.9, -2.6), mirror([(0, 1.3), (0.75, 0.8), (0.6, -0.8), (0, -1.4)]), 0.4, "bone", bevel=0.1)
+        g.rock((s * 6.5, 2.9, -1.7), (2.3, 1.5, 2.3), "basalt", 20 + s, cut=0.2)
+        for x, z in ((-0.8, -2.6), (0, -2.85), (0.8, -2.6)):
+            g.path([(s * 6.5 + x, 2.6, z), (s * 6.5 + x * 1.2, 1.7, z - 0.5), (s * 6.5 + x * 1.1, 0.7, z - 0.2)], [0.36, 0.34, 0], "bone", 6)
+    # skull: brow, cheeks, horns, and an enormous lower jaw
+    with h.at((0, 11.2, -2.2), (0, 0, 0), 1.0):
+        h.tube([(0.2, 1.7, 1.5, -0.3, 0.3), (1.2, 2.0, 1.7, -0.2, 0.3), (2.4, 1.8, 1.6, 0.0, 0.3), (3.2, 1.2, 1.1, 0.2, 0.3)], "bone", bevel=0.18)
+        h.box((0, 1.65, -1.72), (3.1, 0.85, 0.3), "ink", bevel=0.08)
+        f = Face(h, y=0, r=0, flat=-1.9, s=4.2)
+        for s in SIDES:
+            f.pill(s * 0.2, 0.41, 0.17, 0.2, "!crimson", cut=0.7)
+        h.prism((0, 2.3, -1.85), mirror([(0, -0.3), (0.5, 0.0), (2.1, 0.75), (2.0, 0.2), (0.7, -0.45), (0, -0.7)]), 0.7, "bone_d", bevel=0.12)
+        h.prism((0, 1.0, -1.95), mirror([(0, 0.55), (0.28, -0.1), (0.1, -0.2), (0, 0.0)]), 0.2, "ink")
+        for x in (-1.1, -0.55, 0, 0.55, 1.1):  # upper teeth
+            h.crystal((x, 0.45, -1.72), (x, -0.35, -1.85), 0.26, "white", 4, 0.2)
+        h.box((0, -0.35, -0.6), (3.0, 1.3, 1.8), "ink", bevel=0.1)
+        h.prism((0, -1.15, -1.25), mirror([(0, 0.62), (1.55, 0.72), (2.25, 1.5), (2.4, 0.4), (1.7, -0.75), (0, -1.05)]), 2.3, "bone", bevel=0.2)
+        h.prism((0, -1.3, -2.5), mirror([(0, 0.2), (0.7, 0.3), (0.5, -0.5), (0, -0.7)]), 0.3, "bone_d", bevel=0.08)
+        for x, L in ((-1.75, 1.7), (-1.1, 0.8), (-0.4, 0.65), (0.4, 0.65), (1.1, 0.8), (1.75, 1.7)):  # lower tusks
+            h.crystal((x, -0.6, -2.0), (x * 1.08, -0.45 + L, -2.25), 0.34 if L > 1 else 0.26, "white", 5, 0.2)
+        for s in SIDES:
+            h.path([(s * 1.5, 2.5, 0), (s * 3.1, 3.0, -0.1), (s * 4.2, 4.3, -0.6), (s * 4.0, 5.9, -1.5)], [0.75, 0.68, 0.48, 0], "basalt_d", 6)
+            h.path([(s * 2.6, 2.85, -0.05), (s * 3.1, 3.0, -0.1), (s * 3.3, 3.2, -0.15)], [0.76, 0.74, 0.7], "!crimson", 6)
+            h.path([(s * 1.0, 3.0, 0.3), (s * 1.5, 4.0, 0.5), (s * 1.5, 4.9, 0.3)], [0.42, 0.34, 0], "basalt_d", 6)
+    return m
+
+
+ALL = {"old-kaboom": (old_kaboom, "basalt_l", 9.2, 26), "king-gloop": (king_gloop, "green", 9.6, 0), "bonejaw": (bonejaw, "bone_d", 8.6, 16)}
+
+if __name__ == "__main__":
+    for name in sys.argv[sys.argv.index("--") + 1:] or ALL:
+        fn, ground, wide, turn = ALL[name]
+        reset()
+        guy = Model("Player", "You")
+        body(guy, shirt="blue", pants="green_d")
+        f = Face(guy["Head"])
+        f.eyes(); f.smile()
+        hair(guy["Head"])
+        extra = guy.finish((wide * 0.12 + 1.4, -0.7, -wide * 0.62), -24)
+        sheet(f"{list(ALL).index(name) + 7:02d}-boss-{name}", [fn()], spacing=[2 * wide], size=(1500, 1200), ground=ground, wide=wide, turn=-turn, label=0.6, view=(0.1, 0.24, 1), extra=extra)
