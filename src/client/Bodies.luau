@@ -13,6 +13,8 @@ export type Body = {
 	stance: Stance,
 	scale: number,
 	leg: { hip: number, thigh: number, shin: number },
+	due: number, -- when the joints turn next
+	drop: number, -- how far the hips are over their resting height
 }
 -- Angles in degrees as in Blender: x forward, y to the left, z outward to the right.
 type Turns = { [string]: { number } }
@@ -112,9 +114,7 @@ local TORSO = { UpperTorso = 0.4, Spine = 0.35, Chest = 0.25 }
 local SIDES = { { "R", "Right", 1 }, { "L", "Left", -1 } }
 
 local function turned(x: number, y: number, z: number): CFrame
-	return CFrame.Angles(math.rad(x), 0, 0)
-		* CFrame.Angles(0, math.rad(y), 0)
-		* CFrame.Angles(0, 0, math.rad(z))
+	return CFrame.fromEulerAnglesXYZ(math.rad(x), math.rad(y), math.rad(z))
 end
 
 local function bend(body: Body, name: string, to: CFrame)
@@ -174,6 +174,8 @@ function Bodies.build(name: string, kind: string, scale: number): Body
 		stance = STANCES[kind] or STANCES.Brawler,
 		scale = scale * own,
 		leg = { hip = hip - ankle, thigh = hip - knee, shin = knee - ankle },
+		due = 0,
+		drop = 0,
 	}
 	if string.sub(name, 1, 6) == "statue" then
 		body.stance = table.clone(body.stance)
@@ -187,6 +189,8 @@ function Bodies.build(name: string, kind: string, scale: number): Body
 end
 
 local TILT = 33 -- the arms of the resting body point outward; this lets them hang
+local HANG = { R = turned(0, 0, -TILT), L = turned(0, 0, TILT) }
+local HANG_BACK = { R = HANG.L, L = HANG.R }
 
 -- One frame. at: the spot on the ground and where it looks. phase and stride: the run.
 -- pose: the blow, in the terms of Units (radians), and `on`, how much of it shows.
@@ -199,10 +203,25 @@ function Bodies.pose(
 	working: boolean,
 	flash: number
 ): CFrame
+	-- far away or behind the camera nobody sees each step, so the joints turn less often there
+	local now, camera = os.clock(), workspace.CurrentCamera.CFrame
+	local off = at.Position - camera.Position
+	local far = off.Magnitude
+	if now < body.due then
+		return at * CFrame.new(0, body.drop, 0) * body.foot
+	end
+	body.due = now
+		+ (
+			if far > 25 and off:Dot(camera.LookVector) < far * 0.3
+				then 0.25
+				elseif far > 110 then 1 / 16
+				elseif far > 50 then 1 / 32
+				else 0
+		)
 	local stance = body.stance
 	local p, run = phase, math.min(1, stride)
 	local on = pose.on or 0
-	local breath = math.sin(os.clock() * 2.2 + p * 0.1) * 1.6
+	local breath = math.sin(now * 2.2 + p * 0.1) * 1.6
 	local function mix(name: string, x: number, y: number, z: number): (number, number, number)
 		local a = stance.ready[name]
 		return a[1] + (x - a[1]) * run, a[2] + (y - a[2]) * run, a[3] + (z - a[3]) * run
@@ -270,7 +289,7 @@ function Bodies.pose(
 		if working and s > 0 then
 			ax, az, ex = 70 + math.sin(p) * 46, 8, 34 - math.sin(p) * 22
 		end
-		local hang = CFrame.Angles(0, 0, math.rad(-s * TILT))
+		local hang, back = HANG[key], HANG_BACK[key]
 		local arm = turned(ax, ay, az)
 		if on > 0 then
 			local up = pose[if s > 0 then "right" else "left"] or 0
@@ -282,7 +301,7 @@ function Bodies.pose(
 			ex += (bent - ex) * on
 		end
 		bend(body, name .. "UpperArm", arm * hang)
-		bend(body, name .. "LowerArm", hang:Inverse() * turned(ex, 0, 0) * hang)
+		bend(body, name .. "LowerArm", back * turned(ex, 0, 0) * hang)
 	end
 
 	-- the lower foot stays on the ground, with a moment in the air at every step
@@ -290,7 +309,8 @@ function Bodies.pose(
 		* math.max(0, math.cos(2 * p + 0.5)) ^ 1.5
 		* run
 		* (if stance.short then 0.5 else 1)
-	return at * CFrame.new(0, (low - body.leg.hip + hop) * body.scale, 0) * body.foot
+	body.drop = (low - body.leg.hip + hop) * body.scale
+	return at * CFrame.new(0, body.drop, 0) * body.foot
 end
 
 return Bodies
