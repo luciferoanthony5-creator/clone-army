@@ -1,6 +1,7 @@
 """Trees and plants. Each function builds onto a mesh with its foot at the origin."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit
 from kit import *
 
 
@@ -115,20 +116,21 @@ def autumn_oak(g):
 
 def cactus(g):
     def arm(pts, r):
-        g.path(pts, [r * 0.95] + [r] * (len(pts) - 2) + [r * 0.62], "green", 8)
+        g.path(pts, [r * 0.95] + [r] * (len(pts) - 2) + [r * 0.62], "green", 6 if kit.LITE else 8)
         top = Vector(pts[-1])
         g.lathe(tuple(top), [(r * 0.55, -0.1), (r * 0.5, 0.18), (0, 0.32)], "green", 8)
-        for i in range(8):  # pale ribs
+        for i in range(0, 8, 4 if kit.LITE else 1):  # pale ribs
             a = 2 * math.pi * i / 8
             lo, hi = Vector(pts[-2]), top
             d = Vector((math.cos(a), 0, math.sin(a))) * r * 0.97
-            g.path([lo + d * 1.02 + Vector((0, 0.3, 0)), (lo + hi) / 2 + d * 0.84, hi + d * 0.62], [0.05, 0.08, 0.04], "green_l", 4)
+            g.path([lo + d * 1.02 + Vector((0, 0.3, 0)), (lo + hi) / 2 + d * 0.84, hi + d * 0.62], [0.05, 0.08, 0.04], "green_l", 3 if kit.LITE else 4)
     arm([(0, -0.1, 0), (0, 0.4, 0), (0, 8.4, 0)], 1.05)
     arm([(0.8, 3.4, 0), (2.1, 3.5, 0), (2.6, 4.2, 0), (2.6, 7.0, 0)], 0.66)
     arm([(-0.8, 2.5, 0), (-1.9, 2.6, 0), (-2.35, 3.2, 0), (-2.35, 5.2, 0)], 0.6)
     for x, y, q in ((0, 8.8, 0.62), (2.6, 7.3, 0.42), (-2.35, 5.5, 0.4)):
-        for i in range(5):
-            with g.at((x, y, 0), (0, i * 72, 0)):
+        petals = 3 if kit.LITE else 5
+        for i in range(petals):
+            with g.at((x, y, 0), (0, i * 360 / petals, 0)):
                 g.taper((0, 0, -q * 0.3), (q * 0.6, 0.14), (q * 0.3, 0.08), q, "pink", (-48, 0, 0), 0.03)
         g.cyl((x, y + 0.14, 0), q * 0.3, 0.26, "yellow", segs=6)
     for x, z, q in ((1.6, -1.0, 0.9), (-1.4, -0.9, 0.7), (0.4, 1.6, 0.8)):

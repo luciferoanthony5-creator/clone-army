@@ -416,5 +416,837 @@
 		],
 		"id": "124539542309833",
 		"print": "89668d56b1ec78ce30070b0b8fd6f9feff329897"
+	},
+	"cactus": {
+		"triangles": 645,
+		"size": [
+			6.283,
+			9.484,
+			3.658
+		],
+		"middle": [
+			0.155,
+			4.503,
+			0.269
+		],
+		"map": true,
+		"id": "101916742787094",
+		"print": "ed7f23d29c090dd723c5754683f6cce6528ab9a4"
+	},
+	"egg_house": {
+		"triangles": 4150,
+		"size": [
+			16.095,
+			14.28,
+			15.9
+		],
+		"middle": [
+			-0.077,
+			7.09,
+			-1.05
+		],
+		"map": true,
+		"id": "75386492503901",
+		"print": "e7324e7d11e56e15bb0f306d5a0f6b28863a4f89"
+	},
+	"egg_lava": {
+		"triangles": 621,
+		"size": [
+			3.189,
+			3.994,
+			3.12
+		],
+		"middle": [
+			0.006,
+			2.127,
+			0
+		],
+		"map": true,
+		"id": "88473920236491",
+		"print": "bff5c7efde999ccb26e2b76789795cd3a66e9771"
+	},
+	"egg_house_glow": {
+		"triangles": 436,
+		"size": [
+			12.985,
+			5.021,
+			3.505
+		],
+		"middle": [
+			-1.875,
+			3.44,
+			-4.967
+		],
+		"map": true,
+		"id": "77543176391483",
+		"print": "3c0d8fec4c2b9558e730645f88eed5b3a67ed286"
+	},
+	"autumn_oak": {
+		"triangles": 556,
+		"size": [
+			11.167,
+			12.194,
+			9.549
+		],
+		"middle": [
+			0.293,
+			5.935,
+			0.046
+		],
+		"map": true,
+		"id": "103256215938048",
+		"print": "48bbc7f25633fb61140341d53c37aa2a315fa879"
+	},
+	"burnt_tree": {
+		"triangles": 446,
+		"size": [
+			6.207,
+			9.096,
+			4.727
+		],
+		"middle": [
+			-0.055,
+			4.352,
+			0
+		],
+		"map": true,
+		"id": "77082710694537",
+		"print": "8c3deb148f8a843005417fd94ae26501e50f7928"
+	},
+	"egg_lava_glow": {
+		"triangles": 167,
+		"size": [
+			3.2,
+			5.48,
+			3.043
+		],
+		"middle": [
+			0,
+			2.76,
+			0
+		],
+		"map": true,
+		"id": "113213877316877",
+		"print": "8fb1934cb3be57f0ddcc49ebaea8c0db1be30bad"
+	},
+	"egg_star_glow": {
+		"triangles": 417,
+		"size": [
+			4.912,
+			2.045,
+			4.868
+		],
+		"middle": [
+			0,
+			2.313,
+			0.046
+		],
+		"map": true,
+		"id": "90019891727137",
+		"print": "86bdc3a4005783461f851d3a1eb471d9b97805ae"
+	},
+	"egg_star_nest": {
+		"triangles": 180,
+		"size": [
+			4.235,
+			1.4,
+			4.227
+		],
+		"middle": [
+			0,
+			0.7,
+			-0.013
+		],
+		"map": true,
+		"id": "113984817955294",
+		"print": "a94d7ba2d324d78ebd97e0f27e3ccf79a1f21192"
+	},
+	"egg_stripes": {
+		"triangles": 575,
+		"size": [
+			2.897,
+			3.78,
+			2.897
+		],
+		"middle": [
+			0,
+			2.31,
+			0
+		],
+		"map": true,
+		"id": "132152253195566",
+		"print": "43ebec84bcff1e4272d457e03ca6536204b0a6b6"
+	},
+	"egg_lava_nest": {
+		"triangles": 334,
+		"size": [
+			4.751,
+			0.995,
+			4.746
+		],
+		"middle": [
+			0.001,
+			0.32,
+			-0.003
+		],
+		"map": true,
+		"id": "139077093150765",
+		"print": "935eaec6a71824c4c58108e8afef51c70bbf2f20"
+	},
+	"egg_star": {
+		"triangles": 687,
+		"size": [
+			3.08,
+			3.92,
+			3.08
+		],
+		"middle": [
+			0,
+			2.24,
+			0
+		],
+		"map": true,
+		"id": "134444480191609",
+		"print": "5e6bd1575058b3c2734acb211de54653dd00dd42"
+	},
+	"egg_stripes_nest": {
+		"triangles": 172,
+		"size": [
+			3.808,
+			0.62,
+			3.693
+		],
+		"middle": [
+			0,
+			0.31,
+			0
+		],
+		"map": true,
+		"id": "119635163870997",
+		"print": "891bf0c3cd9a8b4e78c9d7db84c8119a5386d11a"
+	},
+	"frozen_bowl": {
+		"triangles": 2524,
+		"size": [
+			78.445,
+			30.808,
+			78.313
+		],
+		"middle": [
+			0,
+			14.596,
+			0.843
+		],
+		"map": true,
+		"id": "117211407699603",
+		"print": "a9d0f81df883b974d443907565833a630d00190d"
+	},
+	"frozen_bowl_floor": {
+		"triangles": 774,
+		"size": [
+			82,
+			3.168,
+			79.944
+		],
+		"middle": [
+			0,
+			-0.416,
+			0
+		],
+		"map": true,
+		"id": "104536026461245",
+		"print": "7cc3adf5d1841966523bcdcdec0c1d7ddc6dc39a"
+	},
+	"frozen_dead_tree": {
+		"triangles": 659,
+		"size": [
+			6.919,
+			10.178,
+			4.53
+		],
+		"middle": [
+			-0.073,
+			4.931,
+			0
+		],
+		"map": true,
+		"id": "122828318899034",
+		"print": "a475c45a467d8ed01d48f56efed9dae4b5aff44d"
+	},
+	"frozen_bowl_glow": {
+		"triangles": 174,
+		"size": [
+			62.651,
+			16.734,
+			57.688
+		],
+		"middle": [
+			0,
+			8.135,
+			1.756
+		],
+		"map": true,
+		"id": "80908684261663",
+		"print": "d2bd31477430e194ab5a6cf74999292acf700c0f"
+	},
+	"gold_birch": {
+		"triangles": 356,
+		"size": [
+			7.625,
+			13.445,
+			6.421
+		],
+		"middle": [
+			0.294,
+			6.589,
+			0.06
+		],
+		"map": true,
+		"id": "75713347633358",
+		"print": "adc5972be0edf8d82433d1127af3cd53af110391"
+	},
+	"jungle_ruin_glow": {
+		"triangles": 192,
+		"size": [
+			4.968,
+			2.873,
+			0.043
+		],
+		"middle": [
+			0,
+			15.538,
+			32.249
+		],
+		"map": true,
+		"id": "78066920013166",
+		"print": "8f3004e55979ea7cded55cfb50f52636a90de61e"
+	},
+	"ice_crystal": {
+		"triangles": 226,
+		"size": [
+			11,
+			9.123,
+			8.004
+		],
+		"middle": [
+			0.1,
+			4.039,
+			-0.598
+		],
+		"map": true,
+		"id": "115741137471920",
+		"print": "5b69d797c98c7238fc93381328531073c72d0d7b"
+	},
+	"jungle_ruin_floor": {
+		"triangles": 889,
+		"size": [
+			80,
+			2.4,
+			78
+		],
+		"middle": [
+			0,
+			-0.2,
+			0
+		],
+		"map": true,
+		"id": "110535659740030",
+		"print": "610ad7cc5430f2c2af9a1a33a395da5aecb26ebf"
+	},
+	"jungle_ruin": {
+		"triangles": 3547,
+		"size": [
+			71.909,
+			21.5,
+			79.678
+		],
+		"middle": [
+			0.061,
+			10.75,
+			1.911
+		],
+		"map": true,
+		"id": "112165161310690",
+		"print": "28eb12bf55739f9cbfc5887b733d73cd0d3a8ab8"
+	},
+	"log_fort_floor": {
+		"triangles": 153,
+		"size": [
+			62,
+			1.57,
+			60.446
+		],
+		"middle": [
+			0,
+			-0.615,
+			0
+		],
+		"map": true,
+		"id": "73713754816991",
+		"print": "2133672b636cecfd382318eda8474e2841db9b11"
+	},
+	"log_fort_glow": {
+		"triangles": 76,
+		"size": [
+			12.695,
+			4.018,
+			12.019
+		],
+		"middle": [
+			-3.982,
+			2.491,
+			0.291
+		],
+		"map": true,
+		"id": "121159599940058",
+		"print": "73ab47ee957a608bd53d16e6dbf309f5f7373e78"
+	},
+	"log_fort": {
+		"triangles": 9226,
+		"size": [
+			53.852,
+			18.831,
+			54.411
+		],
+		"middle": [
+			0,
+			9.385,
+			-1.622
+		],
+		"map": true,
+		"id": "100997382135032",
+		"print": "05054ddc1f56bd1f428abc4b4cec8dd3d256d35a"
+	},
+	"market_stall_glow": {
+		"triangles": 204,
+		"size": [
+			9.7,
+			2.85,
+			1.47
+		],
+		"middle": [
+			0,
+			4.775,
+			-2.915
+		],
+		"map": true,
+		"id": "138056733119255",
+		"print": "46e11f09b5d75efb779ef6d8e5d7fa4a429495a9"
+	},
+	"old_oak": {
+		"triangles": 532,
+		"size": [
+			12.41,
+			12.981,
+			10.581
+		],
+		"middle": [
+			0.285,
+			6.31,
+			0.088
+		],
+		"map": true,
+		"id": "103564687541558",
+		"print": "85dae8fc57efedc1a24ec0753f763eb6d27589c4"
+	},
+	"market_stall": {
+		"triangles": 1959,
+		"size": [
+			15.92,
+			13,
+			8.9
+		],
+		"middle": [
+			0.032,
+			6.5,
+			-0.15
+		],
+		"map": true,
+		"id": "96419220567213",
+		"print": "015f699bf9109c86d76b9d649eefbc98118612e7"
+	},
+	"raider_tents_floor": {
+		"triangles": 154,
+		"size": [
+			56,
+			1.57,
+			54.596
+		],
+		"middle": [
+			0,
+			-0.615,
+			0
+		],
+		"map": true,
+		"id": "125163415290633",
+		"print": "52ceb089e089a0fee54bfe2187ca5416fa44e54c"
+	},
+	"raider_tents": {
+		"triangles": 4236,
+		"size": [
+			47.378,
+			15.842,
+			44.711
+		],
+		"middle": [
+			0,
+			7.679,
+			0.407
+		],
+		"map": true,
+		"id": "94948117797984",
+		"print": "4e9b1ab4a7360ffabda75d58fccb3d01d573f76f"
+	},
+	"palm": {
+		"triangles": 434,
+		"size": [
+			9.52,
+			11.389,
+			9.52
+		],
+		"middle": [
+			1.6,
+			5.525,
+			0
+		],
+		"map": true,
+		"id": "107725738885405",
+		"print": "dabec060dc44c3e585b95f618762cea2b4ce6034"
+	},
+	"raider_tents_glow": {
+		"triangles": 61,
+		"size": [
+			2.782,
+			4.201,
+			2.567
+		],
+		"middle": [
+			0.037,
+			2.6,
+			-3.491
+		],
+		"map": true,
+		"id": "105396055642621",
+		"print": "e3c7cabf5e7a69f64668fe705a3ac55c7b215aea"
+	},
+	"rock_towers": {
+		"triangles": 8133,
+		"size": [
+			62.031,
+			25.759,
+			57.535
+		],
+		"middle": [
+			-0.032,
+			12.12,
+			-1.078
+		],
+		"map": true,
+		"id": "132824766319945",
+		"print": "622eede3440c17fbfd3cc08231c63e8ccf58a29c"
+	},
+	"rock_towers_floor": {
+		"triangles": 146,
+		"size": [
+			66,
+			1.57,
+			64.345
+		],
+		"middle": [
+			0,
+			-0.615,
+			0
+		],
+		"map": true,
+		"id": "139925183961291",
+		"print": "2c1e63d825119483b17c4fce07d44abadf62f3dd"
+	},
+	"rock_towers_glow": {
+		"triangles": 60,
+		"size": [
+			2.661,
+			4.018,
+			2.456
+		],
+		"middle": [
+			0.035,
+			2.491,
+			-4.991
+		],
+		"map": true,
+		"id": "120848165414745",
+		"print": "262b3fa23ac93e9ea0b23164bde6943cf70d1e5a"
+	},
+	"sign_frozen_bowl_glow": {
+		"triangles": 44,
+		"size": [
+			9.512,
+			1.458,
+			0.667
+		],
+		"middle": [
+			0,
+			0.671,
+			-0.611
+		],
+		"map": true,
+		"id": "97329576016430",
+		"print": "b7774d97ffb4ccf0be721d4310656be0ac46b645"
+	},
+	"sign_frozen_bowl": {
+		"triangles": 652,
+		"size": [
+			9.106,
+			7.329,
+			1.522
+		],
+		"middle": [
+			0.045,
+			3.455,
+			-0.186
+		],
+		"map": true,
+		"id": "99010450385509",
+		"print": "8c4f70a9db2623edd2301e522b8038836c4b9864"
+	},
+	"sign_jungle_ruin": {
+		"triangles": 604,
+		"size": [
+			9.106,
+			7.329,
+			1.454
+		],
+		"middle": [
+			0.045,
+			3.455,
+			-0.102
+		],
+		"map": true,
+		"id": "124620209822491",
+		"print": "d5f499545835dd02b2825f82c5cbc92daa9bbdd8"
+	},
+	"sign_raider_tents": {
+		"triangles": 445,
+		"size": [
+			9.808,
+			7.409,
+			1.315
+		],
+		"middle": [
+			0.396,
+			3.495,
+			-0.083
+		],
+		"map": true,
+		"id": "99502262244700",
+		"print": "1f2e53182f54d2486eefaa4b32352b383e99d102"
+	},
+	"sign_log_fort": {
+		"triangles": 441,
+		"size": [
+			9.137,
+			7.329,
+			1.295
+		],
+		"middle": [
+			0.061,
+			3.455,
+			-0.073
+		],
+		"map": true,
+		"id": "99858952876953",
+		"print": "c9a5b0df2b83ddb46878724216f0186b5cc6ce22"
+	},
+	"sign_volcano_throne": {
+		"triangles": 558,
+		"size": [
+			9.106,
+			7.809,
+			1.6
+		],
+		"middle": [
+			0.045,
+			3.695,
+			0.08
+		],
+		"map": true,
+		"id": "90942547336694",
+		"print": "a6ead784e85c57f4ebff0f0d9626985b37de3d09"
+	},
+	"sign_rock_towers": {
+		"triangles": 526,
+		"size": [
+			9.369,
+			7.409,
+			1.772
+		],
+		"middle": [
+			-0.055,
+			3.416,
+			-0.298
+		],
+		"map": true,
+		"id": "72096736033394",
+		"print": "7e44ce136e87ceac73821a10b241f58462c72b73"
+	},
+	"sign_troll_tents": {
+		"triangles": 485,
+		"size": [
+			9.106,
+			7.329,
+			1.295
+		],
+		"middle": [
+			0.045,
+			3.455,
+			-0.073
+		],
+		"map": true,
+		"id": "97488139175105",
+		"print": "b2ae015ec3278c44e0c8f3bc4b47d0b2e6f93107"
+	},
+	"sign_volcano_throne_glow": {
+		"triangles": 32,
+		"size": [
+			8.504,
+			1.406,
+			0.141
+		],
+		"middle": [
+			0.05,
+			4.168,
+			-0.44
+		],
+		"map": true,
+		"id": "123126965127021",
+		"print": "b245ba84fcb0b13025dd78a4fb823d6f834824bd"
+	},
+	"snowy_pine": {
+		"triangles": 563,
+		"size": [
+			7.984,
+			13.666,
+			8.189
+		],
+		"middle": [
+			0.208,
+			6.703,
+			0
+		],
+		"map": true,
+		"id": "102303259912477",
+		"print": "8464ab55deb60bf3dca4edc1e617d5593dd0a9ed"
+	},
+	"troll_tents_floor": {
+		"triangles": 154,
+		"size": [
+			70,
+			1.57,
+			68.245
+		],
+		"middle": [
+			0,
+			-0.615,
+			0
+		],
+		"map": true,
+		"id": "93971207800831",
+		"print": "0c384e289fa2bece8db691d08f1a60ec4def8a63"
+	},
+	"tall_fir": {
+		"triangles": 515,
+		"size": [
+			6.6,
+			19.024,
+			5.716
+		],
+		"middle": [
+			0,
+			9.388,
+			0
+		],
+		"map": true,
+		"id": "110052205587701",
+		"print": "f34a12561f307d12e7c1683157c511348f5ddfd1"
+	},
+	"troll_tents": {
+		"triangles": 5195,
+		"size": [
+			63.483,
+			15.338,
+			61.112
+		],
+		"middle": [
+			-0.001,
+			7.131,
+			0.284
+		],
+		"map": true,
+		"id": "115501638003950",
+		"print": "68cd7c7d094adb78a2d7882f92700ffeb51ddc9c"
+	},
+	"volcano_throne_floor": {
+		"triangles": 2039,
+		"size": [
+			82,
+			3.578,
+			79.944
+		],
+		"middle": [
+			0,
+			-0.211,
+			0
+		],
+		"map": true,
+		"id": "73151796949629",
+		"print": "784d90e8f9db134da451d47cdc6aa1138ff09094"
+	},
+	"troll_tents_glow": {
+		"triangles": 36,
+		"size": [
+			2.713,
+			5.107,
+			2.457
+		],
+		"middle": [
+			-0.292,
+			3.147,
+			-5.323
+		],
+		"map": true,
+		"id": "94984572414622",
+		"print": "006902125824577a1e025db8d522d4821c6a94d8"
+	},
+	"volcano_throne_glow": {
+		"triangles": 387,
+		"size": [
+			66.924,
+			24.743,
+			71.848
+		],
+		"middle": [
+			-0.117,
+			12.129,
+			-1.024
+		],
+		"map": true,
+		"id": "84836736111196",
+		"print": "cb2d341db684f864ab26845b26cc7b1896cb5463"
+	},
+	"volcano_throne": {
+		"triangles": 4404,
+		"size": [
+			76.482,
+			32.242,
+			75.456
+		],
+		"middle": [
+			-0.005,
+			15.379,
+			0.572
+		],
+		"map": true,
+		"id": "77572635930941",
+		"print": "7ce08daade30b8f1db01e7df0212e3fa6de95b9d"
 	}
 }

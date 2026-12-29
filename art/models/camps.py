@@ -206,7 +206,7 @@ def raider_tents():
     t, p, w = m["Tents"], m["Props"], m["Fence"]
     tent(t, (-13.2, 0, -1.5), -68)
     tent(t, (13.4, 0, 1.0), 72, cols=("orange_l", "cream"))
-    tent(t, (-9.6, 0, 13.2), -28, 8, 8, 6.6, ("cream", "red_d"))
+    tent(t, (-10.6, 0, 12.6), -28, 8, 8, 6.6, ("cream", "red_d"))
     for i, d in enumerate(around(4.0, 25, 14)):
         if i % 9 != 8:  # gaps where stakes fell
             stake(w, polar(R_ - 0.4, d), 4.2 + 0.7 * math.sin(i * 2.3), 0.62, "wood" if i % 3 else "wood_d", lean=0.5)
@@ -436,7 +436,7 @@ def troll_tents():
     R_ = 30
     floor(m, R_, "snow", "ice_l", "ice_d")
     t, w, p = m["Tents"], m["Walls"], m["Props"]
-    for x, z, a, k in ((-17, -2, -72, 1.2), (17, -1, 72, 1.2), (-12.5, 15, -34, 1.05), (13, 15, 34, 1.05)):
+    for x, z, a, k in ((-17, -2, -72, 1.2), (17, -1, 72, 1.2), (-14.2, 14.6, -34, 1.05), (14.4, 14.6, 34, 1.05)):
         with t.at((x, 0, z), (0, a, 0), k):
             tent(t, (0, 0, 0), 0, 10.5, 10, 8.4, ("leather", "tan", "leather"), "wood_d", "bone", "brown_d")
             for s in SIDES:  # snow on the hides, fur at the hem
