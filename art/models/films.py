@@ -96,8 +96,8 @@ def kaboom(folder):
     blocks sink under it, a wave runs outward, stones fly up and the camera shakes."""
     import bosses
     m = bosses.old_kaboom()
-    W, cycles, A = 2.8, 2, 2.8          # seconds a stride, strides, seconds of roar
-    STRIDE, SWING, LOW, SINK = 3.2, 0.22, 0.95, 0.62
+    W, cycles, A = 2.45, 2, 2.8          # seconds a stride, strides, seconds of roar
+    STRIDE, SWING, LOW, SINK = 3.2, 0.22, 0.86, 0.5
     T = W * cycles
     LEGS = {"BR": (4.4, 3.6, 0.0), "FR": (4.4, -3.6, 0.25), "BL": (-4.4, 3.6, 0.5), "FL": (-4.4, -3.6, 0.75)}
     START = STRIDE * cycles / 2
@@ -175,7 +175,7 @@ def kaboom(folder):
             cam0.append(cam.location.copy())
         jolt = sum(big * ring(t - h[2], 7, 38) for h, big in hits)
         side = sum(big * ring(t - h[2], 7, 29) for h, big in hits)
-        cam.location = cam0[0] + cam.matrix_world.to_3x3() @ Vector((0.13 * side + tremble * 0.07 * math.sin(t * 57), 0.36 * jolt + tremble * 0.09 * math.sin(t * 71), 0))
+        cam.location = cam0[0] + cam.matrix_world.to_3x3() @ Vector((0.08 * side + tremble * 0.07 * math.sin(t * 57), 0.2 * jolt + tremble * 0.09 * math.sin(t * 71), 0))
 
     def legs(t):
         """Bends hip and knee so that each foot is exactly where the footfall says."""
@@ -207,12 +207,12 @@ def kaboom(folder):
         jolt = lambda late, decay=4.5, speed=11: sum(b * ring(t - h[2] - late, decay, speed) for h, b in hits)
         roll = sum(b * ring(t - h[2], 4, 9) * (1 if h[0] > 0 else -1) for h, b in hits)
         nod = jolt(0.07)
-        out = {"Shell": (-1.6 * sum(b * ring(t - h[2], 4, 9) * (1 if h[1] < body_z(h[2]) else -1) for h, b in hits), 2.0 * math.sin(p), 2.4 * math.sin(p + 0.5) - 1.8 * roll),
-               "Neck": (-9 * nod, 6 * math.sin(p - 0.4), 0), "Neck2": (-8 * jolt(0.13), 5 * math.sin(p - 0.9), 0), "Skull": (7 * jolt(0.2), -7 * math.sin(p - 1.0), 0),
-               "Jaw": (-7 * max(0.0, jolt(0.05)), 0, 0), "Brows": (-5 * jolt(0.1), 0, 0)}
+        out = {"Shell": (-0.9 * sum(b * ring(t - h[2], 4, 9) * (1 if h[1] < body_z(h[2]) else -1) for h, b in hits), 2.0 * math.sin(p), 2.4 * math.sin(p + 0.5) - 1.0 * roll),
+               "Neck": (-2.8 * nod, 5 * math.sin(p - 0.4), 0), "Neck2": (-2.2 * jolt(0.13), 4 * math.sin(p - 0.9), 0), "Skull": (1.8 * jolt(0.2), -6 * math.sin(p - 1.0), 0),
+               "Jaw": (0, 0, 0), "Brows": (-2 * jolt(0.1), 0, 0)}
         for i in range(3):
-            out[f"Tail{i + 1}"] = (-7 * jolt(0.1 + 0.08 * i), 9 * math.sin(p - 0.7 * i), 0)
-        return out, 0.34 * jolt(0, 5, 11)
+            out[f"Tail{i + 1}"] = (-4 * jolt(0.1 + 0.08 * i), 9 * math.sin(p - 0.7 * i), 0)
+        return out, 0.2 * jolt(0, 5, 11)
 
     def pose(i):
         t = i / FPS
