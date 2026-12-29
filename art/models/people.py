@@ -113,7 +113,7 @@ class Face:
 # -- the body -------------------------------------------------------------------------------
 
 HEAD = [(0.44, 0), (0.56, 0.05), (R, 0.17), (R, 1.03), (0.56, 1.15), (0.44, 1.2)]  # outline of the head; modern.py rounds it
-EDGE = 0.07  # how soft the edges of the body are; lean.py raises it
+EDGE = 0.07  # how soft the edges of the body are
 
 
 def body(m, skin="skin", shirt="blue", pants="blue_d", sleeve=None, shoes=None, head=True):

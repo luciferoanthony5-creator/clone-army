@@ -15,6 +15,15 @@ SIDE = {1: "Right", -1: "Left"}
 ROUND = [(0.0, -0.02), (0.2, -0.01), (0.38, 0.04), (0.5, 0.12), (0.575, 0.22), (people.R, 0.34), (people.R, 0.92), (0.58, 1.04), (0.5, 1.14), (0.36, 1.21), (0.18, 1.245), (0.0, 1.25)]
 
 
+# The reference body is tall and thin; ours are sturdy: short legs, broad body and limbs, big head.
+HIP, NECK, LEGS_Y, BODY_Y, WIDE, DEEP, SKULL = 2.76, 4.55, 0.78, 0.92, 1.2, 1.26, 0.94
+
+
+def sturdy(p):
+    y = p.y * LEGS_Y if p.y < HIP else HIP * LEGS_Y + (min(p.y, NECK) - HIP) * BODY_Y + max(0.0, p.y - NECK)
+    return Vector((p.x * WIDE, y, p.z * DEEP))
+
+
 def color_index(name):
     """Colour and material number the way the kit writes them: ! glows."""
     g = Geo(1)
@@ -38,7 +47,32 @@ class Avatar:
         self.all = []
         for o in self.body.values():
             self.wear(o)
-        self.pose, self.at, self.turn, self.lift = {}, (0, 0, 0), 0, 0
+        self.at, self.turn, self.tilt = (0, 0, 0), 0, None
+
+    def reshape(self):
+        """Moves joints, body and clothes to the sturdy proportions; head and held things keep their shape."""
+        back = C.to_3x3().inverted()
+        warp = lambda v: C.to_3x3() @ sturdy(back @ v)
+        for o in self.all:
+            if "anchor" in o:
+                q = Vector(o["anchor"])
+                move = C.to_3x3() @ (sturdy(q) - q)
+                for v in o.data.vertices:
+                    v.co += move
+            else:
+                for v in o.data.vertices:
+                    v.co = warp(v.co)
+            o.data.update()
+        bpy.context.view_layer.objects.active = self.arm
+        bpy.ops.object.mode_set(mode="EDIT")
+        bones = self.arm.data.edit_bones
+        for b in bones:
+            b.use_connect = False
+        for b in bones:
+            b.head, b.tail = warp(b.head.copy()), warp(b.tail.copy())
+        bpy.ops.object.mode_set(mode="OBJECT")
+        a, b = (back @ self.arm.data.bones[n].head_local for n in ("RightUpperArm", "RightHand"))
+        self.tilt = math.degrees(math.atan2(b.x - a.x, a.y - b.y))
 
     def wear(self, o):
         o.parent = self.arm
@@ -88,9 +122,11 @@ class Avatar:
         so.thickness, so.offset = thick, -1
         return self.wear(o)
 
-    def rigid(self, bone, g):
-        """A hard piece that follows one joint; drawn on the resting body."""
+    def rigid(self, bone, g, anchor=None):
+        """A hard piece that follows one joint; drawn on the resting body. With an anchor it keeps its shape."""
         o = build("piece", g, Matrix.Identity(4))
+        if anchor:
+            o["anchor"] = anchor
         o.data.set_sharp_from_angle(angle=math.radians(52))  # rounder than the block models
         o.vertex_groups.new(name=bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
         return self.wear(o)
@@ -148,14 +184,14 @@ class Avatar:
         old, people.HEAD = people.HEAD, ROUND
         m = maker()
         people.HEAD = old
-        g, k = m["Head"], 0.84
+        g, k = m["Head"], SKULL
 
         def shape(v):
             t = v.y - 4
             jaw = max(0.0, min(1.0, (0.62 - t) / 0.62)) ** 1.4
             return Vector((v.x * k * (1 - 0.24 * jaw), 4.58 + t * k * 1.04, (v.z * (1 - 0.10 * jaw)) * k - 0.02))
         g.v = [shape(v) for v in g.v]
-        return self.rigid("Head", g)
+        return self.rigid("Head", g, (0, NECK, 0))
 
     # -- moving
     def bend(self, bone, m3):
@@ -166,6 +202,8 @@ class Avatar:
         pb.rotation_quaternion = (rest.inverted() @ c3 @ m3 @ c3.inverted() @ rest).to_quaternion()
 
     def set(self, pose, fists=(), hop=0.0):
+        if self.tilt is None:
+            self.reshape()
         r = lambda q, k=1.0: mat4((0, 0, 0), tuple(a * k for a in q)).to_3x3()
         get = lambda n: pose.get(n, (0, 0, 0))
         for b, k in (("UpperTorso", 0.4), ("Spine", 0.35), ("Chest", 0.25)):
@@ -174,7 +212,7 @@ class Avatar:
         self.bend("Head", r(get("Head")))
         for s, side in SIDE.items():
             q = side[0]
-            down = r((0, 0, -s * (TILT - 6)))
+            down = r((0, 0, -s * (self.tilt - 7)))
             self.bend(side + "UpperArm", r(get(q + "Arm")) @ down)
             self.bend(side + "LowerArm", down.inverted() @ r(get(q + "Fore")) @ down)
             self.bend(side + "Hand", down.inverted() @ r(get(q + "Hand")) @ down)
@@ -331,7 +369,7 @@ def knight():
     g = Geo(7)
     with grip(g, 1):
         sword(g)
-    a.rigid("RightHand", g)
+    a.rigid("RightHand", g, (1.325, 2.70, -0.01))
     g = Geo(8)
     with shoulder(g, -1, 0.80, 0.2):  # strapped to the forearm, facing out and forward
         with g.at((0, 0.05, -0.06), (0, 52, 0), 0.72):
@@ -340,7 +378,7 @@ def knight():
             g.box((0, 0.02, -0.17), (0.2, 2.02, 0.08), "white", bevel=0.02)
             g.box((0, 0.42, -0.17), (1.62, 0.2, 0.08), "white", bevel=0.02)
             g.cyl((0, 0.42, -0.22), 0.27, 0.16, "gold", (90, 0, 0), 16)
-    a.rigid("LeftLowerArm", g)
+    a.rigid("LeftLowerArm", g, (-1.134, 3.228, 0.04))
     return a
 
 
@@ -382,7 +420,7 @@ def raider():
     g = Geo(7)
     with grip(g, 1):
         cutlass(g)
-    a.rigid("RightHand", g)
+    a.rigid("RightHand", g, (1.325, 2.70, -0.01))
     return a
 
 
@@ -416,7 +454,7 @@ def dark_knight():
             g.f += [[base + i - v0 for i in f] for f in src.f[f0:f1]]
             g.c += src.c[f0:f1]
             g.m += src.m[f0:f1]
-    a.rigid("RightHand", g)
+    a.rigid("RightHand", g, (1.325, 2.70, -0.01))
     return a
 
 
@@ -442,7 +480,7 @@ def stand():
 
 
 def running(folder, part):
-    N, FAR, w = 36, 8.4, 2.1
+    N, FAR, w = 36, 6.8, 1.7
     from films import run
     gap, turn = 4.9, -48
     ms, lanes, slabs = [f() for f in ALL], [], []
@@ -454,14 +492,14 @@ def running(folder, part):
         g.box((0, -0.55, 0), (3.0, 0.5, 8.6), "dark", bevel=0.12)
         ob = build("lane", g, world)
         fit += [v.co.copy() for v in ob.data.vertices] + [C @ (world @ Vector((0, 6.2, 0)))]
-        for k in range(6):
+        for k in range(8):
             g = Geo(k)
             g.box((0, -0.17, 0), (2.7, 0.34, w - 0.08), "grass" if k % 2 else "green_l", bevel=0.06)
             lanes.append((build("turf", g, Matrix.Identity(4)), world, k))
 
     def pose(i):
         for ob, world, k in lanes:
-            z = (k * w + FAR * i / N) % (6 * w) - 3 * w
+            z = (k * w + FAR * i / N) % (8 * w) - 4 * w
             inside = min(1.0, (4.2 - abs(z)) / (w * 0.5))
             ob.matrix_world = C @ world @ mat4((0, 0, z), (0, 0, 0), (1.0, 1.0, inside) if inside > 0.01 else (1e-3, 1e-3, 1e-3)) @ C.inverted()
         for k, a in enumerate(ms):

@@ -260,41 +260,145 @@ def run(p, armed=("R",), shield=False, heavy=1.0):
     return out
 
 
-def runners(folder):
-    """One stride that repeats: the picture count is exactly one run cycle at 60 a second."""
-    import classes, enemies, clones
-    from lean import slim
-    pick = [(classes.knight, True), (classes.forest_hood, False), (enemies.raider_sword, False), (enemies.troll_sword, False), (enemies.dark_sword, False), (clones.ALL[4], False)]
-    ms, N, FAR = [slim(f) for f, _ in pick], 36, 7.6
-    gap, turn = 6.0, -48
-    lanes, slabs = [], []
-    for i, m in enumerate(ms):
-        world = mat4((-(i + 0.5) * gap, 0, 0), (0, turn, 0))
-        g = Geo(3)
-        g.box((0, -0.55, 0), (3.5, 0.5, 9.0), "dark", bevel=0.12)
-        slabs.append(build("lane", g, world))
-        for k in range(6):
-            g = Geo(k)
-            g.box((0, -0.17, 0), (3.2, 0.34, FAR / 4 - 0.08), "grass" if k % 2 else "green_l", bevel=0.06)
-            lanes.append((build("turf", g, Matrix.Identity(4)), world, k))
+def room(points):
+    me = bpy.data.meshes.new("room")
+    me.from_pydata([tuple(C @ Vector(q)) for q in points], [], [])
+    return bpy.data.objects.new("room", me)
+
+
+def gloop(folder):
+    """King Gloop gathers himself, hops, splats and wobbles. The jelly bends point by point: a wave
+    runs up through him, the clones inside drift, and the crown jumps and settles last."""
+    import bosses
+    m = bosses.king_gloop()
+    N, FPS = 114, 30
+    UP, DOWN = 0.62, 1.12  # seconds: leaves the ground, lands
+    rest = {}
+    wob = lambda q, speed=13.5, decay=1.7: math.exp(-decay * q) * math.sin(speed * q) if q > 0 else 0.0
+
+    def tall(t):
+        """His height, 1 at rest."""
+        k = 1 - 0.24 * ease(t / 0.45) * (1 - ease((t - 0.47) / 0.15)) + 0.2 * ease((t - 0.47) / 0.15) * (1 - ease((t - 0.8) / 0.32))
+        return k - 0.34 * wob(t - DOWN)
 
     def pose(i):
-        for ob, world, k in lanes:  # the ground runs backwards under them
-            w = FAR / 4
-            z = (k * w + FAR * i / N) % (6 * w) - 3 * w
-            inside = max(1e-3, min(1.0, (4.4 - abs(z)) / (w * 0.5)))
-            ob.matrix_world = C @ world @ mat4((0, 0, z), (0, 0, 0), (1.0, 1.0, inside) if inside > 0.01 else (1e-3, 1e-3, 1e-3)) @ C.inverted()
-        for k, (m, (_, shield)) in enumerate(zip(ms, pick)):
-            p = TAU * (i / N + (0, 0.42, 0.15, 0.7, 0.3, 0.85)[k])
-            m.pose = run(p, () if k == 5 else ("R", "L") if k == 1 else ("R",), shield)
-            m.plant()
-            m.lift += 0.34 * max(0.0, math.cos(2 * p + 0.5)) ** 1.5  # both feet off the ground
-            m.repose()
-    pose_all = range(N)
-    for m in ms:
-        m.pose = run(0.6)
-        m.plant()
-    sheet("film", ms, spacing=gap, size=(1920, 800), plinth=False, floor=-0.8, turn=turn, label=0, extra=slabs, film=(pose_all[PART], folder, pose))
+        t = i / FPS
+        T = N / FPS
+        fade = 1 - ease((t - (T - 0.5)) / 0.5)  # the last wobble dies away so that the film repeats
+        u = (t - UP) / (DOWN - UP)
+        hop = 3.4 * 4 * u * (1 - u) if 0 < u < 1 else 0.0
+        size = lambda q: 1 + (tall(q) - 1) * fade
+        crown = 1.5 * abs(wob(t - DOWN - 0.1, 9, 3.2)) * fade
+        breath = 2 * math.pi * t / T
+        if not rest:
+            for ob, piece, world, back in m.built:
+                inv = (C @ world).inverted()
+                rest[ob.name] = [inv @ v.co for v in ob.data.vertices]
+                if piece == "Skin":  # lift the layers of the face apart, so that none sinks in when he bends
+                    rest[ob.name] = [Vector((p.x, p.y, -4.72 + (p.z + 4.72) * 5)) if -4.95 < p.z < -4.721 and p.y < 9.2 else p for p in rest[ob.name]]
+        for ob, piece, world, back in m.built:
+            place, out = C @ world, []
+            for p in rest[ob.name]:
+                if piece == "Puddle":
+                    k = 1 + 0.16 * (wob(t - DOWN, 9, 3) * fade) - 0.10 * (0 < u < 1) * math.sin(math.pi * u)
+                    out.extend(place @ Vector((p.x * k, p.y, p.z * k)))
+                    continue
+                h = max(0.0, min(1.2, p.y / 10))
+                k = size(t - 0.09 * h)
+                wide = 1 / math.sqrt(k)
+                belly = 1 + (0.10 * wob(t - DOWN - 0.05, 17, 3) * fade + 0.012 * math.sin(2 * breath)) * math.sin(math.pi * min(1, h))
+                x, z = p.x * wide * belly, p.z * wide * belly
+                y = p.y * k
+                x += h * h * (0.55 * wob(t - DOWN - 0.12 * h, 9, 1.2) * fade * 2.3 + 0.22 * math.sin(breath))
+                z += h * -1.0 * wob(t - DOWN - 0.08, 7.5, 1.5) * fade
+                if piece[:3] == "Arm":  # flung up in the air, slapped down on landing
+                    r = max(0.0, abs(p.x) - 4.4) / 3.5
+                    y += r * (1.9 * math.sin(math.pi * u) if 0 < u < 1 else 0) - r * 1.3 * wob(t - DOWN - 0.06, 11, 2.8) * fade + r * 0.25 * math.sin(breath + (p.x > 0) * 2)
+                if piece == "Swallowed":
+                    y += 0.16 * math.sin(breath + p.x) - 0.5 * wob(t - DOWN - 0.16, 8, 2.4) * fade
+                if piece == "Crown":
+                    y += crown
+                out.extend(place @ Vector((x, max(y, 0.05) + hop, z)))
+            ob.data.vertices.foreach_set("co", out)
+            ob.data.update()
+        cam = bpy.context.scene.camera
+        still = rest.setdefault("cam", cam.location.copy())
+        cam.location = still + Vector((0, 0, 0.3 * wob(t - DOWN, 38, 7)))
+    sheet("film", [m], spacing=[19.2], size=(1280, 1000), ground="green", wide=9.6, turn=-14, label=0, view=(0.1, 0.24, 1), extra=[room([(-9.6, 21.5, 0)])], film=(range(N)[PART], folder, pose))
+
+
+def bonejaw(folder):
+    """Bonejaw stomps on a moving stone path: each foot is lifted high and dropped, the slabs dip
+    under it, and the long arms swing a beat behind the shoulders."""
+    import bosses
+    m = bosses.bonejaw()
+    N, FAR, STANCE, w = 96, 5.0, 0.6, 2.5
+    A, turn = FAR * STANCE / 2, -34
+    world = mat4((-9.0, 0, 0), (0, turn, 0))
+    under = Geo(3)
+    under.box((0, -1.35, 0), (13.4, 0.7, 15.6), "dark", bevel=0.12)
+    under.box((0, -0.95, 0), (12.9, 0.15, 15.0), "!lava", bevel=0)
+    slab = build("under", under, world)
+    tiles = []
+    for i in range(5):
+        for k in range(8):
+            g = Geo(i * 9 + k % 2)
+            g.box((0, -0.4, 0), (w - 0.1, 0.8, w - 0.1), ("stone_d", "basalt_l", "grey", "stone_d")[(i + 2 * (k % 2)) % 4], bevel=0.09)
+            tiles.append((build("tile", g, Matrix.Identity(4)), (i - 2) * w, k))
+    hit = lambda q, decay=6.0, speed=24.0: math.exp(-decay * q) * math.sin(speed * q)
+    cam0 = []
+
+    def pose(i):
+        c = i / N
+        sec = N / FPS
+        feet = {}
+        for s, off in (("R", 0.0), ("L", 0.5)):
+            q = (c + off) % 1  # 0 is the moment this foot lands
+            if q < STANCE:
+                feet[s] = (-A + FAR * q, 0.0, q)
+            else:
+                u = (q - STANCE) / (1 - STANCE)
+                feet[s] = (A - 2 * A * ease(u / 0.8), 1.75 * math.sin(math.pi * u ** 1.5), q)
+        jolt = lambda late=0.0, decay=5.0, speed=15.0: sum(hit(((c + o - late) % 1) * sec, decay, speed) for o in (0.0, 0.5))
+        side = math.cos(2 * math.pi * (c - 0.27))  # +1 while the right foot carries him
+        p = 2 * math.pi * c
+        dip = 0.32 * jolt()
+        m.shift = {"Hips": (0.55 * side, -0.42 - dip, 0)}
+        m.pose = {"Hips": (0, 7 * math.cos(p), -3 * side), "Body": (-9 - 4 * jolt(0.03), -15 * math.cos(p - 0.2), 6 * side),
+                  "Skull": (7 + 5 * jolt(0.07), 9 * math.cos(p - 0.3), -3 * side), "Jaw": (-9 - 11 * jolt(0.08, 4, 12), 0, 0)}
+        for s, k, a in (("R", 1, 0.0), ("L", -1, math.pi)):  # an arm goes forward with the opposite foot
+            m.pose["Arm" + s] = (6 - 27 * math.cos(p - 0.45 + a), 0, k * (7 + 3 * jolt(0.05)))
+            m.pose["Fore" + s] = (22 - 15 * math.cos(p - 0.95 + a), 0, 0)
+        back = m.joint("Hips").inverted()
+        press = lambda q: 0.3 * (1 - math.exp(-16 * q * sec) * math.cos(20 * q * sec)) * (1 - ease((q - STANCE) / 0.15))
+        for s, k in (("R", 1), ("L", -1)):
+            z, y, q = feet[s]
+            low = press(q) if q < STANCE + 0.15 else 0.0
+            v = back @ Vector((k * 2.1, 0.9 + (y if q >= STANCE else -low), z + 0.3))
+            dy, dz = v.y - 4.4, v.z - 0.3
+            D = max(0.8, min(3.49, math.hypot(dy, dz)))
+            al = math.acos(max(-1, min(1, (1.9 ** 2 + D * D - 1.6 ** 2) / (3.8 * D))))
+            be = math.acos(max(-1, min(1, (1.6 ** 2 + D * D - 1.9 ** 2) / (3.2 * D))))
+            hip, knee = math.degrees(math.atan2(-dz, -dy) + al), -math.degrees(al + be)
+            m.pose["Leg" + s], m.pose["Shin" + s] = (hip, 0, 0), (knee, 0, 0)
+            m.pose["Foot" + s] = (-hip - knee, 0, 0)
+        m.repose()
+        for ob, x, k in tiles:
+            z = (k * w + FAR * c) % (8 * w) - 4 * w
+            y = 0.0
+            for s, kx in (("R", 2.1), ("L", -2.1)):
+                fz, _, q = feet[s]
+                r = math.hypot(x - kx, z - (fz if q < STANCE else A + FAR * (q - STANCE)) + 0.5)
+                if q < STANCE + 0.15:
+                    y -= press(q) * max(0.0, min(1.0, (2.9 - r) / 1.2))
+                y += 0.3 * math.exp(-r / 5) * hit(q * sec, 6, 20) * min(1.0, r / 2.5)
+            inside = min(1.0, (7.6 - abs(z)) / (w * 0.5))
+            ob.matrix_world = C @ world @ mat4((x, y, z), (0, 0, 0), (1.0, 1.0, inside) if inside > 0.01 else (1e-3, 1e-3, 1e-3)) @ C.inverted()
+        cam = bpy.context.scene.camera
+        if not cam0:
+            cam0.append(cam.location.copy())
+        cam.location = cam0[0] + Vector((0, 0, 0.14 * jolt(0, 7, 36)))
+    sheet("film", [m], spacing=18.0, size=(1280, 1000), plinth=False, floor=-1.7, turn=turn, label=0, view=(0.1, 0.26, 1), extra=[slab, room([(-9, 17.6, 0)])], film=(range(N)[PART], folder, pose))
 
 
 if __name__ == "__main__":
@@ -302,5 +406,5 @@ if __name__ == "__main__":
     PART = slice(*(int(k) if k else None for k in first[0].split(":"))) if first else slice(None)
     os.makedirs(folder, exist_ok=True)
     reset()
-    films = {"old-kaboom": kaboom, "run": runners}
+    films = {"old-kaboom": kaboom, "king-gloop": gloop, "bonejaw": bonejaw}
     films[what](folder) if what in films else people(what, folder)
