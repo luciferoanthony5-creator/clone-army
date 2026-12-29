@@ -6,7 +6,7 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 | Folder | What is in it |
 | --- | --- |
 | `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Powers` (styles, moves, finishing moves), `Layout` (the map, written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
-| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (materials, colours and light of the map),  `Data` (saves), `Tests` |
+| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (materials, colours and light of the map), `Sculpt` (puts the models of camps, plants and shops on it),  `Data` (saves), `Tests` |
 | `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves in an attack), `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
 | `art` | Blender scripts for the design sheets and home scene, and the UI mockups (`ui/shots.js`); all draw into `options/` |
 | `scripts` | Studio tools |
@@ -18,7 +18,7 @@ Studio that has it open.
 
     node scripts/studio-sync.js                 send the code to the open place (Edit mode)
     node scripts/upload-image.js art/ui/icons.png "UI icons"   upload the icons; the id goes in Theme.luau (same for patterns.py and shapes.js)
-    python scripts/layout.py                    plan the map into src/shared/Layout.luau and options/map/outline.png, then --rebuild-map --dress --look
+    python scripts/layout.py                    plan the map into src/shared/Layout.luau and options/map/outline.png, then --rebuild-map --dress --docks --look --sculpt
     node scripts/steps.js play "wait 6000" "shot hud"   many Studio steps over one connection; also phones: "device iphone_7"
     node scripts/import-models.js               upload the home models that art/export.py wrote
     node scripts/import-models.js beasts        upload the bosses that art/beasts.py wrote (uploaded now: 78888427673621)
@@ -36,7 +36,7 @@ Studio that has it open.
 
 `studio-sync.js` refuses any place that is not marked as Clone Army. `--new-place` sets up an empty
 place; `--rebuild-map` replaces the map and the terrain, including edits made in Studio;
-follow it with `--dress --look`.
+follow it with `--dress --docks --look --sculpt` in the same call.
 
 In a test version, **B** opens the sound board: four choices for every sound and song.
 `art/gear.py` draws the weapon and stand designs into `options/`.

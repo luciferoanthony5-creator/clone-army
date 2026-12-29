@@ -7,7 +7,7 @@ Roblox.
 computer or console). A screenshot or a short video helps a lot. "This was boring" and "I didn't know what to do" are
 useful answers too.
 
-This list is for the next version, with the new characters, boats, docks, camps, plants and shops. It is not published yet (2026-12-28).
+This list is for the version published on 2026-12-29, with the new characters, boats, docks, camps, plants and shops.
 
 ## 1. First ten minutes (alone, with a new save, about 10 minutes)
 
