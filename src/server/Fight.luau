@@ -76,7 +76,14 @@ local function ready(fight: State, name: string, wait: number): boolean
 	return true
 end
 
-local function strike(player: Player, units: { Army.Unit }, damage: number, push: Vector3 | number)
+-- heavy: the enemies it hits stop for a blink on the player's screen.
+local function strike(
+	player: Player,
+	units: { Army.Unit },
+	damage: number,
+	push: Vector3 | number,
+	heavy: boolean?
+)
 	local hits = {}
 	local leader = Army.leaders[player]
 	for _, unit in units do
@@ -93,7 +100,7 @@ local function strike(player: Player, units: { Army.Unit }, damage: number, push
 		Army.hurt(unit, damage, player)
 	end
 	if #hits > 0 then
-		Wire.get("Fx"):FireClient(player, "Hits", hits)
+		Wire.get("Fx"):FireClient(player, "Hits", hits, heavy)
 	end
 	return #hits > 0
 end
@@ -222,7 +229,9 @@ function Fight.move(
 					return Army.distance(ox, oz, way.X * on, way.Z * on) <= radius + extra
 				end)
 				local mult = if prey then move.mult else move.mult * 3
-				if strike(player, units, damageOf(profile, fight, mult), 0.2) and not gained then
+				if
+					strike(player, units, damageOf(profile, fight, mult), 0.2, true) and not gained
+				then
 					gained = true
 					gain(profile, fight, Powers.Gain.move)
 				end
@@ -244,7 +253,7 @@ function Fight.move(
 				return Army.distance(x, z, at.X, at.Z) <= radius + extra
 			end)
 			if
-				strike(player, units, damageOf(profile, fight, move.mult), move.push or 0.6)
+				strike(player, units, damageOf(profile, fight, move.mult), move.push or 0.6, true)
 				and not gained
 			then
 				gained = true

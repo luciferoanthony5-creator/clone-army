@@ -97,6 +97,8 @@ local function freeze()
 	end)
 end
 
+Show.freeze = freeze
+
 -- The camera ----------------------------------------------------------------------------------
 
 type Shot = { till: number, from: CFrame, to: CFrame, view: number? }

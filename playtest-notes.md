@@ -55,5 +55,11 @@ Green land with homes and shops in the west, level 1 camps to the east, then mou
 - [x] The town counter sells all three upgrades (the goods stood too close together).
 - [ ] The owner's look at it in the game. The boss places, shops and boat are plain blocks until the models come.
 
+### Feel (reel tips 7 to 12, sent by the owner through clone2, 2026-12-28)
+- [x] Hitstop: enemies hit by a heavy move freeze for a blink (0.08 s). Bosses do not. Off for players who asked for less motion.
+- [x] Impact flash: once when a boss falls, as in the finishing moves.
+- [x] Shake, bloom and colour correction were there already. Clashing blades by raycast: left out, too costly with whole armies.
+- [ ] The owner's feel of it.
+
 ## Not tested yet
 Bosses, carrying a cage home, home upgrades, volume sliders, phone, gamepad.

@@ -1,5 +1,6 @@
 --!strict
 -- Input, the guide arrow, and the reactions (sound, shake, numbers) to what the server reports.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -447,7 +448,7 @@ local function onGround(root: BasePart, target: Vector3): Vector3
 end
 
 -- Reactions -------------------------------------------------------------------------------
-local FX: { [string]: (any) -> () } = {
+local FX: { [string]: (any, any?) -> () } = {
 	Say = function(line)
 		Hud.say(line)
 	end,
@@ -524,8 +525,11 @@ local FX: { [string]: (any) -> () } = {
 		Hud.say((Config.Upgrades :: any)[name].name .. "!", GREEN)
 		Sounds.play("Upgraded")
 	end,
-	Hits = function(hits)
+	Hits = function(hits, heavy)
 		shake = math.max(shake, 0.18)
+		if heavy and not GuiService.ReducedMotionEnabled then
+			Units.freeze(hits)
+		end
 		Sounds.play(if style == "Giant" then "HitPunch" else "Hit")
 		for _, hit in hits do
 			Hud.pop(
@@ -556,6 +560,9 @@ local FX: { [string]: (any) -> () } = {
 		Sounds.play("Coins", nil, 0.15)
 		if data.boss then
 			shake = 1.2
+			if not filming then -- a finishing move has its own
+				Show.freeze()
+			end
 		end
 	end,
 	Hurt = function()
@@ -606,9 +613,9 @@ local FX: { [string]: (any) -> () } = {
 	end,
 }
 
-Wire.get("Fx").OnClientEvent:Connect(function(name: string, data: any)
+Wire.get("Fx").OnClientEvent:Connect(function(name: string, data: any, more: any?)
 	if FX[name] then
-		FX[name](data)
+		FX[name](data, more)
 	end
 end)
 

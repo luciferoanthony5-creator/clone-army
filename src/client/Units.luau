@@ -41,6 +41,7 @@ type View = {
 	aboard: boolean?, -- on the deck of its owner's boat
 	height: number?, -- of that spot
 	deck: Vector3?, -- where on it, seen from the middle of the deck
+	still: number?, -- frozen by a heavy hit until then
 	hop: { from: number, height: number }?, -- thrown up a little by something heavy
 }
 
@@ -1009,15 +1010,35 @@ local function ride(dt: number)
 	end
 end
 
+-- The guards at these spots stop for a blink, so a heavy hit feels heavy. Bosses do not.
+function Units.freeze(hits: { any })
+	local now = os.clock()
+	for _, view in views do
+		if view.info.owner == 0 and not view.beast and now > (view.still or 0) + 0.25 then
+			for _, hit in hits do
+				if math.abs(hit.x - view.x) < 5 and math.abs(hit.z - view.z) < 5 then
+					view.still, view.flash = now + 0.08, 1
+					break
+				end
+			end
+		end
+	end
+end
+
 local function step(dt: number)
 	ride(dt)
 	local parts, frames, made = {}, {}, 0
 	local camera = workspace.CurrentCamera
 	local eye = camera.CFrame.Position
 	for _, view in views do
+		local pass = dt
+		if view.still and os.clock() < view.still then -- hit hard: stands frozen for a blink
+			pass = 0
+			view.struck += dt
+		end
 		local dx, dz = view.toX - view.x, view.toZ - view.z
 		local far = math.sqrt(dx * dx + dz * dz)
-		local blend = if far > 30 then 1 else math.min(1, dt * 11)
+		local blend = if far > 30 then 1 else math.min(1, pass * 11)
 		local way = view.way
 		if way and os.clock() > way.from then
 			local share = math.min(1, (os.clock() - way.from) / way.seconds)
@@ -1046,23 +1067,23 @@ local function step(dt: number)
 				model.Parent = if near then folder else nil
 			end
 			if near then
-				local pace = if dt > 0 then far * blend / dt else 0
-				view.pace += (math.min(pace, 40) - view.pace) * math.min(1, dt * 8)
+				local pace = if pass > 0 then far * blend / pass else 0
+				view.pace += (math.min(pace, 40) - view.pace) * math.min(1, pass * 8)
 				if view.pace > 2 and view.swing < 0.3 and not view.way then
 					local want = math.atan2(-dx, -dz)
 					local turn = (want - view.angle + math.pi) % (math.pi * 2) - math.pi
-					view.angle += turn * math.min(1, dt * 10)
+					view.angle += turn * math.min(1, pass * 10)
 				elseif view.info.working then
 					view.angle = (view.info.turn or 0) - math.pi / 2
 				end
-				view.phase += dt * math.max(view.pace * 0.62, if view.info.working then 7 else 0)
-				view.swing = math.max(0, view.swing - dt * 3.4)
-				view.flash = math.max(0, view.flash - dt * 6)
+				view.phase += pass * math.max(view.pace * 0.62, if view.info.working then 7 else 0)
+				view.swing = math.max(0, view.swing - pass * 3.4)
+				view.flash = math.max(0, view.flash - pass * 6)
 				if view.beast then
 					Beasts.pose(
 						view.beast,
 						CFrame.new(Ground.point(view.x, view.z)) * CFrame.Angles(0, view.angle, 0),
-						dt,
+						pass,
 						view.swing,
 						view.flash,
 						parts,
