@@ -1,11 +1,11 @@
 """Characters on Roblox's new kind of avatar: shaped limbs, a bending spine, hands with five fingers.
 avatar.blend is Roblox's own reference body (Mannequin, create.roblox.com/docs/avatar/resources) with
 its real joint names, scaled to our size. Clothes are cut from the body itself, so they bend with it.
-Run: blender --background --factory-startup --python art/models/modern.py -- stand | hands | classes | run <folder> | run-classes <folder> [pictures]"""
+Run: blender --background --factory-startup --python art/models/modern.py -- stand | hands | classes | raiders | dark-knights | clones | run <folder> | run-<group> <folder> [pictures]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-import people, classes, enemies
+import people, classes, enemies, clones
 from people import SIDES, sword, cutlass, heater, grow, mirror
 
 HERE_BLEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatar.blend")
@@ -425,24 +425,30 @@ def raider():
     return a
 
 
-def dark_knight():
-    a = Avatar("Dark Knight", 1.06)
-    armour(a, "night_l", "purple", "night", "ink", "steel_d")
-    a.head(enemies.dark_sword)
+def dark_trim(a, w=0.39, tiers=3, spikes=(0,), cape="purple_d"):
+    """Emblem, shoulder and thigh plates and torn cloak of every Dark Knight."""
     g = Geo(2)
     g.prism((0, 3.96, -0.45), mirror([(0, 0.34), (0.3, 0.26), (0.2, -0.1), (0, -0.4)]), 0.08, "ink", (4, 0, 0), 0.025)
     g.prism((0, 4.0, -0.51), mirror([(0, 0.2), (0.075, 0), (0, -0.22)]), 0.05, "!crimson", (4, 0, 0), 0.0)
     a.rigid("Chest", g)
     for s, side in SIDE.items():
         g = Geo(5)
-        plate(g, s, "night_l", "purple", 0.39, 3)
+        plate(g, s, "night_l", "purple", w, tiers)
         with shoulder(g, s, 0, 0):
-            g.crystal((0, 0.3, 0.02), (s * 0.06, 0.86, 0.02), 0.1, "steel_d", 8, 0.2)
+            for z in spikes:
+                g.crystal((0, 0.3, 0.02 + z), (s * 0.06, 0.86 - abs(z), 0.02 + z * 1.4), 0.1, "steel_d", 8, 0.2)
         a.rigid(side + "UpperArm", g)
         g = Geo(5)
         g.prism((s * 0.47, 2.62, -0.22), [(-0.18, 0.24), (0.18, 0.24), (0.2, -0.2), (0, -0.36), (-0.18, -0.2)], 0.07, "night_l", (4, s * -36, 0), 0.025)
         a.rigid(side + "UpperLeg", g)
-    cloak(a, "purple_d", "purple", 2.0, True)
+    cloak(a, cape, "purple", 2.0, True)
+
+
+def dark_knight():
+    a = Avatar("Dark Knight", 1.06)
+    armour(a, "night_l", "purple", "night", "ink", "steel_d")
+    a.head(enemies.dark_sword)
+    dark_trim(a)
     m = enemies.dark_sword()  # borrow the sword as it is
     m.rig()
     src, g = m["RFore"], Geo(9)
@@ -472,6 +478,7 @@ def gear(maker):
     mod.body = body
     m = maker()
     mod.body = old
+    m.bare = getattr(m, "bare", {})
     return m
 
 
@@ -495,12 +502,14 @@ def collect(parts, fn):
     return g
 
 
-def suit(a, m, keep=lambda v: True, wide=0.5, deep=0.8):
+def suit(a, m, keep=lambda v: True, wide=0.5, deep=0.8, stiff=False):
     """The torso gear: hangs on the chest, bends at the waist, and a skirt follows the legs."""
     def fit(p):
         y = 2.85 + (p.y - 2) * (0.785 if p.y > 2 else 1.4)
         return Vector((p.x * wide, y, -0.065 + p.z * deep))
     o = a.rigid("Chest", collect([q for q in shapes(m, "Torso") if keep(q[0])], fit))
+    if stiff:
+        return o
     hips = a.split(o, "LowerTorso", lambda v: (3.75 - v.y) / 0.7)
     for s, side in SIDE.items():
         leg = o.vertex_groups.new(name=side + "UpperLeg")
@@ -638,19 +647,212 @@ def crystal_sage():
     return a
 
 
+size = lambda v, k: max(q[k] for q in v) - min(q[k] for q in v)
+middle = lambda v, k: sum(q[k] for q in v) / len(v)
+
+
+def leggings(a, m, keep=lambda v: True, k=0.44):
+    """The leg gear, bending at knee and ankle."""
+    for s, side in SIDE.items():
+        g = collect([q for q in shapes(m, side[0] + "Leg") if keep(q[0])], lambda p: Vector((s * 0.33 + (p.x - s * 0.5) * k, 0.02 + p.y * 1.34, -0.05 + p.z * (k + 0.03))))
+        if g.f:
+            o = a.split(a.rigid(side + "LowerLeg", g), side + "UpperLeg", lambda v: (v.y - 1.5) / 0.15)
+            shin, foot = o.vertex_groups[0], o.vertex_groups.new(name=side + "Foot")
+            for v in o.data.vertices:
+                if v.co.z < 0.42:
+                    shin.remove([v.index])
+                    foot.add([v.index], 1.0, "REPLACE")
+
+
+def puff(a, k=0.05):
+    """Fuller limbs and body for characters without thick clothes."""
+    for part, o in a.body.items():
+        if part[-4:] not in ("Hand", "Foot"):
+            for v, n in [(v, v.normal.copy()) for v in o.data.vertices]:
+                v.co += n * k * (0.6 if "Torso" in part else 1)
+
+
+def band(a, limb, color, t0, t1, out=0.05):
+    """A ring round both arms (t from shoulder 0 to wrist 1) or both legs (heights)."""
+    for s, side in SIDE.items():
+        a.shell(side + limb, color, out, along(s, t0, t1) if "Arm" in limb else [above(t0), below(t1)], 0.05)
+
+
+def dress(a, skin, shirt, pants, sleeve, hands=None):
+    a.paint(shirt, "UpperTorso")
+    a.paint(pants, "LowerTorso", *LEGS)
+    a.paint(sleeve, *ARMS)
+    a.paint(hands or skin, *HANDS)
+    a.paint(skin, *FEET)
+    a.joints(sleeve, pants)
+
+
+BOWMAN = dict(LArm=(38, 0, -16), LFore=(34, 0, 0), RArm=(-4, 0, 12), RFore=(40, 0, 0))
+
+
+def bow_and_arrow(a, *look, head="steel_l", fletch="red", **more):
+    a.fists = (1, -1)
+    g = Geo(4)
+    people.bow(g, *look, **more)
+    carry(a, g, -1, "LeftHand", FIST(-1), (0, 0, 0), (0, -58, 0), 0.60)
+    g = Geo(4)
+    people.arrow(g, (0, -1.0, 0), (0, 1.5, 0), head=head, fletch=fletch)
+    carry(a, g, 1, "RightHand", FIST(1), (0, 0, 0), (-62, 24, 0), 0.52)
+
+
+def raider_archer():
+    a, m = Avatar("Raider Archer"), gear(enemies.raider_archer)
+    a.ready = dict(READY, **BOWMAN)
+    dress(a, "skin_brown", "leather_d", "brown", "tan")
+    a.head(enemies.raider_archer)
+    suit(a, m, wide=0.5, deep=0.78)
+    for s, side in SIDE.items():
+        a.shell(side + "LowerArm", "leather", 0.05, along(s, 0.60, 0.95))
+        a.shell(side + "LowerArm", "red", 0.065, along(s, 0.60, 0.66))
+        a.shell(side + "LowerArm", "red", 0.065, along(s, 0.89, 0.95))
+    high_boots(a, "leather", "tan", 1.2)
+    bow_and_arrow(a, "wood_d", "red", grip="tan", fletch="orange_l")
+    return a
+
+
+def raider_tank():
+    a, m = Avatar("Raider Tank", 1.18), gear(enemies.raider_tank)
+    a.ready = dict(READY, RArm=(2, 0, 34), RFore=(50, 0, 0), LArm=(14, 0, -24), LFore=(56, 0, 0))
+    a.fists = (1, -1)
+    dress(a, "skin_tan", "red_d", "brown_d", "red")
+    a.head(enemies.raider_tank)
+    suit(a, m, wide=0.6, deep=0.55, stiff=True)
+    wheel = lambda v: middle(v, 2) < -0.8
+    sleeves(a, m, lambda v: not wheel(v) and max(q[1] for q in v) > 3.1, 0.48)
+    band(a, "LowerArm", "iron", 0.55, 0.95)
+    band(a, "LowerArm", "brass", 0.55, 0.62, 0.07)
+    band(a, "LowerArm", "brass", 0.89, 0.95, 0.07)
+    high_boots(a, "leather_d", "iron", 1.1)
+    weapon(a, m, 0.6)
+    g = collect([q for q in shapes(m, "LArm") if wheel(q[0])], lambda p: p - Vector((-1.75, 2.5, -1.0)))
+    carry(a, g, -1, "LeftLowerArm", (-1.05, 3.36, 0.04), (-0.1, 0.0, -0.95), (0, 16, 0), 0.66)
+    return a
+
+
+def dark_archer():
+    a, m = Avatar("Dark Archer"), gear(enemies.dark_archer)
+    a.ready = dict(READY, **BOWMAN)
+    armour(a, "night_l", "purple", "night", "ink", "steel_d")
+    a.head(enemies.dark_archer)
+    dark_trim(a, 0.33, 2, (), "purple")
+    suit(a, m, lambda v: min(q[2] for q in v) > 0.35 and size(v, 0) < 1.1, 0.5, 0.78)
+    bow_and_arrow(a, "night_l", "steel_d", "!crimson", 1.9, grip="purple_d", fletch="purple_l", head="!crimson")
+    return a
+
+
+def dark_tank():
+    a, m = Avatar("Dark Tank", 1.27), gear(enemies.dark_tank)
+    a.ready = dict(READY, RArm=(0, 0, 36), RFore=(44, 0, 0), LArm=(14, 0, -10), LFore=(58, 0, 0))
+    a.fists = (1, -1)
+    armour(a, "night_l", "purple", "night", "ink", "steel_d")
+    a.head(enemies.dark_tank)
+    dark_trim(a, 0.46, 3, (-0.2, 0, 0.2))
+    weapon(a, m, 0.6)
+    g = collect([q for q in shapes(m, "LArm") if middle(q[0], 2) < -0.85], lambda p: p - Vector((-1.75, 2.5, -1.1)))
+    carry(a, g, -1, "LeftLowerArm", (-1.05, 3.36, 0.04), (0.0, -0.05, -1.0), (0, 12, 0), 0.6)
+    return a
+
+
+def statue():
+    a, m = Avatar("Statue"), gear(clones.statue)
+    puff(a, 0.05)
+    a.ready = dict(READY, RArm=(150, 0, 10), RFore=(14, 0, 0), LArm=(-4, 0, -30), LFore=(24, 0, 0))
+    a.fists = ()
+    dress(a, "gold", "gold", "gold", "gold")
+    a.head(clones.statue)
+    suit(a, m, wide=0.56, deep=0.9)
+    band(a, "LowerArm", "gold_d", 0.74, 0.88)
+    for y in (0.5, 0.75, 1.0, 1.25):
+        band(a, "LowerLeg", "gold_d", y, y + 0.08, 0.03)
+    a.shell("RightFoot", "gold_d", 0.03, [below(0.09)], 0.05)
+    a.shell("LeftFoot", "gold_d", 0.03, [below(0.09)], 0.05)
+    return a
+
+
+def cracked_rock():
+    a, m = Avatar("Cracked Rock"), gear(clones.cracked_rock)
+    puff(a, 0.05)
+    a.fists = (1, -1)
+    dress(a, "basalt", "!lava", "!lava", "!lava")
+    a.head(clones.cracked_rock)
+    suit(a, m, lambda v: size(v, 1) < 1.8, 0.49, 0.84)
+    sleeves(a, m, lambda v: size(v, 1) < 1.5, 0.44)
+    leggings(a, m, lambda v: size(v, 1) < 1.5 and max(q[1] for q in v) > 0.7, 0.60)
+    a.boots("basalt_l", "basalt_d")
+    return a
+
+
+def starlight():
+    a, m = Avatar("Starlight"), gear(clones.starlight)
+    puff(a, 0.055)
+    a.ready = dict(READY, RArm=(18, 0, 26), RFore=(30, 0, 0), LArm=(10, 0, -28), LFore=(26, 0, 0))
+    a.fists = ()
+    dress(a, "purple", "navy", "navy", "purple_d", "purple")
+    a.head(clones.starlight)
+    orbit = lambda v: max(math.hypot(q[0], q[2]) for q in v) > 1.7
+    suit(a, m, lambda v: not orbit(v), 0.5, 0.86)
+    a.rigid("LowerTorso", collect([q for q in shapes(m, "Torso") if orbit(q[0])], lambda p: Vector((p.x * 0.62, 3.1 + (p.y - 2.5) * 0.7, p.z * 0.58))), (0, 3.1, 0))
+    small = lambda v: size(v, 0) < 0.35 and size(v, 1) < 0.35
+    sleeves(a, m, small, 0.36)
+    sleeves(a, m, lambda v: size(v, 1) > 0.6, 0.46)
+    leggings(a, m, small, 0.44)
+    band(a, "LowerArm", "!sky", 0.82, 0.93, 0.04)
+    band(a, "LowerLeg", "!violet", 0.5, 0.64, 0.05)
+    a.boots("navy", "!violet")
+    return a
+
+
+def mushroom():
+    a, m = Avatar("Mushroom"), gear(clones.mushroom)
+    puff(a, 0.05)
+    a.ready = dict(READY, RArm=(6, 0, 20), RFore=(30, 0, 0), LFore=(30, 0, 0), LArm=(4, 0, -20))
+    a.fists = ()
+    dress(a, "green_l", "green", "green_d", "green_l")
+    a.head(clones.mushroom)
+    suit(a, m, wide=0.5, deep=0.82)
+    slime = color_index("lime")[0]
+    for s, side in SIDE.items():  # toadstools grow on the shoulders, not on the swinging arms
+        parts = list(shapes(m, side[0] + "Arm"))
+        a.rigid(side + "Clavicle", collect([q for q in parts if tuple(q[2][0]) != tuple(slime)], lambda p, s=s: Vector((s * 0.60 + (p.x - s * 1.66) * 0.56, 4.32 + (p.y - 4.0) * 0.6, 0.06 + p.z * 0.56))))
+    keepers = lambda v: max(q[1] for q in v) > 2.4 and max(q[1] for q in v) < 4.2 and size(v, 0) > 0.9
+    sleeves(a, m, keepers, 0.5)
+    a.boots("green", "lime")
+    return a
+
+
+def yeti():
+    a, m = Avatar("Yeti", 1.06), gear(clones.yeti)
+    puff(a, 0.05)
+    a.ready = dict(READY, RArm=(150, 0, 16), RFore=(18, 0, 0), LArm=(6, 0, -20), LFore=(26, 0, 0))
+    a.fists = ()
+    dress(a, "ice", "snow", "snow", "snow")
+    a.head(clones.yeti)
+    suit(a, m, wide=0.52, deep=0.86)
+    sleeves(a, m, lambda v: min(q[1] for q in v) > 1.9, 0.5)
+    leggings(a, m, k=0.46)
+    return a
+
+
 CLASSES = (knight, steel_guard, forest_hood, mountain_man, crystal_sage)
 ALL = (knight, raider, dark_knight)
+GROUPS = {"classes": (39, CLASSES, "grass"), "raiders": (41, (raider, raider_archer, raider_tank), "grass"), "dark-knights": (42, (dark_knight, dark_archer, dark_tank), "purple_d"),
+          "clones": (43, (statue, cracked_rock, starlight, mushroom, yeti), "grass")}
 READY = {"Torso": (-2, 8, 0), "Head": (0, -8, 0), "RArm": (4, 0, 20), "RFore": (62, 0, 0), "LArm": (2, 0, -12), "LFore": (38, 0, 0), "RLeg": (-6, -8, 5), "RShin": (-8, 0, 0), "RFoot": (12, 0, 0), "LLeg": (12, 8, -5), "LShin": (-14, 0, 0), "LFoot": (2, 0, 0)}
 
 
-def stand(cast=ALL):
+def stand(cast=ALL, ground=None):
     fit, x = [], 0
     for f in cast:
         a = f()
         x -= 2.3
         g = Geo(3)
         g.lathe((x, -0.7, 0), [(2.0, 0), (2.0, 0.42), (1.85, 0.5), (1.85, 0.7)], "dark", 8, turn=0.5)
-        g.lathe((x, 0, 0), [(1.75, 0), (1.75, 0.1), (1.66, 0.16)], "purple_d" if f is dark_knight else "grass", 8, turn=0.5)
+        g.lathe((x, 0, 0), [(1.75, 0), (1.75, 0.1), (1.66, 0.16)], ground or ("purple_d" if f is dark_knight else "grass"), 8, turn=0.5)
         build("plinth", g, Matrix.Identity(4))
         a.at, a.turn = (x, 0.16, 0), -20
         a.set(a.ready, (1, -1) if f is knight else a.fists)
@@ -685,15 +887,15 @@ def running(folder, part, cast=ALL):
             ob.matrix_world = C @ world @ mat4((0, 0, z), (0, 0, 0), (1.0, 1.0, inside) if inside > 0.01 else (1e-3, 1e-3, 1e-3)) @ C.inverted()
         for k, a in enumerate(ms):
             p = 2 * math.pi * (i / N + (0, 0.37, 0.7, 0.2, 0.55)[k])
-            hold = a.title in ("Knight", "Steel Guard")  # a shield arm stays up
-            q = run(p, ("R", "L") if a.title == "Forest Hood" else () if a.title == "Mountain Man" else ("R",), hold)
+            hold = a.title in ("Knight", "Steel Guard", "Raider Tank", "Dark Tank")  # a shield arm stays up
+            q = run(p, ("R", "L") if "Archer" in a.title or a.title == "Forest Hood" else () if a.title == "Mountain Man" or cast is GROUPS["clones"][1] else ("R",), hold)
             q["Hips"] = (-3, -8 * math.sin(p), 0)
             for s, e in (("R", p), ("L", p + math.pi)):
                 push = max(0.0, -math.sin(e + 0.5)) ** 1.5
                 q[s + "Toe"] = (38 * push, 0, 0)
                 q[s + "Foot"] = (q[s + "Foot"][0] - 12 * push, 0, 0)
                 q[s + "Hand"] = (6 * math.sin(e), 0, 0)
-            if a.title == "Crystal Sage":  # short steps, so the legs stay inside the robe
+            if a.title in ("Crystal Sage", "Statue"):  # short steps, so the legs stay inside the skirt
                 for part in ("Leg", "Shin", "Foot"):
                     for side in "RL":
                         q[side + part] = tuple(0.42 * v for v in q[side + part])
@@ -705,11 +907,12 @@ def running(folder, part, cast=ALL):
 if __name__ == "__main__":
     what, *rest = sys.argv[sys.argv.index("--") + 1:]
     reset()
-    if what in ("run", "run-classes"):
+    if what.startswith("run"):
         os.makedirs(rest[0], exist_ok=True)
-        running(rest[0], slice(*(int(k) if k else None for k in rest[1].split(":"))) if len(rest) > 1 else slice(None), CLASSES if what == "run-classes" else ALL)
+        running(rest[0], slice(*(int(k) if k else None for k in rest[1].split(":"))) if len(rest) > 1 else slice(None), GROUPS[what[4:]][1] if what[4:] else ALL)
     else:
-        fit = stand(CLASSES if what == "classes" else ALL)
-        if what == "hands":  # a close look at the first two
+        number, cast, ground = GROUPS.get(what, (35, ALL, None))
+        fit = stand(cast, ground)
+        if what == "hands":  # a close look at the Raider's fist and open hand
             fit = [C @ Vector((x, y, z)) for x in (-5.6, -8.1) for y in (1.75, 3.25) for z in (-1, 0.0)]
-        shoot({"classes": "39-modern-classes"}.get(what, "35-modern-" + what), fit, size=(2400, 1000) if what == "classes" else (2000, 1100))
+        shoot(f"{number}-modern-{what}", fit, size=(2400, 1000) if len(cast) > 3 else (2000, 1100))
