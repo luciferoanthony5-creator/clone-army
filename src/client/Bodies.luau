@@ -1,0 +1,296 @@
+--!strict
+-- The bodies made in Blender (art/models/modern.py): one mesh each on the joints of Roblox's
+-- newer avatar, with knees, elbows and fingers. Guards and the special clones wear them.
+-- Units says where a body is and what its blow looks like; this turns the joints.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+export type Joint = { bone: Bone, rest: CFrame, back: CFrame }
+export type Body = {
+	model: Model,
+	mesh: MeshPart,
+	joints: { [string]: Joint },
+	foot: CFrame, -- from the spot on the ground between the feet to the middle of the mesh
+	stance: Stance,
+	scale: number,
+	leg: { hip: number, thigh: number, shin: number },
+}
+-- Angles in degrees as in Blender: x forward, y to the left, z outward to the right.
+type Turns = { [string]: { number } }
+type Stance = {
+	ready: Turns,
+	armed: { [string]: boolean }, -- the hands that hold a weapon while running
+	shield: boolean,
+	short: boolean, -- short steps: a skirt
+	fists: { [string]: boolean },
+}
+
+local Bodies = {}
+
+local MADE = {
+	Golden = "statue",
+	Lava = "cracked_rock",
+	Galaxy = "starlight",
+	Slimy = "mushroom",
+	Frozen = "yeti",
+}
+local CAMP = {
+	Raider = { Brawler = "raider", Archer = "raider_archer", Tank = "raider_tank" },
+	Dark = { Brawler = "dark_knight", Archer = "dark_archer", Tank = "dark_tank" },
+}
+
+local READY: Turns = {
+	Torso = { -2, 8, 0 },
+	Head = { 0, -8, 0 },
+	RArm = { 4, 0, 20 },
+	RFore = { 62, 0, 0 },
+	LArm = { 2, 0, -12 },
+	LFore = { 38, 0, 0 },
+	RLeg = { -6, -8, 5 },
+	RShin = { -8, 0, 0 },
+	RFoot = { 12, 0, 0 },
+	LLeg = { 12, 8, -5 },
+	LShin = { -14, 0, 0 },
+	LFoot = { 2, 0, 0 },
+}
+local function ready(changes: Turns): Turns
+	local all = table.clone(READY)
+	for name, turn in changes do
+		all[name] = turn
+	end
+	return all
+end
+local BOTH, RIGHT = { R = true, L = true }, { R = true }
+local STANCES: { [string]: Stance } = {
+	Brawler = { ready = READY, armed = RIGHT, shield = false, short = false, fists = RIGHT },
+	Archer = {
+		ready = ready({
+			LArm = { 38, 0, -16 },
+			LFore = { 34, 0, 0 },
+			RArm = { -4, 0, 12 },
+			RFore = { 40, 0, 0 },
+		}),
+		armed = BOTH,
+		shield = false,
+		short = false,
+		fists = BOTH,
+	},
+	Tank = {
+		ready = ready({
+			RArm = { 2, 0, 34 },
+			RFore = { 50, 0, 0 },
+			LArm = { 14, 0, -24 },
+			LFore = { 56, 0, 0 },
+		}),
+		armed = RIGHT,
+		shield = true,
+		short = false,
+		fists = BOTH,
+	},
+}
+
+local function models(): Instance?
+	return ReplicatedStorage:FindFirstChild("PeopleModels")
+end
+
+-- The name of the body for a unit, or nil when it wears an avatar.
+function Bodies.name(info: any): string?
+	local name: string?
+	if info.owner == 0 then
+		local group = if info.level <= 2 then CAMP.Raider else CAMP.Dark
+		name = (group :: any)[info.kind]
+	else
+		local own = (MADE :: any)[info.mut]
+		name = own and own .. "_" .. (if info.working then "Worker" else info.kind)
+	end
+	local all = models()
+	return if name and all and all:FindFirstChild(name) then name else nil
+end
+
+-- The mesh looks to +Z, the game's characters to -Z.
+local HALF = CFrame.Angles(0, math.pi, 0)
+local TORSO = { UpperTorso = 0.4, Spine = 0.35, Chest = 0.25 }
+local SIDES = { { "R", "Right", 1 }, { "L", "Left", -1 } }
+
+local function turned(x: number, y: number, z: number): CFrame
+	return CFrame.Angles(math.rad(x), 0, 0)
+		* CFrame.Angles(0, math.rad(y), 0)
+		* CFrame.Angles(0, 0, math.rad(z))
+end
+
+local function bend(body: Body, name: string, to: CFrame)
+	local joint = body.joints[name]
+	if joint then
+		joint.bone.Transform = joint.back * to * joint.rest
+	end
+end
+
+-- Fingers keep one shape, so they are set once: closed round a weapon, or loose.
+local function fingers(body: Body)
+	for _, side in SIDES do
+		local fist, s = body.stance.fists[side[1] :: string], side[3] :: number
+		local hand = (side[2] :: string) .. "Hand"
+		for index, finger in { "Index", "Middle", "Ring", "Pinky" } do
+			local w = index - 1
+			local curl = if fist then { 78, 84, 58 } else { 10 + 5 * w, 16 + 4 * w, 12 }
+			for joint, angle in curl do
+				bend(body, hand .. finger .. joint, turned(0, 0, -s * angle))
+			end
+		end
+		local thumb = if fist
+			then { { 0, 28, -34 }, { 0, 10, -38 }, { 0, 0, -34 } }
+			else { { 0, 0, -4 }, { 0, 0, -8 }, { 0, 0, -8 } }
+		for joint, a in thumb do
+			bend(body, hand .. "Thumb" .. joint, turned(a[1], -s * a[2], s * a[3]))
+		end
+	end
+end
+
+function Bodies.build(name: string, kind: string, scale: number): Body
+	local mesh = ((models() :: Instance):FindFirstChild(name) :: MeshPart):Clone()
+	local model = Instance.new("Model")
+	model.Name = kind
+	mesh.CFrame = CFrame.identity
+	mesh.Parent = model
+	model.PrimaryPart = mesh
+	local own = (mesh:GetAttribute("Scale") :: number?) or 1
+	local joints: { [string]: Joint } = {}
+	for _, each in mesh:GetDescendants() do
+		if each:IsA("Bone") then
+			-- how the resting joint lies, seen by a character that looks to -Z
+			local rest = (HALF * each.WorldCFrame).Rotation
+			joints[each.Name] = { bone = each, rest = rest, back = rest:Inverse() }
+		end
+	end
+	local function at(joint: string): Vector3
+		return joints[joint].bone.WorldPosition
+	end
+	local middle = mesh:GetAttribute("Middle") :: Vector3
+	local hip, knee, ankle = at("RightUpperLeg").Y, at("RightLowerLeg").Y, at("RightFoot").Y
+	local body: Body = {
+		model = model,
+		mesh = mesh,
+		joints = joints,
+		foot = CFrame.new(middle * scale * own) * HALF,
+		stance = STANCES[kind] or STANCES.Brawler,
+		scale = scale * own,
+		leg = { hip = hip - ankle, thigh = hip - knee, shin = knee - ankle },
+	}
+	if string.sub(name, 1, 6) == "statue" then
+		body.stance = table.clone(body.stance)
+		body.stance.short = true
+	end
+	fingers(body)
+	if body.scale ~= 1 then
+		model:ScaleTo(body.scale)
+	end
+	return body
+end
+
+local TILT = 33 -- the arms of the resting body point outward; this lets them hang
+
+-- One frame. at: the spot on the ground and where it looks. phase and stride: the run.
+-- pose: the blow, in the terms of Units (radians), and `on`, how much of it shows.
+function Bodies.pose(
+	body: Body,
+	at: CFrame,
+	phase: number,
+	stride: number,
+	pose: { [string]: number },
+	working: boolean,
+	flash: number
+): CFrame
+	local stance = body.stance
+	local p, run = phase, math.min(1, stride)
+	local on = pose.on or 0
+	local breath = math.sin(os.clock() * 2.2 + p * 0.1) * 1.6
+	local function mix(name: string, x: number, y: number, z: number): (number, number, number)
+		local a = stance.ready[name]
+		return a[1] + (x - a[1]) * run, a[2] + (y - a[2]) * run, a[3] + (z - a[3]) * run
+	end
+
+	-- chest and head
+	local tx, ty, tz = mix("Torso", -15 - 2 * math.cos(2 * p), 13 * math.sin(p), 3 * math.cos(p))
+	local lean, twist = math.deg(pose.lean or 0), math.deg(pose.twist or 0)
+	tx += breath * 0.5 - lean + flash * 26
+	ty = ty * (1 - on) + twist
+	for part, share in TORSO do
+		bend(body, part, turned(tx * share, ty * share, tz * share))
+	end
+	local hx, hy = mix("Head", 12 + 2 * math.cos(2 * p + 0.5), -11 * math.sin(p), 0)
+	bend(body, "Head", turned(hx + lean * 0.6, hy * (1 - on) - twist * 0.8, 0))
+	bend(body, "LowerTorso", turned(-3 * run, -8 * math.sin(p) * run, 0))
+
+	local low = 0
+	for _, side in SIDES do
+		local key, name, s = side[1] :: string, side[2] :: string, side[3] :: number
+		local q = if s > 0 then p else p + math.pi
+
+		-- legs: heel folding up behind, toes pushing off
+		local step = if stance.short then 0.42 else 1
+		local hip = 14 + 46 * math.sin(q)
+		local fold = math.max(0, math.cos(q + 0.35))
+		local knee = -(16 + 88 * fold ^ 1.25)
+		local push = math.max(0, -math.sin(q)) * math.max(0, math.sin(q + 2.2) + 0.6)
+		local foot = -(hip + knee) * (if fold > 0 then 0.55 else 0.8) - 22 * math.min(1, push)
+		local lx, ly, lz = mix(key .. "Leg", hip * step, 0, 2 * s)
+		local kx = mix(key .. "Shin", knee * step, 0, 0)
+		local fx = mix(key .. "Foot", foot * step, 0, 0)
+		local legs = math.deg(pose.legs or 0) * s * (if stance.short then 0.5 else 1)
+		if legs ~= 0 then
+			local bent = math.abs(legs) * 0.45
+			lx += legs + bent * 0.4
+			kx -= bent
+			fx += bent * 0.6 - legs * 0.5
+		end
+		bend(body, name .. "UpperLeg", turned(lx, ly, lz))
+		bend(body, name .. "LowerLeg", turned(kx, 0, 0))
+		bend(body, name .. "Foot", turned(fx, 0, 0))
+		local toe = 38 * math.max(0, -math.sin(q + 0.5)) ^ 1.5 * run
+		bend(body, name .. "ToeBase", turned(toe, 0, 0))
+		local a, b = math.rad(lx), math.rad(lx + kx)
+		low = math.max(low, body.leg.thigh * math.cos(a) + body.leg.shin * math.cos(b))
+
+		-- arms
+		local armed = stance.armed[key] == true
+		local swing = -math.sin(q) * (if armed then 0.62 else 1)
+		local ax, ay, az, ex
+		if stance.shield and s < 0 then
+			ax, ay, az = mix("LArm", 14 + 12 * swing, 0, -10)
+			ex = mix("LFore", 46, 0, 0)
+		else
+			ax, ay, az = mix(
+				key .. "Arm",
+				(if armed then -6 else 4) + 50 * swing,
+				0,
+				(if armed then 17 else 9) * s
+			)
+			ex = mix(key .. "Fore", (if armed then 46 else 74) + 22 * swing, 0, 0)
+		end
+		ax += breath
+		if working and s > 0 then
+			ax, az, ex = 70 + math.sin(p) * 46, 8, 34 - math.sin(p) * 22
+		end
+		local hang = CFrame.Angles(0, 0, math.rad(-s * TILT))
+		local arm = turned(ax, ay, az)
+		if on > 0 then
+			local up = pose[if s > 0 then "right" else "left"] or 0
+			local out = pose[if s > 0 then "rightOut" else "leftOut"] or 0
+			local blow = CFrame.Angles(0, out, 0) * CFrame.Angles(up, 0, 0)
+			arm = arm:Lerp(blow, on)
+			-- an arm behind the head is bent, one that strikes is nearly straight
+			local bent = 14 + 50 * math.clamp((up - 1.8) / 1.1, 0, 1)
+			ex += (bent - ex) * on
+		end
+		bend(body, name .. "UpperArm", arm * hang)
+		bend(body, name .. "LowerArm", hang:Inverse() * turned(ex, 0, 0) * hang)
+	end
+
+	-- the lower foot stays on the ground, with a moment in the air at every step
+	local hop = 0.3
+		* math.max(0, math.cos(2 * p + 0.5)) ^ 1.5
+		* run
+		* (if stance.short then 0.5 else 1)
+	return at * CFrame.new(0, (low - body.leg.hip + hop) * body.scale, 0) * body.foot
+end
+
+return Bodies

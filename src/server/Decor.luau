@@ -255,6 +255,37 @@ function Decor.dress(map: Instance): boolean
 	return true
 end
 
+-- Puts the sculpted dock (art/models/boats.py) over the plain ones. The plain parts stay, unseen:
+-- they carry the players, and the bell holds the prompt. Can be done again at any time.
+function Decor.docks(map: Instance): number
+	local all = game:GetService("ReplicatedStorage"):FindFirstChild("PeopleModels")
+	local look = all and all:FindFirstChild("dock") :: MeshPart?
+	assert(look, "no dock model: run scripts/import-people.js first")
+	local count = 0
+	for _, made in (map :: any).Ground:GetChildren() do
+		if string.match(made.Name, "^Dock%d+$") then
+			local deck = made:FindFirstChild("Deck") :: BasePart
+			for _, each in made:GetDescendants() do
+				if each.Name == "Look" then
+					each:Destroy()
+				elseif each:IsA("BasePart") then
+					each.Transparency, each.CastShadow = 1, false
+				end
+			end
+			local copy = look:Clone()
+			copy.Name = "Look"
+			-- the walkway is the top of the deck; the mesh looks to +Z, a dock's tip to -Z
+			copy.CFrame = deck.CFrame
+				* CFrame.new(0, deck.Size.Y / 2, 0)
+				* CFrame.new(copy:GetAttribute("Middle") :: Vector3)
+				* CFrame.Angles(0, math.pi, 0)
+			copy.Parent = made
+			count += 1
+		end
+	end
+	return count
+end
+
 -- Turns a freshly imported FBX into HomeModels: one model for each design, a piece for each
 -- material. `manifest` is art/export/home.json: sizes and middles in studs.
 function Decor.assemble(import: Instance, manifest: any, name: string, parent: Instance): string

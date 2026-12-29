@@ -33,13 +33,13 @@ local function face()
 	repeat
 		best, far = nil, 1e9
 		for _, body in workspace.Units:GetChildren() do
-			local head = body:IsA("Model") and body:FindFirstChild("Head")
-			if head and head.Color == Color3.new() and (head.Position - spot()).Magnitude < far then best, far = head.Position, (head.Position - spot()).Magnitude end
+			local head = body:IsA("Model") and body.PrimaryPart -- a guard's body is one mesh, named after its look
+			if head and (string.find(head.Name, "^raider") or string.find(head.Name, "^dark_")) and (head.Position - spot()).Magnitude < far then best, far = head.Position, (head.Position - spot()).Magnitude end
 		end
 		if far > 60 then task.wait(0.1) end
 	until far < 60 or os.clock() > till
 	if not best then return Vector3.zAxis, spot() end
-	player.Character:PivotTo(CFrame.new(best + Vector3.new(0, 4, 7))) task.wait(0.25)
+	player.Character:PivotTo(CFrame.new(best + Vector3.new(0, 4, 7))) task.wait(0.5) -- the server learns of a jump late
 	return -Vector3.zAxis, best
 end
 act:FireServer("Ready")

@@ -13,6 +13,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Beasts = require(script.Parent.Beasts)
+local Bodies = require(script.Parent.Bodies)
 local Sounds = require(script.Parent.Sounds)
 local Vfx = require(script.Parent.Vfx)
 
@@ -34,6 +35,7 @@ type View = {
 	bar: Frame?,
 	flash: number,
 	beast: Beasts.Beast?,
+	body: Bodies.Body?, -- a sculpted one; without it the unit is an avatar
 	lift: { from: number, till: number, height: number }?, -- floating during a finishing move
 	way: { from: number, seconds: number, at: Vector2, to: Vector2 }?, -- a boss under way in a big move
 	struck: number, -- when it last struck
@@ -248,6 +250,20 @@ local function template(userId: number): Model?
 	return nil
 end
 
+local function sparkle(info: any, parent: Instance)
+	if info.mut ~= "Galaxy" and info.mut ~= "Lava" and info.mut ~= "Golden" then
+		return
+	end
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Color = ColorSequence.new((Config.Mutations :: any)[info.mut].color)
+	sparks.LightEmission = 0.8
+	sparks.Size = NumberSequence.new(0.35, 0)
+	sparks.Rate = 7
+	sparks.Lifetime = NumberRange.new(0.6, 1.1)
+	sparks.Speed = NumberRange.new(1, 2)
+	sparks.Parent = parent
+end
+
 local function dress(view: View)
 	local info = view.info
 	if info.beast then
@@ -257,6 +273,17 @@ local function dress(view: View)
 		end
 		return
 	end
+	local sculpted = Bodies.name(info)
+	if sculpted then
+		if view.model then
+			view.model:Destroy()
+		end
+		local body = Bodies.build(sculpted, info.kind, info.scale)
+		view.body, view.model, view.root, view.bar = body, body.model, body.mesh, nil
+		sparkle(info, body.joints.Chest.bone)
+		return
+	end
+	view.body = nil
 	local from = template(info.owner)
 	if view.model then
 		view.model:Destroy()
@@ -316,15 +343,8 @@ local function dress(view: View)
 	end
 	arm(model, info.kind, info.working)
 	local torso = bodyPart(model, "Torso")
-	if torso and (info.mut == "Galaxy" or info.mut == "Lava" or info.mut == "Golden") then
-		local sparks = Instance.new("ParticleEmitter")
-		sparks.Color = ColorSequence.new((Config.Mutations :: any)[info.mut].color)
-		sparks.LightEmission = 0.8
-		sparks.Size = NumberSequence.new(0.35, 0)
-		sparks.Rate = 7
-		sparks.Lifetime = NumberRange.new(0.6, 1.1)
-		sparks.Speed = NumberRange.new(1, 2)
-		sparks.Parent = torso
+	if torso then
+		sparkle(info, torso)
 	end
 	if info.scale ~= 1 then
 		model:ScaleTo(info.scale)
@@ -371,7 +391,8 @@ Units.puff = puff
 
 local function setBar(view: View)
 	local model = view.model
-	local head = model and bodyPart(model, "Head")
+	local body = view.body
+	local head = if body then body.mesh else model and bodyPart(model, "Head")
 	if not head then
 		return
 	end
@@ -381,7 +402,8 @@ local function setBar(view: View)
 		end
 		local gui = Instance.new("BillboardGui")
 		gui.Size = if view.info.boss then UDim2.fromOffset(240, 16) else UDim2.fromOffset(46, 7)
-		gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6 * view.info.scale, 0)
+		gui.StudsOffsetWorldSpace =
+			Vector3.new(0, if body then body.mesh.Size.Y / 2 + 0.7 else 1.6 * view.info.scale, 0)
 		gui.MaxDistance = 120
 		gui.AlwaysOnTop = view.info.boss
 		local back = Instance.new("Frame")
@@ -788,6 +810,10 @@ local function posed(view: View): Pose?
 				local from, to = before[key] or 0, pose[key] or 0
 				mixed[key] = from + (to - from) * share
 			end
+			mixed.on = if before == STILL -- how much of the blow shows
+				then share
+				elseif pose == blow.poses[#blow.poses] then 1 - share
+				else 1
 			return mixed
 		end
 		before = pose
@@ -1135,6 +1161,32 @@ local function step(dt: number)
 				local pose = posed(view) or STILL
 				local up, lean = pose.up or 0, pose.lean or 0
 				table.insert(parts, root :: BasePart)
+				local body = view.body
+				if body then
+					local floor = if view.deck and view.height
+						then view.height
+						else Ground.at(view.x, view.z)
+					local spot = Vector3.new(
+						view.x,
+						floor + up * scale + lifted(view) + hopped(view),
+						view.z
+					)
+					table.insert(
+						frames,
+						Bodies.pose(
+							body,
+							CFrame.new(spot)
+								* CFrame.Angles(0, view.angle, 0)
+								* CFrame.new(0, 0, jolt - (pose.step or 0) * scale),
+							view.phase,
+							view.pace / 14,
+							pose,
+							view.info.working,
+							view.flash
+						)
+					)
+					continue
+				end
 				table.insert(
 					frames,
 					CFrame.new(

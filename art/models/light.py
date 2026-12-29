@@ -1,7 +1,8 @@
 """Light copies of the modern characters for the game: one skinned mesh each, hidden faces gone.
 Run: blender --background --factory-startup --python art/models/light.py -- <triangles> <name> [<name> ...]
-     ... light.py -- export <folder> <triangles> <name> [<name> ...]   writes <name>.fbx, skinned, for Roblox"""
-import sys, os
+     ... light.py -- export <folder> <triangles> <name> [<name> ...]   writes <name>.fbx, skinned, for Roblox
+     ... light.py -- export <folder> still   writes boat.fbx and dock.fbx"""
+import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import random
 from mathutils.bvhtree import BVHTree
@@ -86,6 +87,11 @@ def light(a, target):
     for q in halves:
         q.select_set(True)
     bpy.ops.object.join()
+    rest = bmesh.new()
+    rest.from_mesh(o.data)
+    bmesh.ops.delete(rest, geom=[v for v in rest.verts if not v.link_faces], context="VERTS")  # stray points
+    rest.to_mesh(o.data)
+    rest.free()
     bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
     o.data.set_sharp_from_angle(angle=math.radians(50))
@@ -93,30 +99,131 @@ def light(a, target):
     return o
 
 
+# blade or head, guard, grip, light side of the shield
+LOOKS = {"statue": ("gold", "gold_d", "cream", "cream"), "cracked_rock": ("!lava", "basalt_l", "basalt", "basalt_l"), "starlight": ("!sky", "purple_l", "navy", "purple"),
+         "mushroom": ("green_l", "red", "brown", "red"), "yeti": ("ice_l", "ice_d", "steel_d", "ice")}
+
+
+def arm(a, who, kind):
+    """What a special clone of this kind holds; the same stance as the enemies of that kind."""
+    blade, guard, handle, face = LOOKS[who]
+    a.ready = {"Archer": dict(modern.READY, **modern.BOWMAN), "Tank": dict(modern.READY, RArm=(2, 0, 34), RFore=(50, 0, 0), LArm=(14, 0, -24), LFore=(56, 0, 0))}.get(kind, dict(modern.READY))
+    a.fists = (1,)
+    g = Geo(4)
+    if kind == "Archer":
+        modern.bow_and_arrow(a, handle if handle != "cream" else "gold_d", guard, head=blade.lstrip("!"), fletch=face)
+    elif kind == "Brawler":
+        with modern.grip(g, 1):
+            modern.sword(g, blade, guard, handle, edge=guard)
+        a.rigid("RightHand", g, modern.FIST(1))
+    elif kind == "Worker":
+        with modern.grip(g, 1, 0.62):
+            g.cyl((0, 0.7, 0), 0.13, 3.0, "wood_d", segs=8)
+            g.path([(0, 1.7, -1.25), (0, 2.12, -0.6), (0, 2.22, 0), (0, 2.12, 0.6), (0, 1.7, 1.25)], [0.04, 0.2, 0.24, 0.2, 0.04], blade, 6)
+            g.box((0, 2.2, 0), (0.42, 0.5, 0.5), guard, bevel=0.05)
+        a.rigid("RightHand", g, modern.FIST(1))
+    else:
+        a.fists = (1, -1)
+        with modern.grip(g, 1, 0.6):
+            g.cyl((0, 0.7, 0), 0.14, 2.8, handle, segs=8)
+            g.box((0, 2.2, 0), (0.95, 0.95, 1.5), blade, bevel=0.1)
+            for s in SIDES:
+                g.box((0, 2.2, s * 0.62), (1.1, 1.1, 0.24), guard, bevel=0.06)
+        a.rigid("RightHand", g, modern.FIST(1))
+        g = Geo(5)
+        g.prism((0, 0, 0), modern.heater(1.0, 1.25), 0.2, guard, bevel=0.05)
+        g.prism((0, 0, -0.1), modern.grow(modern.heater(1.0, 1.25), 0.84), 0.12, face, bevel=0.03)
+        g.prism((0, 0.15, -0.2), [(0, 0.55), (0.4, 0), (0, -0.55), (-0.4, 0)], 0.12, blade, bevel=0.03)
+        modern.carry(a, g, -1, "LeftLowerArm", (-1.05, 3.36, 0.04), (-0.1, 0.0, -0.6), (0, 16, 0), 0.8)
+
+
+def hands(a, o):
+    """Roblox joints cannot be scaled, so the larger hands (and what they hold) go into the mesh."""
+    bones, back = a.arm.data.bones, {}
+    for side in modern.SIDE.values():
+        mine = [b.name for b in bones if b.name.startswith(side + "Hand")]
+        at = bones[side + "Hand"].head_local.copy()
+        ids = {o.vertex_groups[n].index for n in mine if n in o.vertex_groups}
+        for v in o.data.vertices:
+            w = sum(g.weight for g in v.groups if g.group in ids)
+            v.co += (v.co - at) * (modern.HAND - 1) * min(1, w)
+        back.update({n: at for n in mine if n != side + "Hand"})
+    bpy.context.view_layer.objects.active = a.arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for n, at in back.items():
+        b = a.arm.data.edit_bones[n]
+        b.head, b.tail = at + (b.head - at) * modern.HAND, at + (b.tail - at) * modern.HAND
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def fbx(folder, name, **more):
+    bpy.ops.export_scene.fbx(filepath=os.path.join(folder, name + ".fbx"), use_selection=True, add_leaf_bones=False, bake_anim=False, colors_type="SRGB",
+                             mesh_smooth_type="FACE", apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y", **more)
+
+
+def note(folder, o, **more):
+    """Size and middle in game directions, for scripts/import-people.js."""
+    pts = [C.inverted() @ v.co for v in o.data.vertices]
+    lo, hi = ([f(p[k] for p in pts) for k in range(3)] for f in (min, max))
+    info = dict(more, size=[round(r - q, 3) for q, r in zip(lo, hi)], middle=[round((q + r) / 2, 3) for q, r in zip(lo, hi)])
+    with open(os.path.join(folder, o.name + ".json"), "w") as f:
+        json.dump(info, f)
+    print("EXPORT", o.name, info, flush=True)
+
+
 def export(folder, target, names):
-    for n in names:
+    """A name is a character, or a special clone with its kind: statue.Archer"""
+    for full in names:
         reset()
         kit.LITE = True
+        n, _, kind = full.partition(".")
         a = getattr(modern, n)()
+        if kind:
+            arm(a, n, kind)
         o = light(a, target)
         for q in a.all:
             bpy.data.objects.remove(q)
-        o.name = o.data.name = n
-        a.arm.name = n + "_rig"
+        o.name = o.data.name = full.replace(".", "_")
+        a.arm.name = o.name + "_rig"
         a.all = []
+        hands(a, o)
         a.wear(o)
         bpy.ops.object.select_all(action="DESELECT")
         for q in (o, a.arm):
             q.select_set(True)
         a.arm.hide_render = False
-        bpy.ops.export_scene.fbx(filepath=os.path.join(folder, n + ".fbx"), use_selection=True, object_types={"ARMATURE", "MESH"}, add_leaf_bones=False,
-                                 bake_anim=False, colors_type="SRGB", mesh_smooth_type="FACE", apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y")
-        print("EXPORT", n, os.path.getsize(os.path.join(folder, n + ".fbx")), "bones", len(a.arm.data.bones), "size", [round(k, 2) for k in o.dimensions])
+        fbx(folder, o.name, object_types={"ARMATURE", "MESH"})
+        note(folder, o, scale=a.scale)
+
+
+def still(folder):
+    """The boat and the dock, one mesh each; prints where the middle of each lies."""
+    import boats
+    for n in ("boat", "dock"):
+        reset()
+        kit.LITE = True
+        m = Model(n)
+        getattr(boats, n)(m)
+        obs = m.finish()
+        bpy.ops.object.select_all(action="DESELECT")
+        for q in obs:
+            q.select_set(True)
+        bpy.context.view_layer.objects.active = obs[0]
+        bpy.ops.object.join()
+        o = obs[0]
+        o.data.transform(o.matrix_world)
+        o.matrix_world = Matrix.Identity(4)
+        o.name = o.data.name = n
+        fbx(folder, n, object_types={"MESH"})
+        note(folder, o)
 
 
 if __name__ == "__main__" and "export" in sys.argv:
     _, folder, target, *names = sys.argv[sys.argv.index("--") + 1:]
-    export(folder, int(target), names)
+    if target == "still":
+        still(folder)
+    else:
+        export(folder, int(target), names)
 elif __name__ == "__main__":
     target, *names = sys.argv[sys.argv.index("--") + 1:]
     reset()
