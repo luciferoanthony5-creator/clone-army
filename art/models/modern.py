@@ -1,7 +1,7 @@
 """Characters on Roblox's new kind of avatar: shaped limbs, a bending spine, hands with five fingers.
 avatar.blend is Roblox's own reference body (Mannequin, create.roblox.com/docs/avatar/resources) with
 its real joint names, scaled to our size. Clothes are cut from the body itself, so they bend with it.
-Run: blender --background --factory-startup --python art/models/modern.py -- stand | hands | run <folder> [pictures]"""
+Run: blender --background --factory-startup --python art/models/modern.py -- stand | hands | classes | run <folder> | run-classes <folder> [pictures]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
@@ -48,6 +48,7 @@ class Avatar:
         for o in self.body.values():
             self.wear(o)
         self.at, self.turn, self.tilt = (0, 0, 0), 0, None
+        self.ready, self.fists = READY, (1,)
 
     def reshape(self):
         """Moves joints, body and clothes to the sturdy proportions; head and held things keep their shape."""
@@ -458,13 +459,193 @@ def dark_knight():
     return a
 
 
+# -- the approved outfits, refitted from the block bodies ----------------------------------------
+
+def gear(maker):
+    """One of the block characters, remembering which shapes are the bare body and which are gear."""
+    mod = sys.modules[maker.__module__]
+    old = mod.body
+
+    def body(m, *a, **k):
+        old(m, *a, **k)
+        m.bare = {p: len(g.shapes) for p, g in m.parts.items()}
+    mod.body = body
+    m = maker()
+    mod.body = old
+    return m
+
+
+def shapes(m, piece, held=False):
+    """Every gear shape of a piece as (points, faces, colours, materials)."""
+    g = m[piece]
+    ends = g.shapes[1:] + [(len(g.v), len(g.f), 0)]
+    for i, ((v0, f0, h), (v1, f1, _)) in enumerate(zip(g.shapes, ends)):
+        if i >= m.bare.get(piece, 0) and bool(h) == held and v1 > v0:
+            yield g.v[v0:v1], [[k - v0 for k in f] for f in g.f[f0:f1]], g.c[f0:f1], g.m[f0:f1]
+
+
+def collect(parts, fn):
+    g = Geo(3)
+    for v, f, c, mt in parts:
+        n = len(g.v)
+        g.v += [fn(Vector(q)) for q in v]
+        g.f += [[k + n for k in q] for q in f]
+        g.c += c
+        g.m += mt
+    return g
+
+
+def suit(a, m, keep=lambda v: True, wide=0.5, deep=0.8):
+    """The torso gear: hangs on the chest, bends at the waist, and a skirt follows the legs."""
+    def fit(p):
+        y = 2.85 + (p.y - 2) * (0.785 if p.y > 2 else 1.4)
+        return Vector((p.x * wide, y, -0.065 + p.z * deep))
+    o = a.rigid("Chest", collect([q for q in shapes(m, "Torso") if keep(q[0])], fit))
+    hips = a.split(o, "LowerTorso", lambda v: (3.75 - v.y) / 0.7)
+    for s, side in SIDE.items():
+        leg = o.vertex_groups.new(name=side + "UpperLeg")
+        for v in o.data.vertices:
+            q = C.to_3x3().inverted() @ v.co
+            w = 0.6 * max(0.0, min(1.0, (2.7 - q.y) / 1.2)) * max(0.0, min(1.0, 0.5 + s * q.x * 1.6))
+            if w > 0:
+                leg.add([v.index], w, "REPLACE")
+    return o
+
+
+def sleeves(a, m, keep=lambda v: True, k=0.46):
+    """The arm gear, laid along the slanting arm and bending at the elbow."""
+    for s, side in SIDE.items():
+        frame = arm_frame(s)
+        g = collect([q for q in shapes(m, side[0] + "Arm") if keep(q[0])], lambda p: frame @ Vector(((p.x - s * 1.5) * k, p.y - 3.72, p.z * k)))
+        if g.f:
+            back = frame.inverted()
+            a.split(a.rigid(side + "UpperArm", g), side + "LowerArm", lambda v: (-0.70 - (back @ v).y) / 0.13)
+
+
+def arm_frame(s):
+    return mat4((s * 0.47, 4.26, 0.05), (0, 0, s * TILT))
+
+
+def carry(a, g, s, bone, anchor, offset=(0, 0, 0), turn=(0, 0, 0), k=0.6):
+    """Hangs a thing on hand or forearm so that it stands upright in the character's ready pose."""
+    r = lambda q: mat4((0, 0, 0), q).to_3x3()
+    side = SIDE[s][0]
+    down = r((0, 0, -s * (math.degrees(math.atan2(0.83 * WIDE, 1.29 * BODY_Y)) - 7)))
+    now = r(a.ready.get("Torso", (0, 0, 0))) @ r(a.ready.get(side + "Arm", (0, 0, 0))) @ r(a.ready.get(side + "Fore", (0, 0, 0))) @ down
+    inv, spin, at = now.inverted(), r(turn), Vector(anchor)
+    g.v = [at + inv @ (Vector(offset) + spin @ (Vector(v) * k)) for v in g.v]
+    return a.rigid(bone, g, tuple(anchor))
+
+
+FIST = lambda s: (s * 1.325, 2.70, -0.01)
+
+
+def weapon(a, m, k=0.56, tip=0):
+    """The approved weapon, out of the block hand and into the fist."""
+    out = mat4((1.5, 2.16, -0.08), (-55, 0, 0)).inverted()
+    into = mat4(FIST(1), (-90 + tip, 0, 0), k)
+    a.rigid("RightHand", collect(shapes(m, "RArm", True), lambda p: into @ (out @ p)), FIST(1))
+
+
+def high_boots(a, color, cuff, top, sole="ink", flare=0.05):
+    for side in SIDE.values():
+        a.shell(side + "LowerLeg", color, 0.06, [below(top)], 0.05, lambda v: flare * max(0, v.y - 0.7))
+        a.shell(side + "LowerLeg", cuff, 0.115, [above(top - 0.13), below(top + 0.02)], 0.05)
+    a.boots(color, sole)
+
+
+def steel_guard():
+    a, m = Avatar("Steel Guard", 1.04), gear(classes.steel_guard)
+    a.ready = dict(READY, LArm=(16, 0, -6), LFore=(58, 0, 0))
+    a.fists = (1, -1)
+    a.paint("iron", "UpperTorso", "LowerTorso", *ARMS, *LEGS)
+    a.paint("ink", *HANDS)
+    a.joints("iron", "iron")
+    a.head(classes.steel_guard)
+    suit(a, m, wide=0.49, deep=0.66)
+    shield = lambda v: sum(q.z for q in map(Vector, v)) / len(v) < -0.75
+    sleeves(a, m, lambda v: not shield(v), 0.44)
+    for s, side in SIDE.items():
+        a.shell(side + "UpperLeg", "steel", 0.05, [above(1.86), below(2.5)])
+        a.shell(side + "LowerLeg", "steel", 0.07, [above(0.42), below(1.42)])
+        g = Geo(6)
+        g.box((s * 0.32, 1.5, -0.27), (0.3, 0.3, 0.12), "yellow", bevel=0.04)
+        a.rigid(side + "LowerLeg", g)
+    a.boots("steel_d", "ink")
+    weapon(a, m, 0.6)
+    g = collect([q for q in shapes(m, "LArm") if shield(q[0])], lambda p: p - Vector((-1.35, 2.55, -0.95)))
+    carry(a, g, -1, "LeftLowerArm", (-1.05, 3.36, 0.04), (0.1, -0.1, -0.98), (0, 10, 0), 0.62)
+    return a
+
+
+def forest_hood():
+    a, m = Avatar("Forest Hood"), gear(classes.forest_hood)
+    a.ready = dict(READY, LArm=(38, 0, -16), LFore=(34, 0, 0), RArm=(-4, 0, 12), RFore=(40, 0, 0))
+    a.fists = (1, -1)
+    a.paint("green_d", "UpperTorso", "LowerTorso")
+    a.paint("green_l", *ARMS)
+    a.paint("brown_d", *LEGS)
+    a.paint("skin", *HANDS)
+    a.joints("green_l", "brown_d")
+    a.head(classes.forest_hood)
+    suit(a, m, wide=0.5, deep=0.78)
+    for s, side in SIDE.items():
+        a.shell(side + "LowerArm", "leather", 0.05, along(s, 0.62, 0.95))
+        a.shell(side + "LowerArm", "leather_d", 0.065, along(s, 0.74, 0.80))
+    high_boots(a, "leather", "green_l", 1.25)
+    g = Geo(4)
+    people.bow(g, "wood", "gold")
+    carry(a, g, -1, "LeftHand", FIST(-1), (0, 0, 0), (0, -58, 0), 0.60)
+    g = Geo(4)
+    people.arrow(g, (0, -1.0, 0), (0, 1.5, 0))
+    carry(a, g, 1, "RightHand", FIST(1), (0, 0, 0), (-62, 24, 0), 0.52)
+    return a
+
+
+def mountain_man():
+    a, m = Avatar("Mountain Man", 1.36), gear(classes.mountain_man)
+    a.ready = dict(READY, RArm=(-4, 0, 20), RFore=(34, 0, 0), LArm=(10, 0, -20), LFore=(30, 0, 0))
+    a.fists = (1, -1)
+    a.paint("skin", "UpperTorso", *ARMS, *HANDS)
+    a.paint("brown", "LowerTorso", *LEGS)
+    a.joints("skin", "brown")
+    a.head(classes.mountain_man)
+    suit(a, m, wide=0.52, deep=0.78)
+    for s, side in SIDE.items():  # the peaks sit on the shoulders and stay level when the arms swing
+        parts = [q for q in shapes(m, side[0] + "Arm") if max(v[1] for v in q[0]) > 3.3]
+        a.rigid(side + "Clavicle", collect(parts, lambda p, s=s: Vector((s * 0.60 + (p.x - s * 1.62) * 0.56, 4.30 + (p.y - 3.86) * 0.66, 0.04 + p.z * 0.56))))
+    for s, side in SIDE.items():
+        a.shell(side + "LowerArm", "leather", 0.05, along(s, 0.56, 0.95))
+        for t in (0.62, 0.75, 0.88):
+            a.shell(side + "LowerArm", "cream", 0.07, along(s, t, t + 0.055))
+    high_boots(a, "leather", "cream", 1.15)
+    return a
+
+
+def crystal_sage():
+    a, m = Avatar("Crystal Sage"), gear(classes.crystal_sage)
+    a.ready = dict(READY, LArm=(6, 0, -16), LFore=(44, 0, 0), RLeg=(-1, 0, 2), RShin=(0, 0, 0), RFoot=(1, 0, 0), LLeg=(3, 0, -2), LShin=(-4, 0, 0), LFoot=(1, 0, 0))
+    a.fists = (1,)
+    a.paint("purple", "UpperTorso", *ARMS)
+    a.paint("purple_d", "LowerTorso", *LEGS)
+    a.paint("skin", *HANDS)
+    a.joints("purple", "purple_d")
+    a.head(classes.crystal_sage)
+    suit(a, m, wide=0.5, deep=0.74)
+    sleeves(a, m, lambda v: min(q[1] for q in v) > 1.9, 0.44)
+    a.boots("purple_d", "gold_d")
+    weapon(a, m, 0.66, 24)
+    return a
+
+
+CLASSES = (knight, steel_guard, forest_hood, mountain_man, crystal_sage)
 ALL = (knight, raider, dark_knight)
 READY = {"Torso": (-2, 8, 0), "Head": (0, -8, 0), "RArm": (4, 0, 20), "RFore": (62, 0, 0), "LArm": (2, 0, -12), "LFore": (38, 0, 0), "RLeg": (-6, -8, 5), "RShin": (-8, 0, 0), "RFoot": (12, 0, 0), "LLeg": (12, 8, -5), "LShin": (-14, 0, 0), "LFoot": (2, 0, 0)}
 
 
-def stand():
+def stand(cast=ALL):
     fit, x = [], 0
-    for f in ALL:
+    for f in cast:
         a = f()
         x -= 2.3
         g = Geo(3)
@@ -472,18 +653,18 @@ def stand():
         g.lathe((x, 0, 0), [(1.75, 0), (1.75, 0.1), (1.66, 0.16)], "purple_d" if f is dark_knight else "grass", 8, turn=0.5)
         build("plinth", g, Matrix.Identity(4))
         a.at, a.turn = (x, 0.16, 0), -20
-        a.set(READY, (1, -1) if f is knight else (1,))
+        a.set(a.ready, (1, -1) if f is knight else a.fists)
         text(a.title.upper(), (x, -0.47, -2.0 * math.cos(math.pi / 8) - 0.02), 0.42)
         fit += a.corners() + [C @ Vector((x + q * 2.05, -0.8, -1.9)) for q in SIDES]
         x -= 2.3
     return fit
 
 
-def running(folder, part):
+def running(folder, part, cast=ALL):
     N, FAR, w = 36, 6.8, 1.7
     from films import run
     gap, turn = 4.9, -48
-    ms, lanes, slabs = [f() for f in ALL], [], []
+    ms, lanes, slabs = [f() for f in cast], [], []
     fit = []
     for i, a in enumerate(ms):
         a.at, a.turn = (-(i + 0.5) * gap, 0, 0), turn
@@ -503,27 +684,32 @@ def running(folder, part):
             inside = min(1.0, (4.2 - abs(z)) / (w * 0.5))
             ob.matrix_world = C @ world @ mat4((0, 0, z), (0, 0, 0), (1.0, 1.0, inside) if inside > 0.01 else (1e-3, 1e-3, 1e-3)) @ C.inverted()
         for k, a in enumerate(ms):
-            p = 2 * math.pi * (i / N + (0, 0.37, 0.7)[k])
-            q = run(p, ("R",), k == 0)
+            p = 2 * math.pi * (i / N + (0, 0.37, 0.7, 0.2, 0.55)[k])
+            hold = a.title in ("Knight", "Steel Guard")  # a shield arm stays up
+            q = run(p, ("R", "L") if a.title == "Forest Hood" else () if a.title == "Mountain Man" else ("R",), hold)
             q["Hips"] = (-3, -8 * math.sin(p), 0)
             for s, e in (("R", p), ("L", p + math.pi)):
                 push = max(0.0, -math.sin(e + 0.5)) ** 1.5
                 q[s + "Toe"] = (38 * push, 0, 0)
                 q[s + "Foot"] = (q[s + "Foot"][0] - 12 * push, 0, 0)
                 q[s + "Hand"] = (6 * math.sin(e), 0, 0)
-            a.set(q, (1, -1) if k == 0 else (1,), 0.3 * max(0.0, math.cos(2 * p + 0.5)) ** 1.5)
+            if a.title == "Crystal Sage":  # short steps, so the legs stay inside the robe
+                for part in ("Leg", "Shin", "Foot"):
+                    for side in "RL":
+                        q[side + part] = tuple(0.42 * v for v in q[side + part])
+            a.set(q, (1, -1) if hold else a.fists, 0.3 * max(0.0, math.cos(2 * p + 0.5)) ** 1.5)
     pose(0)
-    shoot("film", fit, size=(1920, 1080), floor=-0.8, film=(range(N)[part], folder, pose))
+    shoot("film", fit, size=(1920, 1080) if len(ms) < 4 else (2200, 1000), floor=-0.8, film=(range(N)[part], folder, pose))
 
 
 if __name__ == "__main__":
     what, *rest = sys.argv[sys.argv.index("--") + 1:]
     reset()
-    if what == "run":
+    if what in ("run", "run-classes"):
         os.makedirs(rest[0], exist_ok=True)
-        running(rest[0], slice(*(int(k) if k else None for k in rest[1].split(":"))) if len(rest) > 1 else slice(None))
+        running(rest[0], slice(*(int(k) if k else None for k in rest[1].split(":"))) if len(rest) > 1 else slice(None), CLASSES if what == "run-classes" else ALL)
     else:
-        fit = stand()
+        fit = stand(CLASSES if what == "classes" else ALL)
         if what == "hands":  # a close look at the first two
-            fit = [C @ Vector((x, y, z)) for x in (-5.6, -8.1) for y in (2.5, 4.0) for z in (-1, 0.0)]
-        shoot("35-modern-" + what, fit, size=(2000, 1100))
+            fit = [C @ Vector((x, y, z)) for x in (-5.6, -8.1) for y in (1.75, 3.25) for z in (-1, 0.0)]
+        shoot({"classes": "39-modern-classes"}.get(what, "35-modern-" + what), fit, size=(2400, 1000) if what == "classes" else (2000, 1100))
