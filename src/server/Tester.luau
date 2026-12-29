@@ -268,16 +268,16 @@ local COMMANDS: { [string]: Command } = {
 	},
 	boss = {
 		use = "/boss gloop",
-		help = "kaboom, gloop or bonejaw: calls that boss and goes there",
+		help = "kaboom, gloop or bonejaw: goes to that boss",
 		run = function(player, _, words)
 			local which = find(Config.Beasts, words[1])
 			local camp = nearestCamp(player, function(each)
-				return each.beast ~= nil
+				return each.beast ~= nil and each.beast == which
 			end)
 			if not which or not camp then
 				return nil
 			end
-			Camps.refill(camp, which)
+			Camps.refill(camp)
 			goCamp(player, camp)
 			return Config.Beasts[which] .. " is waiting"
 		end,

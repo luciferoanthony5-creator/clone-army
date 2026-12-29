@@ -2,6 +2,7 @@
 -- Draws every unit. Clones are real copies of their owner's avatar (body, clothes, hats, face)
 -- on a light R6 rig that only exists on this client; the server sends positions, health and
 -- attack counts. Legs and arms are swung by code, so a hundred units need no Animators.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Beasts = require(script.Parent.Beasts)
 local Sounds = require(script.Parent.Sounds)
@@ -36,6 +38,9 @@ type View = {
 	way: { from: number, seconds: number, at: Vector2, to: Vector2 }?, -- a boss under way in a big move
 	struck: number, -- when it last struck
 	blow: any?, -- how: one of BLOWS
+	aboard: boolean?, -- on the deck of its owner's boat
+	height: number?, -- of that spot
+	deck: Vector3?, -- where on it, seen from the middle of the deck
 	hop: { from: number, height: number }?, -- thrown up a little by something heavy
 }
 
@@ -910,6 +915,7 @@ local function moved(packed: buffer)
 		local view = views[each.id]
 		if view then
 			view.toX, view.toZ = each.x, each.z
+			view.aboard = each.anim == 2
 			if each.hits ~= view.hits % 16 then
 				view.hits = each.hits
 				view.swing = 1
@@ -961,7 +967,50 @@ local function gone(id: number, why: string)
 	end
 end
 
+-- Clones at sea ride on the boat as this screen sees it, so they never slide on its deck.
+local function ride(dt: number)
+	local crews: { [number]: { View } } = {}
+	for _, view in views do
+		if view.aboard then
+			local crew = crews[view.info.owner] or {}
+			crews[view.info.owner] = crew
+			table.insert(crew, view)
+		else
+			view.deck = nil
+		end
+	end
+	if not next(crews) then
+		return
+	end
+	for _, boat in CollectionService:GetTagged("Boat") do
+		local deck = (boat :: Model).PrimaryPart
+		local crew = crews[boat:GetAttribute("Owner") :: number]
+		if deck and crew then
+			table.sort(crew, function(a, b)
+				return a.info.id < b.info.id
+			end)
+			local look = deck.CFrame.LookVector
+			for index, view in crew do
+				local spot = Rules.deckSpot(index)
+				local from = view.deck
+				if not from then -- hops aboard from where it stood
+					from = deck.CFrame:PointToObjectSpace(Ground.point(view.x, view.z))
+					if (from :: Vector3).Magnitude > 60 then
+						from = spot
+					end
+				end
+				view.deck = (from :: Vector3):Lerp(spot, math.min(1, dt * 6))
+				local at = deck.CFrame * (view.deck :: Vector3)
+				view.x, view.z, view.toX, view.toZ = at.X, at.Z, at.X, at.Z
+				view.angle = math.atan2(-look.X, -look.Z)
+				view.height = at.Y
+			end
+		end
+	end
+end
+
 local function step(dt: number)
+	ride(dt)
 	local parts, frames, made = {}, {}, 0
 	local camera = workspace.CurrentCamera
 	local eye = camera.CFrame.Position
@@ -1031,11 +1080,16 @@ local function step(dt: number)
 				table.insert(
 					frames,
 					CFrame.new(
-						Ground.point(
-							view.x,
-							view.z,
-							(3 + bob + up) * scale + lifted(view) + hopped(view)
+						view.x,
+						(
+							if view.deck and view.height
+								then view.height
+								else Ground.at(view.x, view.z)
 						)
+							+ (3 + bob + up) * scale
+							+ lifted(view)
+							+ hopped(view),
+						view.z
 					)
 						* CFrame.Angles(0, view.angle, 0)
 						* CFrame.new(0, 0, jolt - (pose.step or 0) * scale)

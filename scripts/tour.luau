@@ -12,8 +12,8 @@ stateOf.OnClientEvent:Connect(function(now) state = now end)
 fx.OnClientEvent:Connect(function(name, data) seen[name] = (seen[name] or 0) + 1 seen["last" .. name] = data end)
 game:GetService("RunService").Heartbeat:Connect(function(dt) frames += 1 slowest = math.max(slowest, dt) end)
 local function test(line) act:FireServer("Test", line) end
-local function check(what, ok) -- waits a moment for the answer to come
-	local till = os.clock() + 2.5
+local function check(what, ok, wait) -- waits a moment for the answer to come
+	local till = os.clock() + (wait or 2.5)
 	local good, more = false, nil
 	repeat good, more = ok() if not good then task.wait(0.05) end until good or os.clock() > till
 	if good then passed += 1 else failed += 1 note("FAILED " .. what .. " " .. tostring(more or "")) end
@@ -28,11 +28,16 @@ local function spot() return player.Character.HumanoidRootPart.Position end
 local function campNear() local best, far = nil, 1e9 for _, c in workspace.Map.Camps:GetChildren() do local d = (c:GetAttribute("At").Position - spot()).Magnitude if d < far then best, far = c, d end end return best, far end
 -- Stands next to a guard and gives the way to it, as the game does for a player's punch.
 local function face()
-	local best, far = nil, 1e9
-	for _, body in workspace.Units:GetChildren() do
-		local head = body:IsA("Model") and body:FindFirstChild("Head")
-		if head and head.Color == Color3.new() and (head.Position - spot()).Magnitude < far then best, far = head.Position, (head.Position - spot()).Magnitude end
-	end
+	local best, far
+	local till = os.clock() + 3 -- a refilled camp needs a moment until its guards can be seen
+	repeat
+		best, far = nil, 1e9
+		for _, body in workspace.Units:GetChildren() do
+			local head = body:IsA("Model") and body:FindFirstChild("Head")
+			if head and head.Color == Color3.new() and (head.Position - spot()).Magnitude < far then best, far = head.Position, (head.Position - spot()).Magnitude end
+		end
+		if far > 60 then task.wait(0.1) end
+	until far < 60 or os.clock() > till
 	if not best then return Vector3.zAxis, spot() end
 	player.Character:PivotTo(CFrame.new(best + Vector3.new(0, 4, 7))) task.wait(0.25)
 	return -Vector3.zAxis, best
@@ -87,7 +92,7 @@ task.spawn(function()
 		local ults, hits = seen.Ult or 0, seen.Hits or 0
 		act:FireServer("Ult", player.Character.HumanoidRootPart.CFrame.LookVector)
 		check(name .. " starts", function() return (seen.Ult or 0) > ults and seen.lastUlt.ult == name end)
-		check(name .. " hits", function() return (seen.Hits or 0) > hits end)
+		check(name .. " hits", function() return (seen.Hits or 0) > hits end, Powers.ultTime(name) + 2)
 		task.wait(1.2) test("refill")
 	end
 	speed("finishing moves")

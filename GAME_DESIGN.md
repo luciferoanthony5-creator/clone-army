@@ -32,8 +32,8 @@ players is the strongest next step, once the loop is fun against camps.
 | Clone machine | Bubble tube | Giant photocopier, clone toaster, gumball machine |
 | What you carry | Cage | Glass tube, ice block, glowing egg |
 
-Camps change with their level: 1 and 2 are war camps, 3 and 4 stone forts, 5 is the copy factory with
-the boss. Each style is a function in `STYLES` in `Valley.luau`, chosen by `style` in `Config.Camps`.
+Camps change with their level: 1 and 2 are war camps, 3 and 4 stone forts, and each boss has a place of
+its own (`Config.BeastPlaces`). Each style is a function in `STYLES` in `Valley.luau`.
 Units ignore walls, so every style has a door at the back for the chasers and an open front, and the
 floor arrow leads through that front.
 
@@ -76,14 +76,35 @@ Roblox: block builds in the classic Roblox colours, like the owner's scrap game.
 - Hundreds of units: positions simulated on the server, drawn on each client.
   <https://devforum.roblox.com/t/how-we-are-developing-an-rts-game-with-good-performance-for-more-than-200-units/3281168>
 
-## The island
+## The world (owner, 2026-12-28; replaces the island with its rings)
 
-The owner picked "One island, danger in the middle", then asked for it to be bigger, like an open
-world: irregular loops with separate centres instead of rings, and scattered camps (2026-12-27).
-Eight homes stand on the outer meadow; woods and canyon, then snow, then the crater with the boss lie
-further in. Mountain loops are too steep to climb, so the passes matter, and the arrow leads
-through one. Players run faster on open roads. `scripts/layout.py` draws the plan into
-`src/shared/Island.luau`.
+One journey from west to east over two lands with natural coasts. The picture is `options/map/outline.png`.
+The owner approved the shape on 2026-12-28: open world, no rectangle, a vast sea with boats, King Gloop in
+his own jungle, a good piece of land for each place.
+
+1. **Green home land.** Eight homes on one side, at least 370 studs apart, round a town with the shop
+   (sword, health and training, at home prices) and the egg house. There are no camps between them.
+2. **Level 1 camps**, east of the homes on the same green land.
+3. **Green Mountains**: three trails, two of them winding.
+4. **Autumn Woods**, level 2, with Mirror Lake and a camp on its island.
+5. **Red River**: three bridges into the **Red Canyon**, level 3. South of it lies **Gloop's Jungle**
+   with King Gloop's ruin.
+6. **The Great Sea**, about 800 studs wide, with small islands and three docks on each shore.
+7. **Frozen Wall**: three trails up to the **Frozen Peaks**, level 4, with the Ice Lake and Bonejaw's
+   Frozen Bowl.
+8. **The Crater**, with Old Kaboom's Volcano Throne.
+
+**Travel time** (owner: 2 to 3 minutes from home to the far end without stopping): the farthest boss is
+2:16 from the nearest home and 2:49 from the farthest, boat included. `scripts/layout.py` prints this.
+
+**Boats** are free at every dock. The player steers; the clones stand on deck and a carried cage comes
+along. A crossing takes about 15 seconds. The boat keeps off land and docks by itself; a jump beside a dock
+steps onto it. Nobody fights at sea. Chasers stop at the shore and give up. An empty boat is put away
+after a minute. The arrow leads to the dock and then to the best dock on the other side.
+
+Mountains are too steep to climb. Water can be swum, slowly. The border is an invisible wall out in the
+sea. `scripts/layout.py` places everything; `Rules.gapTo` measures the distance to a barrier and
+`Rules.shore` to the coast.
 
 ## Fighting (built 2026-12-27)
 
@@ -130,5 +151,5 @@ that reach every fight, move, cage and boss. It keeps its own saves. In the live
   players are protected at first, and the game pays the winner, so nobody loses coins.)
 - The crater bosses are our own designs; the owner's reels give the feel, and the designs stay
   original (owner, 2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
-  clones) and Bonejaw (a horned tyrant in bone and basalt) take turns. No two share an attack; each is
+  clones) and Bonejaw (a horned tyrant in bone and basalt) each have their own place. No two share an attack; each is
   marked on the ground before it lands (`Config.BeastMoves`).

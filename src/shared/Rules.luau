@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Pure rules: no instances, no services. Everything here is covered by server/Tests.luau.
 local Config = require(script.Parent.Config)
 local Powers = require(script.Parent.Powers)
@@ -399,7 +401,7 @@ function Rules.throughGate(from: Vector3, to: Vector3, radius: number): Vector3
 	return Vector3.new(0, to.Y, radius + 8)
 end
 
--- An uneven loop round its own middle: the coast, or a row of mountains. Each wave is { how many
+-- An uneven loop round its own middle: a lake, an isle or a ring of mountains. Each wave is { how many
 -- bulges, how deep as a share of the radius, the direction of one }. Directions are in degrees
 -- clockwise from -Z.
 export type Loop = { x: number, z: number, radius: number, waves: { { number } } }
@@ -432,16 +434,157 @@ function Rules.onLoop(loop: Loop, angle: number, out: number?): Vector3
 	return Vector3.new(loop.x + math.sin(turn) * far, 0, loop.z - math.cos(turn) * far)
 end
 
--- How far a spot is to the side of the line from a loop's middle through one of its passes.
-function Rules.besidePass(loop: Loop, pass: number, x: number, z: number): number
-	local dx, dz = x - loop.x, z - loop.z
-	local far, turn = math.sqrt(dx * dx + dz * dz), math.rad(pass)
-	return math.sqrt((math.sin(turn) * far - dx) ^ 2 + (-math.cos(turn) * far - dz) ^ 2)
+-- How far east of a barrier's line a spot is; less than zero in the west.
+function Rules.sideOf(barrier: any, x: number, z: number): number
+	local at, lean = barrier.line.at, 0
+	for _, wave in barrier.line.waves do -- { how far, studs for one wave, shift in degrees }
+		local turn = math.pi * 2 * z / wave[2] + math.rad(wave[3])
+		at += wave[1] * math.cos(turn)
+		lean -= wave[1] * math.pi * 2 / wave[2] * math.sin(turn)
+	end
+	return (x - at) / math.sqrt(1 + lean * lean)
+end
+
+-- How far a spot is from the coast; less than zero on land. Read from the grid in Layout.
+local shores: { number }? = nil
+local ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"
+function Rules.shore(x: number, z: number): number
+	local grid = Config.Shore
+	local list = shores
+	if not list then
+		local value = {}
+		for index = 1, #ABC do
+			value[string.byte(ABC, index)] = index - 1
+		end
+		local made = table.create(grid.cols * grid.rows)
+		for index = 1, grid.cols * grid.rows do
+			local high, low = string.byte(grid.data, index * 2 - 1, index * 2)
+			made[index] = (value[high] * 64 + value[low]) / 2 - 1024
+		end
+		shores, list = made, made
+	end
+	local known = list :: { number }
+	local gx = math.clamp(x / grid.step + grid.cols // 2, 0, grid.cols - 1.001)
+	local gz = math.clamp(z / grid.step + grid.rows // 2, 0, grid.rows - 1.001)
+	local i, j = math.floor(gx), math.floor(gz)
+	local a, b, at = gx - i, gz - j, j * grid.cols + i + 1
+	return (known[at] * (1 - a) + known[at + 1] * a) * (1 - b)
+		+ (known[at + grid.cols] * (1 - a) + known[at + grid.cols + 1] * a) * b
+end
+
+-- How far a spot is from one of Config.Barriers (mountains or water); less than zero in it.
+-- Isles in the water are dry land.
+function Rules.gapTo(barrier: any, x: number, z: number): number
+	local gap
+	if barrier.line then
+		local half = barrier.half
+		if barrier.swell then -- a range is wide in some places and narrow in others
+			half *= 1 + 0.2 * math.sin(z / 105 + barrier.swell)
+		elseif barrier.ocean then
+			half *= 1 + 0.12 * (math.abs(z) / 900) ^ 4
+		end
+		gap = math.abs(Rules.sideOf(barrier, x, z)) - half
+		if barrier.ocean then -- the sea between the lands is one with the water all around them
+			gap = math.min(gap, -Rules.shore(x, z))
+		end
+	else
+		gap = Rules.loopGap(barrier.loop, x, z)
+		if barrier.half then
+			gap = math.abs(gap) - barrier.half
+		end
+	end
+	for _, isle in barrier.isles or {} do
+		-- one too far away to matter is not measured exactly
+		local off = math.sqrt((x - isle.x) ^ 2 + (z - isle.z) ^ 2) - isle.radius * 1.5
+		if off < 0 or off * -0.6 > gap then
+			gap = math.max(gap, -Rules.loopGap(isle, x, z))
+		end
+	end
+	return gap
+end
+
+function Rules.lineGap(ax: number, az: number, bx: number, bz: number, x: number, z: number): number
+	local dx, dz = bx - ax, bz - az
+	local t = math.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
+	return math.sqrt((x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2)
+end
+
+-- How far a spot is from the nearest trail or bridge through a barrier.
+function Rules.trailGap(barrier: any, x: number, z: number): number
+	local least = math.huge
+	for _, trail in barrier.trails do
+		for index = 2, #trail do
+			local a, b = trail[index - 1], trail[index]
+			least = math.min(least, Rules.lineGap(a[1], a[2], b[1], b[2], x, z))
+		end
+	end
+	return least
+end
+
+-- Docks: where a boat route meets the shore, and the way it leaves.
+export type Dock = { at: Vector3, way: Vector3 }
+local docks: { Dock } = {}
+for _, trail in Config.Sea.trails do
+	local a, b = Vector3.new(trail[1][1], 0, trail[1][2]), Vector3.new(trail[2][1], 0, trail[2][2])
+	table.insert(docks, { at = a, way = (b - a).Unit })
+	table.insert(docks, { at = b, way = (a - b).Unit })
+end
+function Rules.docks(): { Dock }
+	return docks
+end
+
+-- How much room a boat has before it touches land, a dock or the border; less than zero: none.
+function Rules.boatRoom(x: number, z: number, angle: number): number
+	local size, least = Config.Boat, math.huge
+	local turn = CFrame.Angles(0, angle, 0)
+	for side = -1, 1, 2 do
+		for _, along in { -size.long / 2 - 6, 0, size.long / 2 } do
+			local spot = turn * Vector3.new(side * size.wide / 2, 0, along) + Vector3.new(x, 0, z)
+			least = math.min(
+				least,
+				-Rules.gapTo(Config.Sea, spot.X, spot.Z) - 8,
+				Config.Wide - math.abs(spot.X) - 4,
+				Config.Deep - math.abs(spot.Z) - 4
+			)
+			for _, dock in docks do
+				local off = spot - dock.at
+				local out = off:Dot(dock.way) - Config.Dock - 1
+				local across = math.abs(off:Dot(dock.way:Cross(Vector3.yAxis)))
+					- Config.Bridge.half
+					- 2
+				least = math.min(least, math.max(out, across))
+			end
+		end
+	end
+	return least
+end
+
+-- The dock to steer for on the way to a goal: on the goal's side of the sea, with the least to go.
+function Rules.landing(from: Vector3, goal: Vector3): Vector3
+	local flat = Vector3.new(1, 0, 1)
+	local side = Rules.sideOf(Config.Sea, goal.X, goal.Z) > 0
+	local best, least = goal, math.huge
+	for _, dock in docks do
+		if (Rules.sideOf(Config.Sea, dock.at.X, dock.at.Z) > 0) == side then
+			local tip = dock.at + dock.way * Config.Dock
+			local far = ((tip - from) * flat).Magnitude + ((goal - dock.at) * flat).Magnitude * 1.3
+			if far < least then
+				best, least = tip, far
+			end
+		end
+	end
+	return best
+end
+
+-- Where a clone stands on the deck of its owner's boat, seen from the middle of the deck.
+function Rules.deckSpot(index: number): Vector3
+	local column, row = (index - 1) % 4, ((index - 1) // 4) % 6
+	return Vector3.new((column - 1.5) * 3.5, 0.5, -13 + row * 3.6)
 end
 
 -- The middle of one of Config.Places, at the height of its land.
 function Rules.placeAt(place: any): Vector3
-	return Vector3.new(place.x, Config.Lands[place.level].y, place.z) -- a land for each level
+	return Vector3.new(place.x, Config.Lands[place.land or place.level].y, place.z)
 end
 
 -- A danger mark on the ground: a circle; with `wide` a fan (half its angle, in radians); with

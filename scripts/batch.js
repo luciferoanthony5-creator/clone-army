@@ -6,7 +6,9 @@ const child = spawn(bat.match(/"([^"]*StudioMCP\.exe)"/)[1], [], { stdio: ["pipe
 let buf = "", next = 1; const pending = new Map();
 child.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); try { const m = JSON.parse(l); if (pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } } catch {} } });
 const send = (method, params) => new Promise((r) => { const id = next++; pending.set(id, r); child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n"); });
-const text = (r) => (r.result?.content || []).map((c) => c.text || "").join("") || JSON.stringify(r.error || "");
+// A picture is saved to a file, and its path stands in the text.
+const picture = (c) => { const f = path.join(require("os").tmpdir(), `studio-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.png`); fs.writeFileSync(f, Buffer.from(c.data, "base64")); return `[image saved ${f}]`; };
+const text = (r) => (r.result?.content || []).map((c) => c.text || (c.data ? picture(c) : "")).join("") || JSON.stringify(r.error || "");
 (async () => {
   await send("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "cli", version: "1" } });
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }) + "\n");

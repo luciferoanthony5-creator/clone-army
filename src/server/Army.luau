@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 
 export type Unit = {
@@ -35,6 +36,7 @@ export type Unit = {
 	cool: number,
 	hits: number,
 	working: boolean,
+	aboard: boolean?, -- on the deck of its owner's boat
 	turn: number?, -- the way the owner's home faces, for workers
 	target: Unit?,
 	camp: any,
@@ -54,6 +56,7 @@ export type Leader = {
 	dirZ: number,
 	order: string,
 	alive: boolean,
+	boat: CFrame?, -- the deck they are on; no fighting there
 }
 
 local Army = {}
@@ -241,7 +244,22 @@ function Army.place(leader: Leader, index: number, row: number, inRow: number): 
 		leader.z - leader.dirZ * back + leader.dirX * side
 end
 
+-- At sea the clones stand on deck and wait. Every screen puts them on the same spots.
+local function stepDeck(boat: CFrame, squad: { Unit })
+	table.sort(squad, function(a, b)
+		return a.id < b.id
+	end)
+	for index, unit in squad do
+		local spot = boat * Rules.deckSpot(index)
+		unit.aboard, unit.target = true, nil
+		unit.x, unit.z = spot.X, spot.Z
+	end
+end
+
 local function stepSquad(leader: Leader, squad: { Unit }, guards: { Unit }, dt: number)
+	if leader.boat then
+		return stepDeck(leader.boat, squad)
+	end
 	local rows: { [number]: { Unit } } = {}
 	for _, unit in squad do
 		rows[unit.row] = rows[unit.row] or {}
@@ -253,6 +271,7 @@ local function stepSquad(leader: Leader, squad: { Unit }, guards: { Unit }, dt: 
 			return a.id < b.id
 		end)
 		for index, unit in list do
+			unit.aboard = nil
 			unit.cool -= dt
 			local target = unit.target
 			if leader.order == "retreat" or not leader.alive then
@@ -298,6 +317,12 @@ local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 	local bestFar = math.huge
 	if unit.chase then
 		local leader = Army.leaders[unit.chase]
+		if leader and leader.boat then -- it stops at the shore, and gives up when they are far out
+			if distance(unit.x, unit.z, leader.x, leader.z) > 150 then
+				Army.remove(unit, "left")
+			end
+			return
+		end
 		if leader and leader.alive then
 			prey = leader
 			bestFar = distance(unit.x, unit.z, leader.x, leader.z)
@@ -325,6 +350,7 @@ local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 			local far = distance(unit.x, unit.z, leader.x, leader.z) + 4 -- clones shield their leader
 			if
 				leader.alive
+				and not leader.boat
 				and far < bestFar
 				and far < Config.CampAggro
 				and distance(leader.x, leader.z, campX, campZ) < Config.CampLeash
@@ -358,8 +384,13 @@ end
 local function send(now: number)
 	local list = {}
 	for _, unit in Army.units do
-		local state =
-			string.format("%.1f %.1f %.2f %d", unit.x, unit.z, unit.hp / unit.maxHp, unit.hits)
+		local state = string.format(
+			"%.1f %.1f %.2f %d",
+			unit.x,
+			unit.z,
+			unit.hp / unit.maxHp,
+			unit.hits
+		) .. (if unit.aboard then "b" else "")
 		if state ~= unit.sent or now - unit.sentAt > 3 then
 			unit.sent = state
 			unit.sentAt = now + math.random() -- spreads the refreshes of standing units
@@ -368,7 +399,7 @@ local function send(now: number)
 				x = unit.x,
 				z = unit.z,
 				hp = unit.hp / unit.maxHp,
-				anim = if unit.working then 1 else 0,
+				anim = if unit.aboard then 2 elseif unit.working then 1 else 0,
 				hits = unit.hits,
 			})
 			if #list == Wire.PerPacket then

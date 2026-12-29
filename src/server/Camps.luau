@@ -23,7 +23,7 @@ export type Camp = {
 	carrier: Player?,
 	hitsLeft: number,
 	safeUntil: number,
-	beast: number?, -- which of Config.Beasts lives here now
+	beast: number?, -- which of Config.Beasts lives here
 	at: number, -- when the state times out
 }
 
@@ -201,7 +201,7 @@ function Camps.fill(camp: Camp)
 	camp.pod = makePod(camp)
 	stand(camp)
 	if info.boss then
-		camp.beast = (camp.beast or 0) % #Config.Beasts + 1
+		camp.beast = table.find(Config.Beasts, camp.model:GetAttribute("Beast") :: string)
 	end
 	setSign(camp)
 	camp.guards = 0
@@ -230,8 +230,8 @@ function Camps.fill(camp: Camp)
 	Camps.setState(camp, "guarded")
 end
 
--- Sends the guards away and fills the camp again. `beast`: which boss it gets, for testers.
-function Camps.refill(camp: Camp, beast: number?)
+-- Sends the guards away and fills the camp again.
+function Camps.refill(camp: Camp)
 	if camp.carrier then
 		Camps.drop(camp.carrier)
 	end
@@ -239,9 +239,6 @@ function Camps.refill(camp: Camp, beast: number?)
 		if unit.camp == camp then
 			Army.remove(unit, "swap")
 		end
-	end
-	if beast then
-		camp.beast = beast - 1
 	end
 	Camps.fill(camp)
 end

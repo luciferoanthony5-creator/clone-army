@@ -1,5 +1,7 @@
 --!strict
--- The way for the floor arrow. A coarse grid of the island holds, for each spot people walk to, the
+--!native
+--!optimize 2
+-- The way for the floor arrow. A coarse grid of the world holds, for each spot people walk to, the
 -- distance still to go from everywhere; walking down those distances always arrives, so the arrow
 -- can never send someone back and forth. Pure: no instances, no services.
 local Config = require(script.Parent.Config)
@@ -11,8 +13,8 @@ type Field = { cost: { number }, next: { number } }
 type Grid = { count: number, room: { number }, fields: { [number]: Field }, held: number }
 
 local CELL = 16
-local HALF = Config.Reach
-local SIDE = math.ceil(HALF * 2 / CELL)
+local WIDE, DEEP = Config.Wide, Config.Deep
+local COLS, ROWS = math.ceil(WIDE * 2 / CELL), math.ceil(DEEP * 2 / CELL)
 local REACH = 130 -- how far ahead the arrow looks
 local STEPS = { { 1, 0, 5 }, { -1, 0, 5 }, { 0, 1, 5 }, { 0, -1, 5 } }
 for _, x in { -1, 1 } do
@@ -29,17 +31,15 @@ local function flat(way: Vector3): number
 	return math.sqrt(way.X * way.X + way.Z * way.Z)
 end
 
--- How far it is, at least, to the nearest mountain without a pass, wall of a place or the shore.
--- Below zero inside one.
+-- How far it is, at least, to the nearest mountain, water, wall of a place or the border. A trail
+-- or bridge counts as open ground.
 local function gap(at: Vector3, places: { Walled }): number
-	local least = -40 - Rules.loopGap(Config.Coast, at.X, at.Z)
-	for _, wall in Config.Walls do
-		local room = math.abs(Rules.loopGap(wall, at.X, at.Z)) - 32
+	local least = math.min(WIDE - math.abs(at.X), DEEP - math.abs(at.Z)) - 8
+	for _, barrier in Config.Barriers do
+		local room = Rules.gapTo(barrier, at.X, at.Z) - 3
 		if room < least then
-			for _, pass in wall.passes do -- inside a pass the mountains are at its sides
-				room = math.max(room, 19 - Rules.besidePass(wall, pass, at.X, at.Z))
-			end
-			least = math.min(least, room)
+			local half = if barrier.kind == "water" then Config.Bridge.half - 1 else 22
+			least = math.min(least, math.max(room, half - Rules.trailGap(barrier, at.X, at.Z)))
 		end
 	end
 	for _, place in places do
@@ -52,18 +52,31 @@ local function gap(at: Vector3, places: { Walled }): number
 end
 
 local function middle(cell: number): Vector3
-	local x, z = (cell - 1) % SIDE, (cell - 1) // SIDE
-	return Vector3.new((x + 0.5) * CELL - HALF, 0, (z + 0.5) * CELL - HALF)
+	local x, z = (cell - 1) % COLS, (cell - 1) // COLS
+	return Vector3.new((x + 0.5) * CELL - WIDE, 0, (z + 0.5) * CELL - DEEP)
 end
 
 -- Whether a straight walk is free: hops as far as the nearest wall allows, so none is missed.
 -- Someone pressed against a wall may step away from it.
-local function clear(from: Vector3, to: Vector3, places: { Walled }): boolean
+-- With a grid, open country is read from it, and only spots near a wall are measured.
+local function clear(from: Vector3, to: Vector3, places: { Walled }, grid: Grid?): boolean
 	local way = to - from
 	local long = flat(way)
 	local done, free = 0, false
 	while done < long do
-		local room = gap(from + way * (done / long), places) - 2
+		local at = from + way * (done / long)
+		local room = -1
+		if grid then
+			local x, z = math.floor((at.X + WIDE) / CELL), math.floor((at.Z + DEEP) / CELL)
+			local cell = z * COLS + x + 1
+			local known = x >= 0 and x < COLS and grid.room[cell]
+			if known then
+				room = known - flat(middle(cell) - at) * 1.2 - 3
+			end
+		end
+		if room < 4 then
+			room = gap(at, places) - 2
+		end
 		if room > 0 then
 			free = true
 		elseif free or done > 8 then
@@ -77,19 +90,19 @@ end
 -- The open cell around a spot with the least still to go (or the nearest one, without a field).
 -- One that can be walked to in a straight line comes before any that cannot.
 local function nearest(grid: Grid, at: Vector3, near: { Walled }, field: Field?): number?
-	local cx = math.floor((at.X + HALF) / CELL)
-	local cz = math.floor((at.Z + HALF) / CELL)
+	local cx = math.floor((at.X + WIDE) / CELL)
+	local cz = math.floor((at.Z + DEEP) / CELL)
 	for _, reach in { 1, 3, 8 } do
 		local best, least = nil, math.huge
-		for z = math.max(cz - reach, 0), math.min(cz + reach, SIDE - 1) do
-			for x = math.max(cx - reach, 0), math.min(cx + reach, SIDE - 1) do
-				local cell = z * SIDE + x + 1
+		for z = math.max(cz - reach, 0), math.min(cz + reach, ROWS - 1) do
+			for x = math.max(cx - reach, 0), math.min(cx + reach, COLS - 1) do
+				local cell = z * COLS + x + 1
 				if grid.room[cell] > 5 then
 					local cost = flat(middle(cell) - at)
 					if field then
 						cost += (field.cost[cell] or math.huge) * CELL / 5
 					end
-					if cost < least and not clear(at, middle(cell), near) then
+					if cost < least and not clear(at, middle(cell), near, grid) then
 						cost += 1e5
 					end
 					if cost < least then
@@ -110,8 +123,8 @@ local grids: { [any]: Grid } = setmetatable({}, { __mode = "k" }) :: any
 local function gridOf(places: { Walled }): Grid
 	local grid = grids[places]
 	if not grid or grid.count ~= #places then
-		local room = table.create(SIDE * SIDE, 0)
-		for cell = 1, SIDE * SIDE do
+		local room = table.create(COLS * ROWS, 0)
+		for cell = 1, COLS * ROWS do
 			room[cell] = gap(middle(cell), places)
 			if cell % 200 == 0 then
 				Paths.breathe()
@@ -129,29 +142,29 @@ local function fieldOf(grid: Grid, goal: number, places: { Walled }): Field
 	if known then
 		return known
 	end
-	local field: Field = { cost = table.create(SIDE * SIDE, math.huge), next = {} }
+	local field: Field = { cost = table.create(COLS * ROWS, math.huge), next = {} }
 	local lists: { [number]: { number } } = { [0] = { goal } }
 	field.cost[goal] = 0
 	local far, last = 0, 0
 	while far <= last do
 		for _, cell in lists[far] or {} do
 			if field.cost[cell] == far then
-				local x, z = (cell - 1) % SIDE, (cell - 1) // SIDE
+				local x, z = (cell - 1) % COLS, (cell - 1) // COLS
 				for _, step in STEPS do
 					local nx, nz = x + step[1], z + step[2]
-					local other = nz * SIDE + nx + 1
+					local other = nz * COLS + nx + 1
 					local cost = far + step[3]
 					if
 						nx >= 0
 						and nz >= 0
-						and nx < SIDE
-						and nz < SIDE
+						and nx < COLS
+						and nz < ROWS
 						and grid.room[other] > 5
 						and cost < field.cost[other]
 						-- both ends open, but a corner may still poke in between them
 						and (
 							grid.room[cell] + grid.room[other] > step[3] * CELL / 5 + 5
-							or clear(middle(other), middle(cell), places)
+							or clear(middle(other), middle(cell), places, grid)
 						)
 					then
 						field.cost[other], field.next[other] = cost, cell
@@ -178,10 +191,14 @@ local function fieldOf(grid: Grid, goal: number, places: { Walled }): Field
 end
 
 -- The next spot to walk to: out of and into places by their open front, round every wall and
--- through the mountains by their passes.
+-- over mountains and water by their trails and bridges.
 function Paths.guide(from: Vector3, to: Vector3, places: { Walled }): Vector3
 	local start, goal = Vector3.new(from.X, 0, from.Z), Vector3.new(to.X, 0, to.Z)
 	for _, place in places do
+		local spot_, wide = place.frame.Position, place.radius * 1.5
+		if flat(spot_ - start) > wide and flat(spot_ - goal) > wide then
+			continue
+		end
 		local a, b = place.frame:PointToObjectSpace(start), place.frame:PointToObjectSpace(goal)
 		local inside = math.max(math.abs(a.X), math.abs(a.Z)) < place.radius
 		if math.max(math.abs(b.X), math.abs(b.Z)) < place.radius then
@@ -203,7 +220,7 @@ function Paths.guide(from: Vector3, to: Vector3, places: { Walled }): Vector3
 		end
 	end
 	local spot = goal
-	if flat(goal - start) > REACH or not clear(start, goal, near) then
+	if flat(goal - start) > REACH or not clear(start, goal, near, grids[places]) then
 		local grid = gridOf(places)
 		local last = nearest(grid, goal, {})
 		local field = last and fieldOf(grid, last, places)
@@ -213,7 +230,7 @@ function Paths.guide(from: Vector3, to: Vector3, places: { Walled }): Vector3
 			local ahead = field.next[cell]
 			while ahead do -- cut the corners of the grid: aim for the furthest cell in plain sight
 				local seen = middle(ahead)
-				if flat(seen - start) > REACH or not clear(start, seen, near) then
+				if flat(seen - start) > REACH or not clear(start, seen, near, grid) then
 					break
 				end
 				spot, ahead = seen, field.next[ahead]

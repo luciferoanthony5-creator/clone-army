@@ -10,7 +10,7 @@ local STEP = 3
 local known: { [number]: number } = {}
 local look = RaycastParams.new()
 look.FilterType = Enum.RaycastFilterType.Include
-look.IgnoreWater = true
+look.IgnoreWater = false
 
 local function renew()
 	local list: { Instance } = CollectionService:GetTagged("Floor")
@@ -29,8 +29,10 @@ local function node(i: number, j: number): number
 	end
 	local hit = workspace:Raycast(Vector3.new(i * STEP, 300, j * STEP), Vector3.yAxis * -400, look)
 	if hit then
-		known[key] = hit.Position.Y
-		return hit.Position.Y
+		-- in water a unit swims: half of it is under the surface
+		local height = hit.Position.Y - (if hit.Material == Enum.Material.Water then 2.4 else 0)
+		known[key] = height
+		return height
 	end
 	return 0 -- not streamed in yet: ask again next time
 end

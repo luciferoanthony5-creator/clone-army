@@ -1,6 +1,6 @@
 --!strict
 -- Every number a designer would want to change. Rules.luau turns these into prices and stats.
-local Island = require(script.Parent.Island)
+local Layout = require(script.Parent.Layout)
 
 local Config = {}
 
@@ -120,7 +120,7 @@ Config.Camps = {
 	},
 	{
 		name = "Beast Crater",
-		style = "CopyFactory",
+		style = "VolcanoThrone", -- each beast has its own, see BeastPlaces
 		guards = 8,
 		hp = 500,
 		damage = 24,
@@ -132,8 +132,13 @@ Config.Camps = {
 	},
 }
 
--- The beasts of the crater take turns. Big moves are marked on the ground before they land.
+-- Each beast lives in its own place. Big moves are marked on the ground before they land.
 Config.Beasts = { "Old Kaboom", "King Gloop", "Bonejaw" }
+Config.BeastPlaces = {
+	["Old Kaboom"] = "VolcanoThrone",
+	["King Gloop"] = "JungleRuin",
+	["Bonejaw"] = "FrozenBowl",
+}
 Config.BeastRest = 3.5 -- seconds of ordinary biting between big moves
 -- Each beast has its own moves, in turn. shape: "circle" round itself, "fan" before it, "line" it runs
 -- along, "cracks" that run out from it in several lines, "leap" onto someone, "ring" that is safe close to it, "rain" where people stand.
@@ -292,24 +297,38 @@ Config.ChargeRange = 85
 
 Config.Tick = 0.1
 
--- The island, in studs, seen from above with -Z up. Homes and easy camps are scattered over the wide
--- meadow outside; three uneven loops of mountains, each with a few passes, guard harder land the
--- further in you go. scripts/layout.py draws the loops and scatters the rest into Island.luau.
+-- The world, in studs, seen from above with -Z up: a journey from the homes and the town in the west to
+-- the crater in the east. Mountains and rivers lie across the way and are crossed on trails and
+-- bridges, the sea by boat. scripts/layout.py places everything and writes Layout.luau.
 Config.HomeSize = 66
-Config.Reach = Island.Reach
-Config.Coast = Island.Coast
-Config.Walls = Island.Walls -- outside in; passes are the directions where one can be crossed
-Config.Canyons = Island.Canyons -- the rest of that loop is woods
-Config.Homes = Island.Homes -- each looks at the middle of the map
-Config.Places = Island.Places -- every camp; `face` turns its open front to the road
-Config.Roads = Island.Roads -- between homes ("H1"), sides of passes ("P1-2o", "P1-2i") and camps
+Config.TownSize = 60 -- from its middle to the edge of its paving
+Config.Wide = Layout.Wide
+Config.Deep = Layout.Deep
+Config.Barriers = Layout.Barriers -- west to east; see Rules.gapTo
+for _, barrier in Config.Barriers do
+	if barrier.ocean then
+		Config.Sea = barrier
+	end
+end
+Config.Shore = Layout.Shore -- see Rules.shore
+Config.Jungle = Layout.Jungle
+Config.Town = Layout.Town
+Config.Homes = Layout.Homes -- each looks east, where the journey goes
+Config.Places = Layout.Places -- every camp; `face` turns its open front to the road
+Config.Roads = Layout.Roads
 Config.Lands = {
 	{ name = "Sunny Meadow", y = 8 },
 	{ name = "Autumn Woods", y = 24 },
 	{ name = "Red Canyon", y = 26 },
 	{ name = "Frozen Peaks", y = 60 },
 	{ name = "The Crater", y = 34 },
+	{ name = "Gloop's Jungle", y = 26 },
+	{ name = "Cold Coast", y = 8 },
 }
+Config.Bridge = { half = 16, over = 4.3 } -- half its width, and how high it lies over the water
+Config.SwimSpeed = 12 -- so a bridge or a boat is worth the walk
+Config.Dock = 46 -- how far a dock reaches out from the shore
+Config.Boat = { speed = 48, back = 14, turn = 1.1, wide = 16, long = 38, deck = 2.6, alone = 60 } -- deck: over the water; alone: seconds until an empty one is put away
 
 -- Which designs the fighting styles wear (options/gear-*.png has the numbers). All are in the game.
 Config.Gear = { Sword = "Sword4", Fist = "Fist1", Staff = "Staff1", Hat = "Hat1" }

@@ -293,7 +293,7 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.throughGate(gate, pod, 29) == pod) -- lined up with the opening
 		check(Rules.throughGate(field, home, 29) == home) -- nothing to do with this camp
 	end,
-	["the arrow leads every home to every camp and back without crossing a mountain"] = function()
+	["the arrow leads every home to every camp and back without climbing or swimming"] = function()
 		local flat = Vector3.new(1, 0, 1)
 		local spots, places = {}, {}
 		local map = workspace:FindFirstChild("Map") :: any
@@ -309,9 +309,10 @@ local CASES: { [string]: () -> () } = {
 		end
 		local problems: { string } = {}
 		local steepest = math.tan(math.rad(Config.SteepestWalk - 6))
+		local began = os.clock()
 		local function walk(from: Vector3, to: Vector3): number
 			local at, steps = from, 0
-			local height = Land.at(at.X, at.Z)
+			local height = Land.walk(at.X, at.Z)
 			while (at - to).Magnitude > 12 do
 				steps += 1
 				check(steps < 700, `lost at {at} on the way from {from} to {to}`)
@@ -322,13 +323,16 @@ local CASES: { [string]: () -> () } = {
 					8,
 					Vector3.new(way.X, 0, way.Z).Magnitude + 1
 				)
-				local now = Land.at(at.X, at.Z)
+				local now = Land.walk(at.X, at.Z)
 				check(
 					(now - height) / (at - before).Magnitude < steepest,
 					`too steep at {at} from {from} to {to}`
 				)
 				height = now
 				for _, place in places do
+					if (place.frame.Position * flat - at).Magnitude > place.radius * 1.5 + 9 then
+						continue
+					end
 					local a = place.frame:PointToObjectSpace(before)
 					local b = place.frame:PointToObjectSpace(at)
 					local r = place.radius
@@ -338,13 +342,13 @@ local CASES: { [string]: () -> () } = {
 						check(open, `through a wall at {at} from {from} to {to}`)
 					end
 				end
-				for _, wall in Config.Walls do
-					if math.abs(Rules.loopGap(wall, at.X, at.Z)) < 14 then
-						local open = false
-						for _, pass in wall.passes do
-							open = open or Rules.besidePass(wall, pass, at.X, at.Z) < 24
-						end
-						check(open, `over the mountains at {at} from {from} to {to}`)
+				for _, barrier in Config.Barriers do
+					if Rules.gapTo(barrier, at.X, at.Z) < -6 then
+						local half = if barrier.kind == "water" then Config.Bridge.half else 25
+						check(
+							Rules.trailGap(barrier, at.X, at.Z) < half,
+							`through {barrier.name} at {at} from {from} to {to}`
+						)
 					end
 				end
 			end
@@ -357,8 +361,14 @@ local CASES: { [string]: () -> () } = {
 			local at = Rules.placeAt(place) * Vector3.new(1, 0, 1)
 			for _, home in spots do
 				for _, trip in { { home, at }, { at, home } } do
+					if #problems >= 5 then
+						continue -- lost walks are slow, and these say enough
+					elseif os.clock() - began > 50 then
+						table.insert(problems, `too slow: stopped at place {index}`)
+						break
+					end
 					local ok, problem = pcall(walk, trip[1], trip[2])
-					if not ok and #problems < 8 then
+					if not ok then
 						table.insert(problems, tostring(problem))
 					end
 				end
@@ -366,7 +376,7 @@ local CASES: { [string]: () -> () } = {
 		end
 		check(#problems == 0, table.concat(problems, "\n"))
 	end,
-	["every home has an easy camp close by, and nothing overlaps"] = function()
+	["easy camps lie before the first mountains, near every home, and nothing overlaps"] = function()
 		local taken = {}
 		for _, home in Config.Homes do
 			local best = math.huge
@@ -376,9 +386,11 @@ local CASES: { [string]: () -> () } = {
 					best = math.min(best, far)
 				end
 			end
-			check(best > 110 and best < 210, "easy camp at " .. best)
+			check(best > 110 and best < 680, "easy camp at " .. best)
 			table.insert(taken, { at = Vector3.new(home.x, 0, home.z), r = 47 })
 		end
+		local town = Config.Town
+		table.insert(taken, { at = Vector3.new(town.x, 0, town.z), r = Config.TownSize })
 		for _, place in Config.Places do
 			local at = Rules.placeAt(place) * Vector3.new(1, 0, 1)
 			table.insert(taken, { at = at, r = Rules.campRadius(place.level) })
@@ -390,10 +402,86 @@ local CASES: { [string]: () -> () } = {
 			end
 		end
 	end,
+	["mountains cannot be climbed beside their trails"] = function()
+		for _, barrier in Config.Barriers do
+			if barrier.kind == "mountain" and barrier.line then
+				for z = -Config.Deep, Config.Deep, 20 do
+					local steepest, last = 0, nil
+					local middle = 0 -- of the range at this height of the map
+					while Rules.sideOf(barrier, middle, z) < 0 do
+						middle += 8
+					end
+					while Rules.sideOf(barrier, middle, z) > 0 do
+						middle -= 8
+					end
+					if
+						Rules.gapTo(Config.Sea, middle - 60, z) < 90
+						or Rules.gapTo(Config.Sea, middle + 60, z) < 90
+					then
+						continue -- cliffs over the water
+					end
+					for x = middle - 190, middle + 190, 4 do
+						local h = Land.at(x, z)
+						steepest = math.max(steepest, if last then (h - last) / 4 else 0)
+						last = h
+					end
+					local near = math.huge
+					for x = middle - 100, middle + 100, 10 do
+						near = math.min(near, Rules.trailGap(barrier, x, z))
+					end
+					check(
+						near < 60 or steepest > math.tan(math.rad(Config.SteepestWalk)),
+						`{barrier.name} can be climbed at z {z}: {steepest}`
+					)
+				end
+			end
+		end
+	end,
+	["every bridge meets the ground at both ends"] = function()
+		for _, barrier in Config.Barriers do
+			if barrier.kind ~= "water" then
+				continue
+			end
+			for _, trail in barrier.trails do
+				for _, tip in { trail[1], trail[#trail] } do
+					local step = barrier.water + Config.Bridge.over - Land.at(tip[1], tip[2])
+					check(step > -1 and step < 2, `{barrier.name}: a step of {step} at {tip[1]}`)
+				end
+			end
+		end
+	end,
+	["a boat can sail from every dock to every other, and the border lies in the water"] = function()
+		for a, dock in Rules.docks() do
+			local out = Config.Dock + Config.Boat.long / 2 + 5
+			local start = dock.at + dock.way * out
+			local angle = math.atan2(-dock.way.X, -dock.way.Z)
+			check(Rules.boatRoom(start.X, start.Z, angle) > 0, `no berth at dock {a}`)
+			local across = Rules.docks()[if a % 2 == 1 then a + 1 else a - 1]
+			local goal = across.at + across.way * (out + 8)
+			for share = 0, 1, 0.01 do
+				local at = start:Lerp(goal, share)
+				check(Rules.boatRoom(at.X, at.Z, angle) > 0, `dock {a}: aground at {at}`)
+			end
+			check(
+				Rules.landing(start, across.at - across.way * 50)
+					== across.at + across.way * Config.Dock
+			)
+		end
+		for x = -Config.Wide, Config.Wide, 40 do
+			for _, z in { -Config.Deep, Config.Deep } do
+				check(Rules.gapTo(Config.Sea, x, z) < 0, `land at the border: {x}, {z}`)
+			end
+		end
+		for z = -Config.Deep, Config.Deep, 40 do
+			for _, x in { -Config.Wide, Config.Wide } do
+				check(Rules.gapTo(Config.Sea, x, z) < 0, `land at the border: {x}, {z}`)
+			end
+		end
+	end,
 	["unit packets survive the trip"] = function()
 		local list = {
 			{ id = 65000, x = -270.5, z = -715.25, hp = 0.5, anim = 1, hits = 37 },
-			{ id = 1, x = 0, z = 60, hp = 1, anim = 0, hits = 0 },
+			{ id = 1, x = 2560, z = 60, hp = 1, anim = 0, hits = 0 },
 		}
 		local back = Wire.unpack(Wire.pack(list))
 		check(#back == 2 and back[1].id == 65000 and back[1].x == -270.5 and back[1].z == -715.25)

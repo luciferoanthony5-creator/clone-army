@@ -15,6 +15,7 @@ local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Battle = require(script.Battle)
+local Boat = require(script.Boat)
 local Body = require(script.Body)
 local Hud = require(script.Hud)
 local PowerWindows = require(script.PowerWindows)
@@ -55,6 +56,7 @@ local function fighter(): (BasePart?, Humanoid?)
 		or not human
 		or human.Health <= 0
 		or dashing
+		or human.SeatPart -- at the helm
 		or (state and state.carrying)
 	then
 		return nil, nil
@@ -418,6 +420,9 @@ local function guideTo(root: BasePart): (Vector3?, Vector3?)
 			end
 		end
 	end
+	if Boat.seat() then
+		return Rules.landing(root.Position, target), nil
+	end
 	local next_ = Paths.guide(root.Position, target, walled)
 	local home = map.Homes:FindFirstChild(state.home)
 	local at = home and home:GetAttribute("At") :: CFrame?
@@ -480,9 +485,7 @@ local FX: { [string]: (any) -> () } = {
 		end)
 	end,
 	Egg = function(data)
-		local map = workspace:FindFirstChild("Map")
-		local home = map and (map :: any).Homes:FindFirstChild(data.home)
-		local shell = home and home:FindFirstChild("Shell", true) :: Model?
+		local shell = data.nest and data.nest:FindFirstChild("Shell") :: Model?
 		if not shell then
 			return
 		end

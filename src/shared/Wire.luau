@@ -43,11 +43,11 @@ end
 
 Wire.Bytes = 8
 Wire.PerPacket = 100 -- stays under the unreliable remote's size limit
-local SCALE = 16
+local SCALE = 12 -- a position fits 16 bits up to 2730 studs from the middle
 
 export type Moved = { id: number, x: number, z: number, hp: number, anim: number, hits: number }
 
--- anim: 0 stand/walk, 1 working. hits: counts attacks modulo 16, so a lost packet only skips one.
+-- anim: 0 stand/walk, 1 working, 2 on the deck of its owner's boat. hits: counts attacks modulo 16, so a lost packet only skips one.
 function Wire.pack(list: { Moved }): buffer
 	local packed = buffer.create(#list * Wire.Bytes)
 	for index, unit in list do

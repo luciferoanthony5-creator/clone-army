@@ -61,6 +61,7 @@ local function mayFight(player: Player, fight: State): boolean
 	local leader = Army.leaders[player]
 	return leader ~= nil
 		and leader.alive
+		and not leader.boat
 		and not Camps.carriedBy(player)
 		and os.clock() >= fight.safeUntil - 0.2 -- not in the middle of a finishing move
 end

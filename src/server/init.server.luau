@@ -12,9 +12,11 @@ local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Army = require(script.Army)
 require(script.Beasts)
+local Boats = require(script.Boats)
 local Camps = require(script.Camps)
 local Data = require(script.Data)
 local Fight = require(script.Fight)
+local Land = require(script.Land)
 local Tester = require(script.Tester)
 local Valley = require(script.Valley)
 
@@ -210,8 +212,9 @@ local function questDid(player: Player, session: Session, what: string)
 	end
 end
 
-local function buyUpgrade(player: Player, session: Session, name: string)
-	if not atHome(player, session, 4) then
+-- `inTown`: at the counter of the shop, which sells the same to everybody.
+local function buyUpgrade(player: Player, session: Session, name: string, inTown: boolean?)
+	if not inTown and not atHome(player, session, 4) then
 		return
 	end
 	local ok, problem = Rules.buyUpgrade(session.profile, name)
@@ -237,8 +240,9 @@ end
 local random = Random.new()
 
 -- The egg is paid for and hatched at once in the save; everyone sees it shake first.
-local function buyEgg(player: Player, session: Session)
-	if session.hatching or not atHome(player, session, 4) then
+-- `nest`: the egg of the town; otherwise it is the one at home.
+local function buyEgg(player: Player, session: Session, nest: Model?)
+	if session.hatching or not (nest or atHome(player, session, 4)) then
 		return
 	end
 	local got, problem = Rules.buyEgg(session.profile, random:NextNumber(), random:NextNumber())
@@ -247,13 +251,14 @@ local function buyEgg(player: Player, session: Session)
 		return
 	end
 	session.hatching, session.dirty = true, true
-	fx:FireAllClients("Egg", { home = session.home.Name, mut = got.mut })
+	fx:FireAllClients("Egg", { nest = nest or session.home:FindFirstChild("Egg"), mut = got.mut })
 	task.delay(Config.Egg.hatch, function()
 		session.hatching = false
 		if sessions[player] ~= session then
 			return
 		end
-		local at = (session.home:FindFirstChild("Egg") :: Model):GetPivot().Position
+		local egg = nest or session.home:FindFirstChild("Egg") :: Model
+		local at = egg:GetPivot().Position
 		muster(player, session, at)
 		fx:FireAllClients("Opened", {
 			user = player.UserId,
@@ -653,7 +658,7 @@ local function addPrompt(
 	action: string,
 	object: string,
 	run: (Player, Session) -> (),
-	home: Model
+	home: Model? -- whose owner may use it; without one, everybody
 )
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = action
@@ -663,7 +668,7 @@ local function addPrompt(
 	prompt.Parent = on
 	prompt.Triggered:Connect(function(player)
 		local session = sessions[player]
-		if session and session.home == home then
+		if session and (not home or session.home == home) then
 			run(player, session)
 		end
 	end)
@@ -691,7 +696,7 @@ for index = 1, #Config.Homes do
 		home
 	)
 	Valley.healthStand(home)
-	addPrompt(Valley.egg(home), "Open", "Mystery Egg", buyEgg, home)
+	addPrompt(Valley.egg(home, CFrame.new(-12, 0.5, -23)), "Open", "Mystery Egg", buyEgg, home)
 	for name, upgrade in Config.Upgrades :: any do
 		addPrompt(
 			home:FindFirstChild("Stand_" .. name) :: Instance,
@@ -704,6 +709,23 @@ for index = 1, #Config.Homes do
 		)
 	end
 end
+local town = Valley.get():FindFirstChild("Town") :: Model
+local townEgg = Valley.egg(town, CFrame.new(20, 0.5, -8))
+addPrompt(townEgg, "Open", "Mystery Egg", function(player, session)
+	buyEgg(player, session, townEgg)
+end)
+for name, upgrade in Config.Upgrades :: any do
+	local goods = town:FindFirstChild("Goods_" .. name)
+	if goods then
+		addPrompt(goods, "Buy", upgrade.name, function(player, session)
+			buyUpgrade(player, session, name, true)
+		end)
+	end
+end
+Boats.tell = function(player, line)
+	tell(player, "Say", line)
+end
+Boats.start(Valley.get():FindFirstChild("Ground") :: Instance)
 Camps.start()
 Tester.start({
 	session = function(player: Player): any
@@ -744,6 +766,11 @@ local function setPace(player: Player)
 	else
 		speed = if near then Config.WalkSpeed else Config.RunSpeed
 	end
+	local root = human.RootPart
+	local water = root and Land.water(root.Position.X, root.Position.Z)
+	if root and water and root.Position.Y < water + 1.5 then
+		speed = math.min(speed, Config.SwimSpeed)
+	end
 	if human.WalkSpeed ~= speed then
 		human.WalkSpeed = speed
 	end
@@ -753,6 +780,7 @@ local second, paceAt = 0, 0
 while true do
 	local dt = math.min(task.wait(Config.Tick), 0.3)
 	Army.readLeaders()
+	Boats.step()
 	Army.step(dt)
 	Camps.step()
 	second += dt

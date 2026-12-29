@@ -1,10 +1,11 @@
 --!strict
--- Builds the map: homes and camps scattered over one big island (the ground itself is Land.luau).
+-- Builds the map: homes, town, camps and bridges on the ground that Land.luau shapes.
 -- The result is saved in the place as workspace.Map and Terrain so it can be edited by hand in
 -- Studio; the game only builds it when it is missing. Code finds things by the names and
 -- attributes below, never by position:
 --   Map.Homes.Home1..8      Pivot = middle of the home, open front toward -Z.  Machine, Stand_<Upgrade>, Bench1.., Gate
---   Map.Camps.Camp1..40     Attribute Level. Pivot = middle, open front toward +Z.  Pod (part the pod stands on), Sign
+--   Map.Town                Pivot = its middle.  Goods_<Upgrade>; its Egg comes when the server starts
+--   Map.Camps.Camp1..39     Attribute Level, and Beast in a boss place. Pivot = middle, open front toward +Z.  Pod (part the pod stands on), Sign
 -- Parts tagged "Floor" are what units can stand on besides Terrain (shared/Ground).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -32,6 +33,11 @@ local ROW_GROUND = {
 	Color3.fromRGB(196, 142, 92),
 	Color3.fromRGB(128, 120, 134),
 	Color3.fromRGB(84, 66, 104),
+}
+local BEAST_GROUND: { [string]: Color3 } = {
+	["Old Kaboom"] = Color3.fromRGB(84, 76, 88),
+	["King Gloop"] = Color3.fromRGB(122, 178, 92),
+	["Bonejaw"] = Color3.fromRGB(206, 232, 250),
 }
 local HOME_COLORS = {
 	Color3.fromRGB(235, 80, 74),
@@ -241,12 +247,12 @@ function Valley.renewMachines(map: Instance)
 	end
 end
 
--- The mystery egg on its nest. Made when the server starts, so it is not part of the saved map.
+-- A mystery egg on its nest. Made when the server starts, so it is not part of the saved map.
 -- Clients shake the model "Shell" (init.client.luau).
-function Valley.egg(home: Model): Model
+function Valley.egg(parent: Model, where: CFrame): Model
 	local model = Instance.new("Model")
 	model.Name = "Egg"
-	local at = home:GetPivot() * CFrame.new(-12, 0.5, -23)
+	local at = parent:GetPivot() * where
 	local flat = CFrame.Angles(0, 0, math.pi / 2)
 	for each, size in { Vector3.new(1, 9, 9), Vector3.new(0.8, 7.4, 7.4) } do
 		local step = part(
@@ -317,7 +323,7 @@ function Valley.egg(home: Model): Model
 		UDim2.fromScale(12, 4),
 		`MYSTERY EGG\n{Config.Egg.price} coins\n{table.concat(odds, "  ")}`
 	)
-	model.Parent = home
+	model.Parent = parent
 	return model
 end
 
@@ -625,98 +631,221 @@ function STYLES.StoneFort(
 	end
 end
 
-function STYLES.CopyFactory(
+-- The three boss places. A leaning block that stands on the ground at `at`.
+local function shard(
+	model: Model,
+	name: string,
+	at: CFrame,
+	wide: number,
+	tall: number,
+	color: Color3
+): Part
+	part(model, name, Vector3.new(wide, tall, wide), at * CFrame.new(0, tall * 0.4, 0), color, nil)
+	return part(
+		model,
+		name,
+		Vector3.new(wide * 0.62, tall * 0.4, wide * 0.62),
+		at * CFrame.new(0, tall * 1.05, 0),
+		color:Lerp(WHITE, 0.12),
+		nil
+	)
+end
+
+-- Spots round a boss place, with room for the way in and the door at the back.
+local function round(middle: CFrame, radius: number, count: number): { CFrame }
+	local spots = {}
+	for index = 0, count - 1 do
+		local angle = 360 * (index + 0.5) / count
+		if angle > 34 and angle < 326 and math.abs(angle - 180) > 24 then
+			table.insert(
+				spots,
+				middle * CFrame.Angles(0, math.rad(angle), 0) * CFrame.new(0, -1, radius)
+			)
+		end
+	end
+	return spots
+end
+
+function STYLES.VolcanoThrone(
 	model: Model,
 	middle: CFrame,
 	radius: number,
 	_level: number,
-	_random: Random
+	random: Random
 )
-	local wide, tall, deep = radius * 1.7, 18, 14
-	local wallColor = Color3.fromRGB(116, 123, 144)
-	local front = middle * CFrame.new(0, 0, -radius * 0.8) -- the building's front face
-	local house = part(
-		model,
-		"Factory",
-		Vector3.new(wide, tall, deep),
-		front * CFrame.new(0, tall / 2, -deep / 2),
-		wallColor,
-		nil
-	)
-	for index = 1, 4 do -- saw-tooth roof
-		local roof = Instance.new("WedgePart")
-		roof.Name = "Roof"
-		roof.Size = Vector3.new(deep, 6, wide / 4)
-		roof.CFrame = front
-			* CFrame.new((index - 2.5) * wide / 4, tall + 3, -deep / 2)
-			* CFrame.Angles(0, math.pi / 2, 0)
-		roof.Color = wallColor:Lerp(INK, 0.4)
-		roof.Material = Enum.Material.SmoothPlastic
-		roof.Anchored = true
-		roof.Parent = model
-	end
-	for each = 0, 1 do
-		local at = front * CFrame.new(-wide * 0.36 + each * 9, tall + 6, -deep * 0.7)
-		drum(model, "Chimney", at, 4, 16, Color3.fromRGB(163, 74, 60))
-		local top = drum(model, "ChimneyTop", at * CFrame.new(0, 8, 0), 4.8, 1.6, WHITE)
-		local smoke = Instance.new("Smoke")
-		smoke.Color = Color3.fromRGB(190, 150, 230)
-		smoke.Size, smoke.RiseVelocity, smoke.Opacity = 3, 5, 0.35
-		smoke.Parent = top
-	end
-	-- the main door, where the chasers come from
-	part(model, "Door", Vector3.new(20, 11, 0.6), front * CFrame.new(0, 5.5, 0), INK, DECOR)
-	part(model, "DoorFrame", Vector3.new(22, 1.2, 1.4), front * CFrame.new(0, 11.4, 0), PATH, DECOR)
-	-- unfinished copies ride out on a belt
-	local belt = front * CFrame.new(radius * 0.58, 0, 0)
-	part(model, "BeltDoor", Vector3.new(9, 9, 0.6), belt * CFrame.new(0, 4.5, 0), INK, DECOR)
-	part(model, "Belt", Vector3.new(7, 1.4, 20), belt * CFrame.new(0, 0.9, 9), INK, nil)
-	local shade = Color3.fromRGB(70, 55, 100)
-	for each = 0, 2 do
-		local at = belt * CFrame.new(0, 1.6, 4 + each * 6)
-		part(
+	local dark, hot = Color3.fromRGB(58, 52, 62), Color3.fromRGB(255, 122, 24)
+	local neon = { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false }
+	for _, spot in round(middle, radius, 18) do
+		shard(
 			model,
-			"CopyLegs",
-			Vector3.new(2, 2, 1),
-			at * CFrame.new(0, 1, 0),
-			shade:Lerp(INK, 0.5),
-			DECOR
-		)
-		part(model, "CopyBody", Vector3.new(4, 2, 1), at * CFrame.new(0, 3, 0), shade, DECOR)
-		part(
-			model,
-			"CopyHead",
-			Vector3.new(1.2, 1.2, 1.2),
-			at * CFrame.new(0, 4.6, 0),
-			shade,
-			DECOR
+			"Spire",
+			spot * CFrame.Angles(math.rad(random:NextNumber(4, 14)), random:NextNumber(0, 1), 0),
+			random:NextNumber(5, 7.5),
+			random:NextNumber(14, 26),
+			dark
 		)
 	end
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Name"
-	gui.Face = Enum.NormalId.Back -- +Z, toward the homes
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 20
-	gui.Parent = house
-	local words = Instance.new("TextLabel")
-	words.Size, words.Position = UDim2.fromScale(0.7, 0.26), UDim2.fromScale(0.15, 0.06)
-	words.BackgroundTransparency = 1
-	words.Font = Enum.Font.FredokaOne
-	words.TextScaled = true
-	words.TextColor3 = Color3.fromRGB(255, 210, 63)
-	words.Text = "COPY WORKS"
-	words.Parent = gui
+	local peak = middle * CFrame.new(0, 0, -radius - 6)
+	for step = 0, 5 do
+		drum(
+			model,
+			"Volcano",
+			peak * CFrame.new(0, step * 6 + 3, 0),
+			34 - step * 4.6,
+			6,
+			dark:Lerp(WHITE, step * 0.02)
+		)
+	end
+	drum(model, "Lava", peak * CFrame.new(0, 36.4, 0), 9, 1.2, hot).Material = Enum.Material.Neon
+	for _, side in { -9, 0, 9 } do -- lava running down over the steps
+		for step = 1, 5 do
+			local out = (34 - step * 4.6) / 2
+			local turn = peak * CFrame.Angles(0, math.rad(side * 5), 0)
+			part(
+				model,
+				"LavaRun",
+				Vector3.new(2.4, 6.2, 0.6),
+				turn * CFrame.new(0, step * 6 + 3, out),
+				hot,
+				neon
+			)
+		end
+	end
+	part(model, "Door", Vector3.new(12, 9, 2), peak * CFrame.new(0, 4.4, 17), INK, DECOR)
+	for index = 0, 6 do -- cracks in the floor
+		local turn = middle * CFrame.Angles(0, math.rad(index * 51 + 12), 0)
+		part(
+			model,
+			"Crack",
+			Vector3.new(1, 0.15, radius * 0.62),
+			turn * CFrame.new(0, 0.42, radius * 0.58),
+			hot,
+			neon
+		)
+	end
 end
 
-local function camp(parent: Instance, index: number, level: number, middle: CFrame, random: Random)
+function STYLES.JungleRuin(
+	model: Model,
+	middle: CFrame,
+	radius: number,
+	_level: number,
+	random: Random
+)
+	local stone, moss = Color3.fromRGB(148, 152, 148), Color3.fromRGB(88, 184, 62)
+	for index, spot in round(middle, radius - 1, 14) do
+		local tall = random:NextNumber(9, 20)
+		part(
+			model,
+			"Pillar",
+			Vector3.new(4.4, tall, 4.4),
+			spot * CFrame.new(0, tall / 2, 0),
+			stone,
+			nil
+		)
+		part(
+			model,
+			"PillarFoot",
+			Vector3.new(6, 2.4, 6),
+			spot * CFrame.new(0, 1.8, 0),
+			stone:Lerp(INK, 0.15),
+			nil
+		)
+		part(
+			model,
+			"Moss",
+			Vector3.new(7.4, 1.4, 7.4),
+			spot * CFrame.new(0, tall + 0.6, 0) * CFrame.Angles(0, index * 0.7, 0.08),
+			moss,
+			nil
+		)
+	end
+	local temple = middle * CFrame.new(0, 0, -radius - 6)
+	for step, size in { { 34, 7, 22 }, { 28, 7, 18 }, { 20, 12, 14 } } do
+		local y = if step == 3 then 20 else step * 7 - 3.5
+		part(
+			model,
+			"Temple",
+			Vector3.new(size[1], size[2], size[3]),
+			temple * CFrame.new(0, y, 0),
+			stone:Lerp(INK, step * 0.05),
+			nil
+		)
+		part(
+			model,
+			"Moss",
+			Vector3.new(size[1] + 1.4, 1.2, size[3] + 1.4),
+			temple * CFrame.new(0, y + size[2] / 2, 0),
+			moss:Lerp(INK, step * 0.06),
+			nil
+		)
+	end
+	for side = -1, 1, 2 do -- the stone face over the door
+		part(
+			model,
+			"Eye",
+			Vector3.new(3.4, 3.4, 0.6),
+			temple * CFrame.new(side * 4.6, 21.6, 7.2),
+			Color3.fromRGB(255, 220, 60),
+			{ Material = Enum.Material.Neon, CanCollide = false }
+		)
+	end
+	part(model, "Mouth", Vector3.new(9, 2.2, 0.6), temple * CFrame.new(0, 16.4, 7.2), INK, DECOR)
+	part(model, "Door", Vector3.new(12, 9, 1), temple * CFrame.new(0, 4.4, 11), INK, DECOR)
+end
+
+function STYLES.FrozenBowl(
+	model: Model,
+	middle: CFrame,
+	radius: number,
+	_level: number,
+	random: Random
+)
+	local ice, deep = Color3.fromRGB(176, 226, 255), Color3.fromRGB(70, 160, 230)
+	for index, spot in round(middle, radius, 18) do
+		shard(
+			model,
+			"IceSpike",
+			spot * CFrame.Angles(math.rad(random:NextNumber(6, 16)), random:NextNumber(0, 1), 0),
+			random:NextNumber(4.5, 7),
+			random:NextNumber(12, 26),
+			if index % 3 == 0 then deep else ice
+		)
+	end
+	local throne = middle * CFrame.new(0, 0, -radius - 6)
+	drum(model, "IceFoot", throne * CFrame.new(0, 5, 0), 30, 10, ice)
+	drum(model, "IceFoot", throne * CFrame.new(0, 12, 0), 24, 4, WHITE)
+	for index = -2, 2 do
+		shard(
+			model,
+			"IceCrown",
+			throne * CFrame.new(index * 5, 13, -2) * CFrame.Angles(0, 0, math.rad(index * -9)),
+			5,
+			26 - math.abs(index) * 6,
+			if index % 2 == 0 then ice else deep
+		)
+	end
+	part(model, "Door", Vector3.new(12, 9, 2), throne * CFrame.new(0, 4.4, 14.6), INK, DECOR)
+end
+
+local function camp(
+	parent: Instance,
+	index: number,
+	level: number,
+	middle: CFrame,
+	random: Random,
+	beast: string?
+)
 	local info = Config.Camps[level]
 	local model = Instance.new("Model")
 	model.Name = "Camp" .. index
 	model:SetAttribute("Level", level)
+	model:SetAttribute("Beast", beast)
+	local style = if beast then (Config.BeastPlaces :: any)[beast] else info.style
 	local radius = Rules.campRadius(level)
-	local tint = ROW_GROUND[level]:Lerp(PATH, 0.55)
+	local tint = if beast then BEAST_GROUND[beast] else ROW_GROUND[level]:Lerp(PATH, 0.55)
 	local ground: Part
-	if info.style == "WarCamp" then
+	if style ~= "StoneFort" then
 		ground = drum(model, "Ground", middle * CFrame.new(0, 0.05, 0), radius * 2, 0.6, tint)
 	else
 		local floor = Vector3.new(radius * 2, 0.6, radius * 2)
@@ -732,13 +861,13 @@ local function camp(parent: Instance, index: number, level: number, middle: CFra
 	ground.PivotOffset = ground.CFrame:ToObjectSpace(middle)
 	model.PrimaryPart = ground
 	CollectionService:AddTag(ground, "Floor")
-	if info.style == "WarCamp" then
+	if style ~= "StoneFort" then
 		drum(model, "Slab", middle * CFrame.new(0, -2.3, 0), radius * 2 + 2, 4.4, STONE)
 	else
 		local slab = Vector3.new(radius * 2 + 2, 4.4, radius * 2 + 2)
 		part(model, "Slab", slab, middle * CFrame.new(0, -2.3, 0), STONE, nil)
 	end
-	STYLES[info.style](model, middle, radius, level, random)
+	STYLES[style](model, middle, radius, level, random)
 	local stand = part(
 		model,
 		"Pod",
@@ -775,8 +904,9 @@ function Valley.renewCamps(map: Instance)
 		local at = (old :: Model):GetPivot()
 		local number = tonumber(string.match(old.Name, "%d+")) or index
 		local level = old:GetAttribute("Level") :: number
+		local beast = old:GetAttribute("Beast") :: string?
 		old:Destroy()
-		camp(folder, number, level, at, Random.new(number))
+		camp(folder, number, level, at, Random.new(number), beast)
 	end
 end
 
@@ -837,16 +967,15 @@ local GROWS: { (Instance, Vector3, number, Random) -> () } = {
 		)
 		for _, blob in { { 0, 14, 0, 11 }, { 4, 11, 2, 8 }, { -4, 12, -2, 8 } } do
 			local wide = blob[4] * scale
-			local leaf = part(
+			part(
 				parent,
 				"Crown",
-				Vector3.new(wide, wide, wide),
-				CFrame.new(at + Vector3.new(blob[1], blob[2], blob[3]) * scale),
-				tint,
+				Vector3.new(wide, wide * 0.7, wide),
+				CFrame.new(at + Vector3.new(blob[1], blob[2], blob[3]) * scale)
+					* CFrame.Angles(0, blob[1] * 0.3 + scale, 0),
+				tint:Lerp(WHITE, (blob[2] - 11) * 0.03),
 				DECOR
 			)
-			leaf.Shape = Enum.PartType.Ball
-			leaf.Material = Enum.Material.LeafyGrass
 		end
 	end,
 	function(parent, at, scale, random)
@@ -958,19 +1087,105 @@ local GROWS: { (Instance, Vector3, number, Random) -> () } = {
 			{ Material = Enum.Material.Neon, CanCollide = false }
 		)
 	end,
+	function(parent, at, scale, random) -- tall jungle trees and palms: a bent trunk and a star of leaves
+		if random:NextNumber() < 0.55 then
+			local dark = Color3.fromRGB(30, 118, 52)
+			part(
+				parent,
+				"Stem",
+				Vector3.new(2.4, 17, 2.4) * scale,
+				CFrame.new(at + Vector3.new(0, 8.5 * scale, 0)),
+				WOOD_DARK,
+				nil
+			)
+			for layer = 0, 2 do
+				local wide = (13 - layer * 3.4) * scale
+				part(
+					parent,
+					"Crown",
+					Vector3.new(wide, 3.4 * scale, wide),
+					CFrame.new(at + Vector3.new(0, (14 + layer * 3.2) * scale, 0))
+						* CFrame.Angles(0, layer * 0.6 + scale * 3, 0),
+					dark:Lerp(GRASS, layer * 0.25),
+					DECOR
+				)
+			end
+			return
+		end
+		local lean = CFrame.new(at) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
+		local top = lean
+		for _ = 1, 4 do
+			local piece = top * CFrame.Angles(math.rad(7), 0, 0)
+			part(
+				parent,
+				"Palm",
+				Vector3.new(1.5, 4, 1.5) * scale,
+				piece * CFrame.new(0, 1.9 * scale, 0),
+				WOOD,
+				nil
+			)
+			top = piece * CFrame.new(0, 3.7 * scale, 0)
+		end
+		for leaf = 0, 5 do
+			part(
+				parent,
+				"PalmLeaf",
+				Vector3.new(2.4, 0.5, 8) * scale,
+				top
+					* CFrame.Angles(0, leaf * math.pi / 3, 0)
+					* CFrame.Angles(math.rad(-22), 0, 0)
+					* CFrame.new(0, 0, 3.6 * scale),
+				if leaf % 2 == 0 then Color3.fromRGB(56, 160, 60) else GRASS,
+				DECOR
+			)
+		end
+	end,
+	function(parent, at, scale, random)
+		rock(parent, at, scale * 5, Color3.fromRGB(150, 168, 186), random)
+	end,
 }
 
--- A sign beside each pass, so players know what waits behind it.
-local function passSign(parent: Instance, wall: number, pass: number)
-	local at = Land.pass(wall, pass)
-	local loop = Config.Walls[wall]
-	local out = Vector3.new(at.X - loop.x, 0, at.Z - loop.z).Unit
-	local spot = at + out * 44 + Vector3.new(-out.Z, 0, out.X) * 19
-	local y = Land.at(spot.X, spot.Z)
-	local inside = at - out * 45
-	local behind = Land.which(inside.X, inside.Z)
-	local foot = CFrame.lookAlong(Vector3.new(spot.X, y, spot.Z), out)
-	local level = if wall == 1 then behind else wall + 2
+local TOWN_COLORS = {
+	Color3.fromRGB(255, 102, 178),
+	Color3.fromRGB(255, 205, 50),
+	Color3.fromRGB(0, 162, 255),
+	Color3.fromRGB(255, 205, 50),
+	Color3.fromRGB(255, 102, 178),
+}
+
+local function board(on: Model, at: CFrame, size: Vector3, color: Color3, words: string)
+	part(on, "BoardEdge", size + Vector3.new(1, 1, -0.2), at, WHITE, DECOR)
+	local face = part(on, "Board", size, at * CFrame.new(0, 0, -0.2), color, DECOR)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 20
+	gui.Parent = face
+	local text = Instance.new("TextLabel")
+	text.Size, text.Position = UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.05, 0.1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = WHITE
+	text.Text = words
+	text.Parent = gui
+end
+
+-- A sign where a trail or bridge begins, so players know what waits on the other side.
+local SIGNS = {
+	["Green Mountains"] = "LEVEL 2\nAutumn Woods",
+	["Mirror Lake"] = "LEVEL 2\nMirror Lake",
+	["Red River"] = "LEVEL 3\nRed Canyon",
+	["The Sea"] = "THE GREAT SEA\nTake a boat!",
+	["Frozen Wall"] = "LEVEL 4\nFrozen Peaks",
+	["Crater Rim"] = "LEVEL 5\nThe Crater",
+}
+local function waySign(parent: Instance, barrier: any, trail: any)
+	local a, b = trail[1], trail[2]
+	local from = Vector3.new(a[1], 0, a[2])
+	local way = (Vector3.new(b[1], 0, b[2]) - from).Unit
+	local spot = from - way * 12 + Vector3.new(-way.Z, 0, way.X) * 25
+	local foot = CFrame.lookAlong(Vector3.new(spot.X, Land.at(spot.X, spot.Z), spot.Z), -way)
 	for _, side in { -1, 1 } do
 		part(
 			parent,
@@ -981,28 +1196,84 @@ local function passSign(parent: Instance, wall: number, pass: number)
 			nil
 		)
 	end
-	local board =
-		part(parent, "PassSign", Vector3.new(16, 6, 0.8), foot * CFrame.new(0, 10, 0), WOOD, nil)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 20
-	gui.Parent = board
-	local words = Instance.new("TextLabel")
-	words.Size, words.Position = UDim2.fromScale(0.92, 0.84), UDim2.fromScale(0.04, 0.08)
-	words.BackgroundTransparency = 1
-	words.Font = Enum.Font.FredokaOne
-	words.TextScaled = true
-	words.TextColor3 = WHITE
-	words.Text = `LEVEL {level}\n{Config.Lands[behind].name}`
-	words.Parent = gui
+	board(
+		parent :: any,
+		foot * CFrame.new(0, 10, -0.6),
+		Vector3.new(16, 6, 0.8),
+		WOOD,
+		SIGNS[barrier.name]
+	)
+end
+
+-- A wide wooden bridge from bank to bank: planks to walk on, beams and posts under them.
+local function bridge(parent: Instance, water: any, trail: any): Model
+	local a, b = trail[1], trail[2]
+	local top = water.water + Config.Bridge.over
+	local from, to = Vector3.new(a[1], top, a[2]), Vector3.new(b[1], top, b[2])
+	local long, wide = (to - from).Magnitude, Config.Bridge.half * 2
+	local model = Instance.new("Model")
+	model.Name = "Bridge"
+	local start = CFrame.lookAt(from, to)
+	local deck = part(
+		model,
+		"Deck",
+		Vector3.new(wide, 1, long),
+		start * CFrame.new(0, -0.5, -long / 2),
+		WOOD_DARK,
+		nil
+	)
+	model.PrimaryPart = deck
+	CollectionService:AddTag(deck, "Floor")
+	local planks = math.round(long / 5)
+	for plank = 1, planks do
+		part(
+			model,
+			"Plank",
+			Vector3.new(wide + 1, 0.3, long / planks - 0.5),
+			start * CFrame.new(0, 0.1, -(plank - 0.5) * long / planks),
+			WOOD:Lerp(PATH, plank % 3 * 0.12),
+			DECOR
+		)
+	end
+	local posts = math.max(1, math.round(long / 20))
+	for side = -1, 1, 2 do
+		for post = 0, posts do
+			local at = start * CFrame.new(side * (wide / 2 + 0.6), 0, -post * long / posts)
+			part(
+				model,
+				"BridgePost",
+				Vector3.new(2, 22, 2),
+				at * CFrame.new(0, -6.4, 0),
+				WOOD_DARK,
+				nil
+			)
+			part(
+				model,
+				"BridgeCap",
+				Vector3.new(2.6, 0.8, 2.6),
+				at * CFrame.new(0, 4.8, 0),
+				Color3.fromRGB(255, 196, 40),
+				DECOR
+			)
+		end
+		part(
+			model,
+			"Rail",
+			Vector3.new(0.8, 0.9, long),
+			start * CFrame.new(side * (wide / 2 + 0.6), 3, -long / 2),
+			WOOD,
+			nil
+		)
+	end
+	model.Parent = parent
+	return model
 end
 
 -- Lava pools and smoke round the boss's floor.
 local function crater(parent: Instance)
 	for index = 0, 8 do
 		local angle = index * 40 + 5
-		local at = Rules.onLoop(Config.Walls[3], angle, -52)
+		local at = Rules.onLoop(Config.Barriers[#Config.Barriers].loop, angle, -52)
 		local y, used = Land.at(at.X, at.Z)
 		if used < 0.1 then
 			local pool = drum(
@@ -1028,6 +1299,227 @@ local function crater(parent: Instance)
 	end
 end
 
+-- The town: a paved round with the shop and the egg house, near every home.
+-- Every frame here looks at the customer along -Z.
+local function marketStall(town: Model, at: CFrame)
+	local red, blue = Color3.fromRGB(226, 48, 48), Color3.fromRGB(0, 132, 232)
+	part(town, "StallFloor", Vector3.new(26, 1, 14), at * CFrame.new(0, 0.5, 0), STONE, nil)
+	part(town, "StallBack", Vector3.new(24, 11, 1), at * CFrame.new(0, 6.5, 6), blue, nil)
+	for side = -1, 1, 2 do
+		for z = -1, 1, 2 do
+			part(
+				town,
+				"StallPost",
+				Vector3.new(1.2, 14, 1.2),
+				at * CFrame.new(side * 11.6, 8, z * 5.6),
+				WOOD,
+				nil
+			)
+		end
+	end
+	for each = 0, 4 do
+		part(
+			town,
+			"StallFront",
+			Vector3.new(4.2, 3.6, 1),
+			at * CFrame.new((each - 2) * 4.5, 2.8, -4.4),
+			blue,
+			nil
+		)
+	end
+	part(
+		town,
+		"StallTop",
+		Vector3.new(24, 0.8, 3.6),
+		at * CFrame.new(0, 5, -4.4),
+		Color3.fromRGB(255, 205, 50),
+		nil
+	)
+	for each = 0, 7 do -- the awning, stripe by stripe
+		local color = if each % 2 == 0 then red else WHITE
+		local x = (each - 3.5) * 3.4
+		part(
+			town,
+			"Awning",
+			Vector3.new(3.4, 0.8, 15),
+			at * CFrame.new(x, 15.4, -0.6) * CFrame.Angles(math.rad(-12), 0, 0),
+			color,
+			nil
+		)
+		part(town, "Awning", Vector3.new(3.4, 2.4, 0.7), at * CFrame.new(x, 12.8, -8), color, DECOR)
+	end
+	board(town, at * CFrame.new(0, 18.6, -6), Vector3.new(15, 4, 0.8), red, "SHOP")
+	-- the goods: what they are is Config.Upgrades; init.server.luau puts a prompt on each
+	for each, name in { "Sword", "Health", "Training" } do
+		local spot = at * CFrame.new((each - 2) * 8.6, 5.4, -4.4)
+		local stand =
+			part(town, "Goods_" .. name, Vector3.new(4, 0.5, 3), spot, INK, { CanCollide = false })
+		Valley.label(
+			stand,
+			"Title",
+			4.6,
+			UDim2.fromScale(7, 1.6),
+			(Config.Upgrades :: any)[name].name
+		)
+		if name == "Sword" then
+			local steel = Color3.fromRGB(205, 210, 220)
+			local up = spot * CFrame.Angles(0, 0, math.rad(35)) * CFrame.new(0, 1.6, 0)
+			part(town, "GoodsBlade", Vector3.new(0.7, 3.4, 0.3), up, steel, DECOR)
+			part(
+				town,
+				"GoodsHilt",
+				Vector3.new(1.8, 0.4, 0.5),
+				up * CFrame.new(0, -1.6, 0),
+				Color3.fromRGB(255, 190, 40),
+				DECOR
+			)
+		elseif name == "Health" then
+			for _, bar in { Vector3.new(2.4, 0.8, 0.8), Vector3.new(0.8, 2.4, 0.8) } do
+				part(town, "GoodsPlus", bar, spot * CFrame.new(0, 1.7, 0), red, DECOR)
+			end
+		else
+			for _, block in { { 0, 1.6, 1.6, 1, 0.8 }, { 0, 2.8, 0.9, 0.9, 0.9 } } do
+				part(
+					town,
+					"GoodsClone",
+					Vector3.new(block[3], block[4], block[5]),
+					spot * CFrame.new(block[1], block[2] - 0.6, 0),
+					CYAN,
+					DECOR
+				)
+			end
+		end
+	end
+end
+
+local function eggHouse(town: Model, at: CFrame)
+	drum(town, "HouseFoot", at * CFrame.new(0, 0.5, 0), 34, 1, Color3.fromRGB(98, 200, 80))
+	-- an egg of drums: how wide each is, from the ground up
+	for each, wide in { 20, 23.5, 25, 25, 23.6, 21, 17, 12 } do
+		drum(
+			town,
+			"HouseShell",
+			at * CFrame.new(0, 2.4 + (each - 1) * 3.2, 0),
+			wide,
+			3.2,
+			TOWN_COLORS[(each - 1) % #TOWN_COLORS + 1]
+		)
+	end
+	drum(town, "HouseTip", at * CFrame.new(0, 27.4, 0), 6, 2, WHITE)
+	part(town, "HouseDoor", Vector3.new(8, 9, 2), at * CFrame.new(0, 5.2, -11.8), WHITE, nil)
+	local light = part(
+		town,
+		"HouseLight",
+		Vector3.new(6, 7.6, 0.4),
+		at * CFrame.new(0, 4.8, -12.9),
+		Color3.fromRGB(255, 236, 150),
+		DECOR
+	)
+	light.Material = Enum.Material.Neon
+	board(
+		town,
+		at * CFrame.new(0, 13, -13.4),
+		Vector3.new(17, 4, 0.8),
+		Color3.fromRGB(124, 64, 226),
+		"EGG HOUSE"
+	)
+end
+
+local function buildTown(parent: Instance)
+	local middle, size = Land.townFrame(), Config.TownSize
+	local town = Instance.new("Model")
+	town.Name = "Town"
+	local floor = drum(
+		town,
+		"Floor",
+		middle * CFrame.new(0, -0.3, 0),
+		size * 2,
+		1,
+		Color3.fromRGB(214, 206, 188)
+	)
+	floor.PivotOffset = floor.CFrame:ToObjectSpace(middle)
+	town.PrimaryPart = floor
+	CollectionService:AddTag(floor, "Floor")
+	drum(town, "Kerb", middle * CFrame.new(0, -2.4, 0), size * 2 + 4, 4.8, STONE)
+	-- a star of the player's blue in the middle, with a big clone on it
+	drum(town, "Stage", middle * CFrame.new(0, 0.6, 0), 20, 1.4, Color3.fromRGB(0, 132, 232))
+	drum(town, "Stage", middle * CFrame.new(0, 1.8, 0), 14, 1.2, WHITE)
+	local blue, pale = Color3.fromRGB(0, 132, 232), Color3.fromRGB(110, 206, 255)
+	local gold = Color3.fromRGB(255, 196, 40)
+	for _, block in
+		{
+			{ "StatueLeg", -1.7, 5.4, 2.8, 6, 2.8, blue },
+			{ "StatueLeg", 1.7, 5.4, 2.8, 6, 2.8, blue },
+			{ "StatueBody", 0, 11.4, 6.2, 6, 3, pale },
+			{ "StatueArm", -4.8, 11.2, 2.8, 6, 2.8, blue },
+			{ "StatueArm", 4.8, 17, 2.8, 6, 2.8, blue },
+			{ "StatueHead", 0, 16.3, 3.8, 3.6, 3.6, pale },
+			{ "StatueCrown", 0, 18.6, 4.2, 1.2, 4, gold },
+			{ "StatueSword", 4.8, 24.4, 0.9, 10, 1.8, WHITE },
+			{ "StatueSword", 4.8, 20.2, 1.2, 1, 5.4, gold },
+		} :: { any }
+	do
+		part(
+			town,
+			block[1],
+			Vector3.new(block[4], block[5], block[6]),
+			middle * CFrame.new(block[2], block[3], 0),
+			block[7],
+			nil
+		)
+	end
+	for _, side in { -0.8, 0.8 } do
+		part(
+			town,
+			"StatueEye",
+			Vector3.new(0.5, 1, 0.2),
+			middle * CFrame.new(side, 16.4, -1.85),
+			INK,
+			DECOR
+		)
+	end
+	-- the shops stand left and right of the way through, turned a little to who comes from the east
+	marketStall(town, middle * CFrame.new(-36, 0.2, 10) * CFrame.Angles(0, math.rad(-70), 0))
+	eggHouse(town, middle * CFrame.new(36, 0.2, 14) * CFrame.Angles(0, math.rad(70), 0))
+	for index = 0, 11 do
+		local turn = CFrame.Angles(0, math.rad(index * 30 + 15), 0)
+		local spot = middle * turn * CFrame.new(0, 0, -size + 4)
+		local bed =
+			part(town, "FlowerBox", Vector3.new(7, 1.6, 3), spot * CFrame.new(0, 1, 0), WOOD, nil)
+		for flower = -1, 1 do
+			part(
+				town,
+				"Flower",
+				Vector3.new(1.4, 1.4, 1.4),
+				bed.CFrame * CFrame.new(flower * 2.1, 1.4, 0),
+				HOME_COLORS[(index * 3 + flower) % #HOME_COLORS + 1],
+				DECOR
+			)
+		end
+		if index % 3 == 1 then
+			local pole = spot * CFrame.new(6.5, 0, 0)
+			part(
+				town,
+				"LampPost",
+				Vector3.new(0.9, 11, 0.9),
+				pole * CFrame.new(0, 5.5, 0),
+				INK,
+				nil
+			)
+			local lamp = part(
+				town,
+				"Lamp",
+				Vector3.new(2, 2, 2),
+				pole * CFrame.new(0, 11.6, 0),
+				Color3.fromRGB(255, 224, 130),
+				DECOR
+			)
+			lamp.Material = Enum.Material.Neon
+		end
+	end
+	town.Parent = parent
+end
+
 -- A camp's open front looks where Config.Places turns it.
 local function campFrame(place: any): CFrame
 	local at, turn = Rules.placeAt(place), math.rad(place.face)
@@ -1051,28 +1543,68 @@ function Valley.build()
 	end
 	Land.build()
 	crater(folders.Ground)
-	for wall, info in Config.Walls do
-		for pass in info.passes do
-			passSign(folders.Ground, wall, pass)
+	for index, dock in Land.docks do
+		local shore, tip = dock.at, dock.at + dock.way * Config.Dock
+		local ends = { { shore.X, shore.Z }, { tip.X, tip.Z } }
+		local made = bridge(folders.Ground, Config.Barriers[4], ends)
+		made.Name = "Dock" .. index
+		waySign(folders.Ground, Config.Barriers[4], ends)
+		-- the bell that calls a boat; server/Boats puts its prompt there
+		local foot = made:GetPivot().Position
+		local post = CFrame.lookAlong(Vector3.new(tip.X, foot.Y + 0.5, tip.Z), dock.way)
+			* CFrame.new(-11, 0, 7)
+		part(made, "BellPost", Vector3.new(1.2, 8, 1.2), post * CFrame.new(0, 4, 0), WOOD_DARK, nil)
+		part(
+			made,
+			"BellArm",
+			Vector3.new(4.6, 0.8, 0.8),
+			post * CFrame.new(1.8, 7.6, 0),
+			WOOD_DARK,
+			DECOR
+		)
+		part(
+			made,
+			"Bell",
+			Vector3.new(2, 2.2, 2),
+			post * CFrame.new(3.2, 6, 0),
+			Color3.fromRGB(255, 196, 40),
+			DECOR
+		)
+	end
+	for _, barrier in Config.Barriers do
+		for index, trail in if barrier.ocean then {} else barrier.trails do
+			if barrier.kind == "water" then
+				bridge(folders.Ground, barrier, trail)
+			end
+			-- a way over an isle has two bridges and needs one sign
+			if not barrier.isles or index % 2 == 1 then
+				waySign(folders.Ground, barrier, trail)
+			end
 		end
 	end
+	buildTown(map)
 	for index in Config.Homes do
-		local at = Land.point("H" .. index)
-		home(folders.Homes, index, CFrame.lookAt(at, Vector3.new(0, at.Y, 0)))
+		home(folders.Homes, index, Land.homeFrame(index))
 	end
 	for index, place in Config.Places do
-		camp(folders.Camps, index, place.level, campFrame(place), random)
+		camp(folders.Camps, index, place.level, campFrame(place), random, place.beast)
 	end
 	local placed, tries = 0, 0
-	while placed < 2200 and tries < 26000 do
+	while placed < 3600 and tries < 60000 do
 		tries += 1
-		local x = random:NextNumber(-1, 1) * Config.Reach
-		local z = random:NextNumber(-1, 1) * Config.Reach
+		local x = random:NextNumber(-1, 1) * Config.Wide
+		local z = random:NextNumber(-1, 1) * Config.Deep
 		local y, used = Land.at(x, z)
 		local slope = math.abs(Land.at(x + 5, z) - y) + math.abs(Land.at(x, z + 5) - y)
 		-- woods and clearings rather than an even sprinkle
 		local wood = math.noise(x / 130, 7.5, z / 130) + random:NextNumber(-0.35, 0.35)
-		if used < 0.1 and y > 1.5 and slope < 6 and (wood > -0.05 or Land.which(x, z) > 1) then
+		if
+			used < 0.1
+			and not Land.shore(x, z)
+			and not Land.mountain(x, z)
+			and slope < 6
+			and (wood > -0.05 or Land.which(x, z) > 1)
+		then
 			placed += 1
 			GROWS[Land.which(x, z)](
 				folders.Scenery,
@@ -1082,20 +1614,34 @@ function Valley.build()
 			)
 		end
 	end
-	-- nobody swims off the map
-	for piece = 0, 89 do
-		local at = Rules.onLoop(Config.Coast, piece * 4, 85)
-		local next = Rules.onLoop(Config.Coast, piece * 4 + 4, 85)
-		local up = Vector3.new(0, 100, 0)
-		local wall = part(
-			folders.Ground,
-			"Edge",
-			Vector3.new(6, 300, (next - at).Magnitude + 12),
-			CFrame.lookAt((at + next) / 2 + up, next + up),
-			INK,
-			{ Transparency = 1, CanQuery = false }
-		)
-		wall.CastShadow = false
+	-- the border of the world, far out in the water
+	for side = -1, 1, 2 do
+		for _, wall in
+			{
+				{ side * Config.Wide, 0, 6, Config.Deep * 2 },
+				{ 0, side * Config.Deep, Config.Wide * 2, 6 },
+			}
+		do
+			for piece = -1.5, 1.5 do -- a part is at most 2048 long
+				local long = Vector3.new(wall[3], 300, wall[4])
+				local half = if wall[3] > 6
+					then Vector3.new(0.25, 1, 1)
+					else Vector3.new(1, 1, 0.25)
+				local off = long
+					* half
+					* Vector3.new(if wall[3] > 6 then 1 else 0, 0, if wall[3] > 6 then 0 else 1)
+					* piece
+				local edge = part(
+					folders.Ground,
+					"Edge",
+					long * half,
+					CFrame.new(Vector3.new(wall[1], 100, wall[2]) + off),
+					INK,
+					{ Transparency = 1, CanQuery = false }
+				)
+				edge.CastShadow = false
+			end
+		end
 	end
 	map.Parent = workspace
 	local haze = Lighting:FindFirstChildOfClass("Atmosphere")

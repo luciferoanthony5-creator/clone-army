@@ -38,14 +38,22 @@ Heard on a voice call, so single words may be off.
 - [x] The owner finished this playtest. Next: the owner picks models, they are built, then the release.
 - [x] "Too toy like": real materials, earthier colours and lower sun on the whole map; every model sheet redrawn. (Replaced by the next line.)
 - [ ] Rough texture on everything was not what the owner meant. New look: see "Look" in `GAME_DESIGN.md`; close to basic Roblox colours and blocks, gear stays, eggs and shops more colourful. Sheets redrawn and the map restyled in Studio (saved, not published). The owner is sending reels and Roblox screenshots for it.
-- [ ] The picks: `options/picks/index.html` (classes, clone looks, enemies, bosses, boss places, weapons, camps, signs, trees, eggs and shops).
+- [x] The owner's picks from the picking page, 2026-12-28:
+  - Classes: 1 Knight, 2 Steel Guard, 3 Forest Hood, 5 Mountain Man, 9 Crystal Sage
+  - Clone looks: 2 Golden Statue, 4 Lava Cracked Rock, 5 Galaxy Starlight, 6 Slimy Mushroom, 8 Frozen Yeti
+  - Enemies: 1 Raiders, 4 Frost Trolls, 5 Magma Golems, 6 Dark Knights
+  - Bosses: 1 Old Kaboom, 2 King Gloop, 3 Bonejaw. Boss places: 1 Volcano Throne, 4 Jungle Ruin, 5 Frozen Bowl
+  - Weapons: bows 1 Hunter, 2 Bone; shields 5 Knight, 6 Moss Rock, 7 Iron and Wood; staffs 9 Storm Claw, 10 Raw Crystal, 11 Horned Skull, 12 Ember Root
+  - Camps: 1 Raider Tents, 3 Rock Towers, 4 Troll Tents, 6 Log Fort. Signs: 1 Wood Planks. Trees: all nine
+  - Eggs: 1 Stripes, 3 Lava Hatcher, 4 Star. Shop: 5 Market Stall. Egg shop: 8 Egg House
+- [ ] The models still need to be better, and faces closer to Roblox faces. A fresh session ("clone2") designs the picked subjects anew, without the reels or the old pictures, close to the scrap game's look (`art/models/`, `options/models/`). It shows them in Blender or as PNGs, not as an HTML page. They go into the game once the owner has seen them; the release waits for that.
 
-### Map layout (said at the end of the call, not started)
-The look and style of the map are going in a great direction; only the layout should change.
-- [ ] Green fields as far as you can see instead of an island, with a world border.
-- [ ] All homes on one side, in the large green half, not in a circle round the map. Keep them as far apart as now, so the green part grows.
-- [ ] Battle loops near the homes.
-- [ ] A main place near all homes with the shop and the egg shop; players cannot fight each other there.
+### Map (owner, 2026-12-28: "a journey")
+Green land with homes and shops in the west, level 1 camps to the east, then mountains with passes, and larger obstacles (sea, lake, trails) instead of rings. Drawing: `options/map/outline.png`.
+- [x] The first version was a rectangle with bridges over the sea. The owner wanted it more open, with boats, a vaster sea and King Gloop in his own jungle, and approved outline 4.
+- [x] Built: two lands with natural coasts and islands, wider lands, free boats, 2 to 3 minutes from home to the far end.
+- [x] The town counter sells all three upgrades (the goods stood too close together).
+- [ ] The owner's look at it in the game. The boss places, shops and boat are plain blocks until the models come.
 
 ## Not tested yet
 Bosses, carrying a cage home, home upgrades, volume sliders, phone, gamepad.
