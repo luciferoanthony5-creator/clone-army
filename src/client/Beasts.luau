@@ -1,5 +1,5 @@
 --!strict
--- The beast bosses: sculpted in art/models/bosses.py (Old Kaboom still in art/beasts.py), moved by code, and the show around their big moves.
+-- The beast bosses: sculpted in art/models/bosses.py, moved by code, and the show around their big moves.
 -- The server decides where and when a move lands (server/Beasts.luau); this only draws it.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,6 +35,7 @@ type Look = {
 	hot: Color3,
 	mouth: Vector3, -- from the middle of its head
 	top: number, -- where the health bar hangs over the joint of the head
+	crater: Vector3?, -- where it erupts, from the middle of its body
 	stoop: number?, -- how far it sinks into its knees when standing
 	soft: boolean?, -- squashes like jelly
 	shot: "rock" | "glob", -- what it rains
@@ -62,8 +63,10 @@ local LOOKS: { [string]: Look } = {
 	["Old Kaboom"] = {
 		glow = rgb(255, 106, 28),
 		hot = rgb(255, 214, 90),
-		mouth = Vector3.new(0, -0.8, -7),
-		top = 7,
+		mouth = Vector3.new(0, -0.8, -5.8),
+		top = 8,
+		crater = Vector3.new(0, 14, 0),
+		stoop = 1.5,
 		shot = "rock",
 	},
 	["Bonejaw"] = {
@@ -83,9 +86,6 @@ local LOOKS: { [string]: Look } = {
 		shot = "glob",
 	},
 }
-
--- What the pieces of a beast are made of, by the name of their node.
-local SURFACES = { shell = Enum.Material.Rock, crown = Enum.Material.CorrodedMetal }
 
 local Beasts = {}
 -- Set by the game: a foot or a whole jelly comes down. `weight`: 1 for a plain step.
@@ -148,14 +148,6 @@ function Beasts.build(name: string): Beast
 	end
 	for _, piece in pieces do
 		local part = piece:Clone() :: BasePart
-		if piece:GetAttribute("Kind") == "plain" and not piece:GetAttribute("Sculpted") then
-			local surface = SURFACES[piece.Name]
-			if surface then
-				part.Material = surface
-			elseif not LOOKS[name].soft then
-				part.Material = Enum.Material.Leather -- a thick hide
-			end
-		end
 		hold(part, node(piece.Name), part.CFrame - piece:GetAttribute("Pivot") :: Vector3)
 	end
 	for index = 1, 4 do
@@ -528,13 +520,9 @@ function Beasts.pose(
 			drop + fly * 11,
 			-snap * 1.4 + back * 3.4
 		) * CFrame.Angles(0, whip, 0) * CFrame.Angles(pitch, 0, roll))
-		-- the shell is heavy and comes after
-		local shell = spring(beast, "shell", drop, 17, 0.25, dt)
-		set(
-			"shell",
-			CFrame.new(0, math.clamp((shell - drop) * 0.5, -0.5, 0.7), 0)
-				* CFrame.Angles(0, 0, shiver * 0.15 - roll * 0.25)
-		)
+		-- the rocks over the crater float, and are thrown up by every heavy blow
+		local rocks = spring(beast, "crown", breathe * 0.35 + roar * 2.4, 9, 0.3, dt)
+		set("rocks", CFrame.new(0, math.max(rocks, -0.8), 0) * CFrame.Angles(0, now * 0.4, 0))
 	end
 
 	-- neck and head: held level, looking where it turns, with their own weight
@@ -545,11 +533,15 @@ function Beasts.pose(
 	if soft then -- a face in the jelly cannot turn away from it
 		neck, look, idle = 0, look * 0.12, 0
 	end
-	set(
-		"neck1",
-		CFrame.new(0, 0, draw * 1.8 - snap * 2.4 - roar * 0.8)
-			* CFrame.Angles(neck, look * 0.5 + idle, 0)
-	)
+	local reach = CFrame.new(0, 0, draw * 1.8 - snap * 2.4 - roar * 0.8)
+	if nodes.neck2 then -- a neck of two links rises for a roar; the second comes a beat after
+		local late = spring(beast, "neck2", neck * 0.5 + roar * 0.24, 8, 0.4, dt)
+		set("neck1", reach * CFrame.Angles(neck * 0.6 + roar * 0.2, look * 0.3 + idle, 0))
+		set("neck2", CFrame.Angles(late, look * 0.3 + idle, 0))
+		set("brows", CFrame.new(0, roar * 0.3 - snap * 0.25, 0))
+	else
+		set("neck1", reach * CFrame.Angles(neck, look * 0.5 + idle, 0))
+	end
 	set(
 		"head1",
 		CFrame.new(0, if soft then -crouch * 0.8 else 0, 0)
@@ -852,8 +844,8 @@ function Beasts.act(beast: Beast, data: any, close: boolean, landed: () -> ())
 	end
 	if data.move == "erupt" or data.move == "spit" then
 		task.delay(math.max(0, data.windup - AIR), function()
-			local from = if look.shot == "rock"
-				then beast.nodes.shell.now * Vector3.new(0, 15.5, 0)
+			local from = if look.crater
+				then beast.nodes.body.now * look.crater
 				else beast.nodes.head1.now * look.mouth
 			Vfx.nova(look, from, 9, 16)
 			for index, mark in data.marks do

@@ -1,4 +1,532 @@
 {
+ "OldKaboom_body__plain": {
+  "beast": "Old Kaboom",
+  "node": "body",
+  "parent": null,
+  "kind": "plain",
+  "triangles": 792,
+  "pivot": [
+   0.0,
+   6.8,
+   0.0
+  ],
+  "size": [
+   27.8571,
+   16.84,
+   27.4062
+  ],
+  "center": [
+   0.0,
+   13.02,
+   0.0
+  ]
+ },
+ "OldKaboom_body__neon": {
+  "beast": "Old Kaboom",
+  "node": "body",
+  "parent": null,
+  "kind": "neon",
+  "triangles": 252,
+  "pivot": [
+   0.0,
+   6.8,
+   0.0
+  ],
+  "size": [
+   22.0645,
+   13.5873,
+   23.2
+  ],
+  "center": [
+   0.0,
+   14.7936,
+   0.0
+  ]
+ },
+ "OldKaboom_neck1__plain": {
+  "beast": "Old Kaboom",
+  "node": "neck1",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 72,
+  "pivot": [
+   0.0,
+   6.8,
+   -8.8
+  ],
+  "size": [
+   5.7063,
+   6.2556,
+   5.7042
+  ],
+  "center": [
+   0.0,
+   6.8673,
+   -9.9753
+  ]
+ },
+ "OldKaboom_neck2__plain": {
+  "beast": "Old Kaboom",
+  "node": "neck2",
+  "parent": "neck1",
+  "kind": "plain",
+  "triangles": 144,
+  "pivot": [
+   0.0,
+   7.4,
+   -12.4
+  ],
+  "size": [
+   5.44,
+   6.7081,
+   7.0065
+  ],
+  "center": [
+   0.0,
+   8.154,
+   -13.2632
+  ]
+ },
+ "OldKaboom_head1__plain": {
+  "beast": "Old Kaboom",
+  "node": "head1",
+  "parent": "neck2",
+  "kind": "plain",
+  "triangles": 722,
+  "pivot": [
+   0.0,
+   9.4,
+   -15.0
+  ],
+  "size": [
+   6.6,
+   5.8253,
+   7.466
+  ],
+  "center": [
+   0.0,
+   11.1126,
+   -17.333
+  ]
+ },
+ "OldKaboom_jaw1__plain": {
+  "beast": "Old Kaboom",
+  "node": "jaw1",
+  "parent": "head1",
+  "kind": "plain",
+  "triangles": 112,
+  "pivot": [
+   0.0,
+   9.0,
+   -16.8
+  ],
+  "size": [
+   5.52,
+   4.74,
+   4.88
+  ],
+  "center": [
+   0.0,
+   6.57,
+   -18.5
+  ]
+ },
+ "OldKaboom_brows__plain": {
+  "beast": "Old Kaboom",
+  "node": "brows",
+  "parent": "head1",
+  "kind": "plain",
+  "triangles": 48,
+  "pivot": [
+   0.0,
+   12.4,
+   -20.4
+  ],
+  "size": [
+   8.3347,
+   1.9824,
+   1.0
+  ],
+  "center": [
+   0.0,
+   12.2109,
+   -20.56
+  ]
+ },
+ "OldKaboom_rocks__plain": {
+  "beast": "Old Kaboom",
+  "node": "rocks",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 132,
+  "pivot": [
+   0.0,
+   20.0,
+   0.0
+  ],
+  "size": [
+   6.1025,
+   2.5109,
+   3.3301
+  ],
+  "center": [
+   0.6455,
+   23.9357,
+   0.0584
+  ]
+ },
+ "OldKaboom_rocks__neon": {
+  "beast": "Old Kaboom",
+  "node": "rocks",
+  "parent": "body",
+  "kind": "neon",
+  "triangles": 54,
+  "pivot": [
+   0.0,
+   20.0,
+   0.0
+  ],
+  "size": [
+   5.4553,
+   3.4181,
+   2.6482
+  ],
+  "center": [
+   0.6677,
+   22.5091,
+   0.069
+  ]
+ },
+ "OldKaboom_leg1__plain": {
+  "beast": "Old Kaboom",
+  "node": "leg1",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 56,
+  "pivot": [
+   8.8,
+   7.0,
+   -7.2
+  ],
+  "size": [
+   6.4606,
+   3.2,
+   6.5757
+  ],
+  "center": [
+   8.8,
+   5.0,
+   -7.2429
+  ]
+ },
+ "OldKaboom_shin1__plain": {
+  "beast": "Old Kaboom",
+  "node": "shin1",
+  "parent": "leg1",
+  "kind": "plain",
+  "triangles": 112,
+  "pivot": [
+   8.8,
+   4.0,
+   -7.2
+  ],
+  "size": [
+   6.0715,
+   5.2,
+   6.1369
+  ],
+  "center": [
+   8.8,
+   3.8,
+   -7.218
+  ]
+ },
+ "OldKaboom_foot1__plain": {
+  "beast": "Old Kaboom",
+  "node": "foot1",
+  "parent": "shin1",
+  "kind": "plain",
+  "triangles": 152,
+  "pivot": [
+   8.8,
+   1.5,
+   -7.2
+  ],
+  "size": [
+   7.6099,
+   2.9,
+   8.2102
+  ],
+  "center": [
+   8.9569,
+   1.45,
+   -7.657
+  ]
+ },
+ "OldKaboom_leg3__plain": {
+  "beast": "Old Kaboom",
+  "node": "leg3",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 56,
+  "pivot": [
+   8.8,
+   7.0,
+   7.2
+  ],
+  "size": [
+   6.3594,
+   3.2,
+   6.5324
+  ],
+  "center": [
+   8.8,
+   5.0,
+   7.1337
+  ]
+ },
+ "OldKaboom_shin3__plain": {
+  "beast": "Old Kaboom",
+  "node": "shin3",
+  "parent": "leg3",
+  "kind": "plain",
+  "triangles": 112,
+  "pivot": [
+   8.8,
+   4.0,
+   7.2
+  ],
+  "size": [
+   5.9759,
+   5.2,
+   6.1253
+  ],
+  "center": [
+   8.8,
+   3.8,
+   7.1456
+  ]
+ },
+ "OldKaboom_foot3__plain": {
+  "beast": "Old Kaboom",
+  "node": "foot3",
+  "parent": "shin3",
+  "kind": "plain",
+  "triangles": 152,
+  "pivot": [
+   8.8,
+   1.5,
+   7.2
+  ],
+  "size": [
+   7.3523,
+   2.9,
+   8.1296
+  ],
+  "center": [
+   8.8813,
+   1.45,
+   6.73
+  ]
+ },
+ "OldKaboom_leg2__plain": {
+  "beast": "Old Kaboom",
+  "node": "leg2",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 56,
+  "pivot": [
+   -8.8,
+   7.0,
+   -7.2
+  ],
+  "size": [
+   6.4606,
+   3.2,
+   6.5757
+  ],
+  "center": [
+   -8.8,
+   5.0,
+   -7.2429
+  ]
+ },
+ "OldKaboom_shin2__plain": {
+  "beast": "Old Kaboom",
+  "node": "shin2",
+  "parent": "leg2",
+  "kind": "plain",
+  "triangles": 112,
+  "pivot": [
+   -8.8,
+   4.0,
+   -7.2
+  ],
+  "size": [
+   6.0715,
+   5.2,
+   6.1369
+  ],
+  "center": [
+   -8.8,
+   3.8,
+   -7.218
+  ]
+ },
+ "OldKaboom_foot2__plain": {
+  "beast": "Old Kaboom",
+  "node": "foot2",
+  "parent": "shin2",
+  "kind": "plain",
+  "triangles": 152,
+  "pivot": [
+   -8.8,
+   1.5,
+   -7.2
+  ],
+  "size": [
+   7.6099,
+   2.9,
+   8.2102
+  ],
+  "center": [
+   -8.9569,
+   1.45,
+   -7.657
+  ]
+ },
+ "OldKaboom_leg4__plain": {
+  "beast": "Old Kaboom",
+  "node": "leg4",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 56,
+  "pivot": [
+   -8.8,
+   7.0,
+   7.2
+  ],
+  "size": [
+   6.3594,
+   3.2,
+   6.5324
+  ],
+  "center": [
+   -8.8,
+   5.0,
+   7.1337
+  ]
+ },
+ "OldKaboom_shin4__plain": {
+  "beast": "Old Kaboom",
+  "node": "shin4",
+  "parent": "leg4",
+  "kind": "plain",
+  "triangles": 112,
+  "pivot": [
+   -8.8,
+   4.0,
+   7.2
+  ],
+  "size": [
+   5.9759,
+   5.2,
+   6.1253
+  ],
+  "center": [
+   -8.8,
+   3.8,
+   7.1456
+  ]
+ },
+ "OldKaboom_foot4__plain": {
+  "beast": "Old Kaboom",
+  "node": "foot4",
+  "parent": "shin4",
+  "kind": "plain",
+  "triangles": 152,
+  "pivot": [
+   -8.8,
+   1.5,
+   7.2
+  ],
+  "size": [
+   7.3523,
+   2.9,
+   8.1296
+  ],
+  "center": [
+   -8.8813,
+   1.45,
+   6.73
+  ]
+ },
+ "OldKaboom_tail1__plain": {
+  "beast": "Old Kaboom",
+  "node": "tail1",
+  "parent": "body",
+  "kind": "plain",
+  "triangles": 88,
+  "pivot": [
+   0.0,
+   5.8,
+   10.0
+  ],
+  "size": [
+   3.8,
+   4.0254,
+   5.113
+  ],
+  "center": [
+   0.0,
+   5.6873,
+   10.6565
+  ]
+ },
+ "OldKaboom_tail2__plain": {
+  "beast": "Old Kaboom",
+  "node": "tail2",
+  "parent": "tail1",
+  "kind": "plain",
+  "triangles": 88,
+  "pivot": [
+   0.2,
+   5.0,
+   12.8
+  ],
+  "size": [
+   2.88,
+   3.1303,
+   4.0163
+  ],
+  "center": [
+   0.2,
+   4.8749,
+   13.3682
+  ]
+ },
+ "OldKaboom_tail3__plain": {
+  "beast": "Old Kaboom",
+  "node": "tail3",
+  "parent": "tail2",
+  "kind": "plain",
+  "triangles": 88,
+  "pivot": [
+   0.6,
+   4.2,
+   15.0
+  ],
+  "size": [
+   2.0,
+   2.0,
+   3.4283
+  ],
+  "center": [
+   0.6,
+   4.2,
+   15.7142
+  ]
+ },
  "KingGloop_body__plain": {
   "beast": "King Gloop",
   "node": "body",

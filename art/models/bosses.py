@@ -250,6 +250,9 @@ ALL = {"old-kaboom": (old_kaboom, "basalt_l", 9.2, 26), "king-gloop": (king_gloo
 # For the game: each piece of the model becomes a node of client/Beasts.luau, which moves it round its joint.
 # piece: (node, what it hangs from). A piece without a joint of its own turns round the point given here.
 GAME = {
+    "Old Kaboom": (old_kaboom, 2.0, {"Shell": ("body", None, (0, 3.4, 0)), "Rocks": ("rocks", "body"), "Neck": ("neck1", "body"), "Neck2": ("neck2", "neck1"), "Skull": ("head1", "neck2"), "Jaw": ("jaw1", "head1"), "Brows": ("brows", "head1"),
+                                     **{f"Tail{i}": (f"tail{i}", f"tail{i - 1}" if i > 1 else "body") for i in (1, 2, 3)},
+                                     **{part + leg: (f"{node}{i}", f"{up}{i}" if up else "body") for i, leg in enumerate(("FR", "FL", "BR", "BL"), 1) for part, node, up in (("Thigh", "leg", ""), ("Shin", "shin", "leg"), ("Foot", "foot", "shin"))}}),
     "King Gloop": (king_gloop, 1.7, {"Jelly": ("body", None, (0, 0, 0)), "Puddle": ("puddle", None, (0, 0, 0)), "Skin": ("head1", "body", (0, 4.6, 0)), "Swallowed": ("inside", "body", (0, 3.4, -1.5)),
                                      "Crown": ("crown", "head1", (0.5, 10.3, 0)), "ArmR": ("arm1", "body"), "ArmL": ("arm2", "body")}),
     "Bonejaw": (bonejaw, 1.7, {"Hips": ("hips", "body"), "Body": ("body", None), "Skull": ("head1", "body"), "Jaw": ("jaw1", "head1"),
