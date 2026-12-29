@@ -36,37 +36,48 @@ Long goals: five camp levels, Archer and Tank unlocks, five mutations, the beast
 Raiding other players, trading, gems, barracks buffs, anything for Robux. Stealing from
 players is the strongest next step, once the loop is fun against camps.
 
-## Looks (picked by the owner, 2026-12-22)
+## Look (owner, 2026-12-29: "I like the game style and theme that we built this session")
 
-| | Default, in the game | Later, as cosmetics |
-| --- | --- | --- |
-| Clone machine | Bubble tube | Giant photocopier, clone toaster, gumball machine |
-| What you carry | Cage | Glass tube, ice block, glowing egg |
+Everything new matches the models in `art/models`: a bright, blocky Roblox world whose detail is built.
 
-Camps change with their level: 1 and 2 are war camps, 3 and 4 stone forts, and each boss has a place of
-its own (`Config.BeastPlaces`). Each style is a function in `STYLES` in `Valley.luau`.
-Units ignore walls, so every style has a door at the back for the chasers and an open front, and the
-floor arrow leads through that front.
-
-Clones are exact copies of the avatar; guards are shadow copies. Cosmetics change looks; strength
-stays the same. Each machine is one builder in `Valley.luau` that provides `Tray` and `Out`; each pod
-is one builder in `Camps.luau`. How players get cosmetics is not decided. Sheets: `options/`.
-
-## Look (owner, 2026-12-28; replaces the rugged, textured look)
-
-"Everything being roughly textured was not exactly what I had in mind." The look stays close to basic
-Roblox: block builds in the classic Roblox colours, like the owner's scrap game.
-
-- **Crisp blocks.** Rounded edges and one solid colour per piece. No grain, dirt or dents.
-- **Detail is built, not painted on.** Planks, window frames, straps and rivets are pieces (the lesson of
-  the owner's modeling reel). Moss, leaves and snow are chunky blocks, not ovals.
-- **Surfaces mean something.** Metal shines, glass is clear, only magic, lava and lamps glow.
-- **Colours mean something.** Bright blue: clones and the player's side. Gold: rewards. Red eyes and
-  dark armour: enemies. Meadow green, woods red and orange, canyon sand, snow white and blue, crater black and lava.
+- **Blocks with crisp, cut edges.** Edges are slightly bevelled, rocks and monsters have flat facets. Not
+  ovals, not candy.
+- **One solid colour per piece**, close to the classic Roblox colours (`PAL` in `art/models/kit.py`). No
+  textures, grain, dirt or dents.
+- **Detail is built from pieces**: planks, straps, rivets, window frames, chunky moss, leaves and snow.
+- **People stand on Roblox's new avatar body**: shaped limbs, hands with fingers, a jointed run. Sturdy, normal
+  proportions, never tall and lean. Faces are drawn like Roblox faces, flat and without a nose.
+- **Everybody bends at the joints.** Trolls and golems have knees and elbows too. Bosses are heavy: feet stay
+  planted, the ground gives way and shakes under a step, and the head stays calm.
+- **Only magic, lava, ice crystals, lamps and the Dark Knights' red glow.** Metal has a slight shine, glass is clear.
+- **Colours mean something.** Bright blue: clones and the player's side. Gold: rewards. Glowing red and
+  dark armour: Dark Knights. Meadow green, woods red and orange, canyon sand, snow white and blue, crater black and lava.
 - **Eggs and shops are the most colourful things on the map**, so they are found from far away.
-- The gear designs stay as they are; the owner likes them.
+- **Our own designs.** Reels give the feel, not the model.
 
-`art/picks.py` draws in this look (`clean`, `mat`); `src/server/Look.luau` puts it on the map.
+Where it is made: `art/models` holds every model, `src/server/Sculpt.luau` puts camps, plants and shops on the
+map, `src/server/Look.luau` gives everything built from parts the same colours and smooth surfaces.
+
+**In the game, all approved on 2026-12-28:**
+
+| | |
+| --- | --- |
+| Special clones | Golden Statue, Lava Cracked Rock, Galaxy Starlight, Slimy Mushroom, Frozen Yeti; every other clone is an exact copy of the avatar |
+| Guards | Raiders, Dark Knights, Frost Trolls, Magma Golems |
+| Bosses and places | Old Kaboom in the Volcano Throne, King Gloop in the Jungle Ruin, Bonejaw in the Frozen Bowl |
+| Camps | Raider Tents, Log Fort, Rock Towers, Troll Tents, with Wood Planks signs |
+| Weapons | bows Hunter and Bone; shields Knight, Moss Rock, Iron and Wood; staffs Storm Claw, Raw Crystal, Horned Skull, Ember Root |
+| Town and land | eggs Stripes, Lava Hatcher and Star; Market Stall, Egg House, nine kinds of trees, boat and dock |
+
+The hero's sword, the giant's fists and the hat come from `art/gear.py` (`Config.Gear`). The owner likes them.
+
+Units ignore walls, so every camp has a door at the back for the chasers and an open front, and the floor
+arrow leads through that front.
+
+**Machine and cage** (owner, 2026-12-22): the clone machine is a bubble tube, and what you carry is a cage. Later,
+as cosmetics: giant photocopier, clone toaster and gumball machine; glass tube, ice block and glowing egg.
+Cosmetics change looks; strength stays the same. How players get them is not decided. Each machine is one
+builder in `Valley.luau` that provides `Tray` and `Out`; each cage is one builder in `Camps.luau`.
 
 ## Why this loop
 
@@ -162,9 +173,10 @@ their own music. The sound board (B, or the Test window) has four pads for each:
 game uses it at once. The owner's picks are option 1, which is what plays now; gift sounds are still to be chosen. Lists:
 `src/shared/SoundList.luau`, licensed libraries only.
 
-## Weapons and stands (waiting for the owner's choice)
+## Home stands (waiting for the owner's choice)
 
-Designs in `options/gear-*.png`, drawn by `art/gear.py`. The game still has the plain block versions.
+The stands at home are still plain blocks. The four ideas in `options/gear-stands.png` are older than the look above;
+the chosen one is built in that look.
 
 ## Test version
 

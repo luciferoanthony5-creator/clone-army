@@ -6,9 +6,10 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 | Folder | What is in it |
 | --- | --- |
 | `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Powers` (styles, moves, finishing moves), `Layout` (the map, written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
-| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (materials, colours and light of the map), `Sculpt` (puts the models of camps, plants and shops on it),  `Data` (saves), `Tests` |
+| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (colours, surfaces and light of the parts of the map), `Sculpt` (puts the models of camps, plants and shops on it),  `Data` (saves), `Tests` |
 | `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves in an attack), `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
-| `art` | Blender scripts for the design sheets and home scene, and the UI mockups (`ui/shots.js`); all draw into `options/` |
+| `art/models` | Blender scripts for the characters, bosses, camps, plants, shops and gear, in the game's look ("Look" in `GAME_DESIGN.md`); `kit.py` has the colours and shapes to start from |
+| `art` | The home models, the sword, fists and hat, the store pictures and the UI mockups (`ui/shots.js`). `beasts.py`, `picks.py`, `sheets.py`, `styles.py` and `maps.py` drew earlier ideas and are not the look to follow |
 | `scripts` | Studio tools |
 
 ## Working on it
@@ -21,7 +22,8 @@ Studio that has it open.
     python scripts/layout.py                    plan the map into src/shared/Layout.luau and options/map/outline.png, then --rebuild-map --dress --docks --look --sculpt
     node scripts/steps.js play "wait 6000" "shot hud"   many Studio steps over one connection; also phones: "device iphone_7"
     node scripts/import-models.js               upload the home models that art/export.py wrote
-    node scripts/import-models.js beasts        upload the bosses that art/beasts.py wrote (uploaded now: 78888427673621)
+    node scripts/import-models.js bosses        upload the bosses that art/models/bosses.py wrote
+    node scripts/import-people.js new           upload the characters, boats, camps, plants and shops that art/models/light.py, brutes.py and ship.py wrote
     node scripts/import-models.js gear          upload the weapons that art/export_gear.py wrote (uploaded now: 102974709730187); Config.Gear says which are worn
     python art/sun.py                           paint the Black Sun's crown, then upload-image.js; the ids go in Show.luau
     node scripts/studio-sync.js --dress         put those models on the homes and trees
@@ -29,8 +31,6 @@ Studio that has it open.
     node scripts/test.js      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode (tour.luau tries everything a tester can, bosses.luau fights the bosses)
     node scripts/steps.js … "record ults 34 @scripts/ults.luau"   films all finishing moves; with a simulated phone the whole picture is seen
-    blender --background --factory-startup --python art/maps.py -- rings       map ideas (also steps, islands), into options/.map
-    blender --background --factory-startup --python art/styles.py -- sword     fighting style ideas, into options/.map
     node scripts/check.mjs                      format and lint
     powershell scripts/publish.ps1              publish to live players (stop Play and save the place first)
 
@@ -39,7 +39,7 @@ place; `--rebuild-map` replaces the map and the terrain, including edits made in
 follow it with `--dress --docks --look --sculpt` in the same call.
 
 In a test version, **B** opens the sound board: four choices for every sound and song.
-`art/gear.py` draws the weapon and stand designs into `options/`.
+`art/gear.py` draws the sword, fist, hat and home stand designs into `options/`.
 
 ## Testing in the live game
 
