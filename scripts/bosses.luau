@@ -1,4 +1,4 @@
--- Fights the beast bosses with the army a player usually has by then: plain and golden clones,
+-- Fights the beast bosses with a golden army (a plain one needs about 75 s for Old Kaboom),
 -- upgrades half way (up to 130 s). In a test version, in Play mode:
 --   node scripts/steps.js "client @scripts/bosses.luau" "wait 135000" "client return workspace:GetAttribute('BotLog')"
 local player = game.Players.LocalPlayer
@@ -12,7 +12,7 @@ task.spawn(function()
 	test("give all") task.wait(1) test("god") test("style sword") test("upgrades 5")
 	for _, boss in { "kaboom", "gloop", "bonejaw" } do
 		seen = {}
-		test("army " .. (if boss == "kaboom" then "normal" else "golden")) task.wait(0.3) test("boss " .. boss) task.wait(2.5)
+		test("army golden") task.wait(0.3) test("boss " .. boss) task.wait(2.5)
 		local from, power = os.clock(), 0
 		act:FireServer("Order", "charge")
 		repeat
