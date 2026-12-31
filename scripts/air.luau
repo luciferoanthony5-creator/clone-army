@@ -33,8 +33,11 @@ task.spawn(function()
 	test("reset") task.wait(0.4) test("god") test("go 3") task.wait(2.5) act:FireServer("Order", "retreat") test("refill") task.wait(1.5)
 	act:FireServer("Ready") task.wait(0.3)
 	-- a kind that is not possible now is a plain hit
-	local u = stand() local t = os.clock()
-	act:FireServer("Swing", way(u), "spike") local hits = wait_("Hits", t)
+	local u, t, hits
+	for _ = 1, 3 do -- a guard on its way can step out of reach
+		if hits then break end
+		u = stand() t = os.clock() act:FireServer("Swing", way(u), "spike") hits = wait_("Hits", t)
+	end
 	check("a spike on the ground is a plain hit", hits and not hits[1].spike and not last("Arcs", t))
 	t = os.clock() act:FireServer("Swing", way(u), "slam") task.wait(0.4) check("no slam without a jump", not last("Arcs", t))
 	-- the fourth, walking back
@@ -70,13 +73,18 @@ task.spawn(function()
 	-- a slam: up first, then down
 	test("refill") task.wait(1.8) u = stand(4)
 	root().CFrame += Vector3.yAxis * 16 task.wait(0.35) root().AssemblyLinearVelocity = -Vector3.yAxis * 110
-	repeat task.wait() until up() < 1.2 t = os.clock() act:FireServer("Swing", -Vector3.zAxis, "slam") hits = wait_("Hits", t)
+	local falls = os.clock() repeat task.wait() until up() < 1.2 or os.clock() - falls > 2 t = os.clock() act:FireServer("Swing", -Vector3.zAxis, "slam") hits = wait_("Hits", t)
 	check("a slam hits all round", hits and wait_("Arcs", t), hits and #hits)
 	-- defence
 	test("god") test("upgrades") test("refill") task.wait(1.8) stand(4) task.wait(0.3)
 	t = os.clock() check("guards raise their weapon first", wait_("Tell", t, 5) ~= nil)
 	local told = os.clock() local hurt = wait_("Hurt", told, 1.5) check("and then hit", hurt and hurt.damage > 0 and hurt.x, hurt and hurt.damage)
 	local plain = hurt and hurt.damage or 1
+	-- standing on something high is no way out
+	local crate = Instance.new("Part") crate.Anchored = true crate.Size = Vector3.new(8, 1, 8) crate.CFrame = CFrame.new(root().Position + Vector3.yAxis * 6) crate.Parent = workspace
+	root().CFrame += Vector3.yAxis * 10.5 task.wait(1) t = os.clock()
+	check("guards reach someone who stands high up", wait_("Hurt", t, 5) ~= nil, string.format("%.1f studs up", up()))
+	crate:Destroy() task.wait(0.8) stand(4)
 	t = os.clock() act:FireServer("Block", true) task.wait(0.5)
 	local u2 = near() if u2 then player.Character:PivotTo(CFrame.lookAt(root().Position, Vector3.new(u2.x, root().Position.Y, u2.z))) end
 	check("a block holds", wait_("Blocked", t, 5) ~= nil) hurt = wait_("Hurt", t, 0.3)

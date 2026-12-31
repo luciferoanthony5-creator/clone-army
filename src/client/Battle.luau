@@ -318,7 +318,24 @@ local function makeHealth(gui: Instance)
 	local heart = Theme.icon(frame, "heart", 22, Color3.new(1, 1, 1))
 	heart.Position = UDim2.new(0, 17, 0.5, 0)
 	local words = Theme.label(frame, "", 15, { ZIndex = 4 })
+	-- what is left of the guard: only there while it matters
+	local guard = new("Frame", frame, {
+		AnchorPoint = Vector2.new(0, 1),
+		BackgroundColor3 = Theme.Color.Outline,
+		Position = UDim2.fromOffset(0, -4),
+		Size = UDim2.new(1, 0, 0, 9),
+		Visible = false,
+	})
+	Theme.round(guard, 5)
+	local guardFill = new("Frame", guard, {
+		BackgroundColor3 = BLUE[1],
+		Position = UDim2.fromOffset(2, 2),
+		Size = UDim2.new(1, -4, 1, -4),
+	})
+	Theme.round(guardFill, 3)
 	health = {
+		guard = guard,
+		guardFill = guardFill,
 		frame = frame,
 		back = back,
 		white = white,
@@ -364,6 +381,30 @@ makeAlarm = function(gui: Instance)
 		})
 		alarm[side] = edge
 	end
+end
+
+-- left: of the guard, 0 to 1, after a blow against it. It fills up again as on the server.
+local guardLeft, guardAt, guardUp = 1, 0, false
+function Battle.guard(left: number)
+	guardLeft, guardAt = left, os.clock()
+end
+
+function Battle.blocking(on: boolean)
+	guardUp = on
+end
+
+local lastDraw = os.clock()
+local function drawGuard(now: number, dt: number)
+	if not guardUp then
+		guardLeft = math.min(1, guardLeft + Powers.Guard.refill * dt)
+	end
+	health.guard.Visible = guardUp or guardLeft < 0.99
+	health.guardFill.Size = UDim2.new(guardLeft, -4 * guardLeft, 1, -4)
+	local hit = math.max(0, 1 - (now - guardAt) / 0.2)
+	health.guardFill.BackgroundColor3 = (if guardLeft < 0.3 then HURT[1] else BLUE[1]):Lerp(
+		Color3.new(1, 1, 1),
+		hit
+	)
 end
 
 -- share: of the full health. way: the way the blow went, for the side it came from.
@@ -473,6 +514,8 @@ end
 local function animate()
 	local now = os.clock()
 	local still = GuiService.ReducedMotionEnabled
+	drawGuard(now, now - lastDraw)
+	lastDraw = now
 	drawHealth(now, still)
 	shownPower += (power - shownPower) * 0.2
 	local order = 0

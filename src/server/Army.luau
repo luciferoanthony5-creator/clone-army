@@ -73,6 +73,8 @@ export type Leader = {
 	up: number, -- how high the feet are over the ground
 	peak: number, -- the highest of the jump they are in, or just came down from
 	peakAt: number,
+	high: number?, -- the height at the last look, and for how many looks it has not changed
+	still: number?,
 	look: Vector3?, -- where they face
 	tally: { [Unit]: number }?, -- what their clones have done since they were last told
 }
@@ -620,6 +622,12 @@ function Army.readLeaders()
 			local up = root.Position.Y
 				- Ground.at(root.Position.X, root.Position.Z)
 				- 3 * character:GetScale()
+			-- whoever stands on a tower or a crate is not in the air: only a jump goes over a blow
+			leader.still = if math.abs(up - (leader.high or 0)) < 0.15
+				then (leader.still or 0) + 1
+				else 0
+			leader.high = up
+			up = if (leader.still :: number) >= 2 then 0 else up
 			leader.up = math.max(up, 0)
 			local now = os.clock()
 			if up > leader.peak or (up < 2 and now - leader.peakAt > 0.7) then

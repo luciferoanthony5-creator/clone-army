@@ -1118,6 +1118,7 @@ local function fall(view: View, color: Color3): boolean
 	if not root or not model or not model.Parent or view.beast or #fallen >= 10 then
 		return false
 	end
+	model.Parent = Vfx.folder -- no longer one of the units: nobody aims at it
 	local now = os.clock()
 	local way = if view.push and now - (view.pushAt or 0) < 1.2
 		then view.push

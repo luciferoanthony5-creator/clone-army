@@ -28,6 +28,7 @@ local Show = require(script.Show)
 local SoundBoard = require(script.SoundBoard)
 local Sounds = require(script.Sounds)
 local Streak = require(script.Streak)
+local Tips = require(script.Tips)
 local TestMenu = require(script.TestMenu)
 local Units = require(script.Units)
 local Vfx = require(script.Vfx)
@@ -270,6 +271,9 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Power = function(value)
 		Battle.setPower(value)
+		if value >= 100 and not Streak.full then
+			Streak.call("FINISHER READY!", YELLOW)
+		end
 		Streak.full = value >= 100
 	end,
 	Move = Show.move,
@@ -394,7 +398,12 @@ local FX: { [string]: (any, any?) -> () } = {
 		if hits[1].crash then
 			return -- part of a hit that has counted already
 		end
-		Streak.hit(Fighter.kind, 1)
+		local sum = 0
+		for _, hit in hits do
+			sum += hit.damage
+		end
+		Streak.hit(Fighter.kind, 1, sum)
+		Tips.fight()
 		local strong = last or launch or spike or heavy == true
 		if not still then
 			-- the blow is felt in the arms: everything stops for a blink
@@ -441,6 +450,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	Blocked = function(data)
 		Show.blocked(data, false)
 		if data.user == player.UserId then
+			Battle.guard(data.left)
 			Eye.shake(0.3)
 			Fighter.rumble("GameplayCollision")
 		end
@@ -453,6 +463,9 @@ local FX: { [string]: (any, any?) -> () } = {
 			Eye.punch(8)
 			Fighter.rumble("GameplayExplosion")
 		end
+	end,
+	Dizzy = function(data)
+		Impact.dizzy(data.id, data.seconds)
 	end,
 	GuardBreak = function(data)
 		local root = Show.rootOf(data.user)
@@ -468,6 +481,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		end
 		if data.user == player.UserId then
 			Fighter.block(false)
+			Battle.guard(0)
 			Streak.call("GUARD BROKEN!", RED)
 			Eye.shake(0.8)
 		end
@@ -492,6 +506,7 @@ local FX: { [string]: (any, any?) -> () } = {
 			return
 		end
 		Bars.broken()
+		Impact.dizzy(data.id, Powers.Broken.seconds)
 		Vfx.nova({ hot = Color3.new(1, 1, 1), glow = YELLOW }, at, 16, 24)
 		Impact.ground(at, 9, 16)
 		Eye.shake(1)
@@ -533,7 +548,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		Hud.pop("+" .. data.coins, at + Vector3.yAxis * 3, YELLOW)
 		Impact.coins(at, if data.boss then 14 else 4)
 		if data.own then
-			Streak.knockout()
+			Streak.knockout(Fighter.kind)
 		end
 		if data.boss then
 			Units.cheer(player.UserId)
@@ -630,6 +645,17 @@ Show.film = function(on)
 end
 Show.shout = Hud.shout
 Show.shake = Eye.shake
+Leaps.onFlip = function()
+	Tips.used("Flip")
+end
+-- A new rank of the row: a ring in its colour runs out from the player.
+Streak.onRank = function(_, color)
+	local root = rootPart()
+	if root and not Eye.filming then
+		Vfx.hoop(root.Position - Vector3.yAxis * 2, Vector3.yAxis, 8, color, 0.4)
+		Sounds.play("Perfect", nil, 0.2, 1.3)
+	end
+end
 Units.onSpiked = function(at)
 	Impact.ground(at, 6, 14)
 	Vfx.cracks({ hot = Color3.new(1, 1, 1), glow = Color3.fromRGB(255, 150, 60) }, at, 7, 5)

@@ -744,6 +744,7 @@ function Fight.defend(
 		fight.guard = math.min(1, fight.guard + 0.3)
 		if unit and not unit.boss then
 			unit.busy = math.max(unit.busy or 0, now + rule.stun)
+			fx:FireAllClients("Dizzy", { id = unit.id, seconds = rule.stun })
 			fling(unit, if way.Magnitude > 0.1 then way.Unit * 4 else Vector3.zero)
 		elseif rival then
 			fx:FireAllClients("Thrown", {
@@ -763,7 +764,12 @@ function Fight.defend(
 		fight.brokenUntil = now + rule.broken
 		fx:FireAllClients("GuardBreak", data)
 	else
-		fx:FireAllClients("Blocked", data)
+		fx:FireAllClients("Blocked", {
+			user = data.user,
+			x = data.x,
+			z = data.z,
+			left = guard, -- for the bar on the player's own screen
+		})
 	end
 	return rest
 end

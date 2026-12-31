@@ -1298,6 +1298,27 @@ function Show.gather(root: BasePart, info: any, seconds: number)
 			})
 		end)
 	end
+	Vfx.during(
+		seconds + 0.2,
+		function(share) -- a ring on the ground closes in: when it is shut, let go
+			if Body.doing(character) ~= "Gather" then
+				return
+			end
+			if math.random() < 0.35 then
+				local angle, far = math.random() * math.pi * 2, 7 * (1 - share) + 1.6
+				local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+				local foot =
+					Ground.point(root.Position.X + out.X * far, root.Position.Z + out.Z * far, 0.4)
+				local bit = Vfx.sliver(
+					CFrame.lookAlong(foot, out:Cross(UP)),
+					Vector3.new(0.18, 0.18, 1.8),
+					info.glow,
+					0.3
+				)
+				Vfx.tween(bit, 0.28, { CFrame = bit.CFrame + UP * (1 + 3 * share) })
+			end
+		end
+	)
 	task.delay(seconds, function()
 		if Body.doing(character) == "Gather" then
 			for turn = 0, 1 do

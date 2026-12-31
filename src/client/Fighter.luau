@@ -23,6 +23,7 @@ local Hud = require(script.Parent.Hud)
 local Leaps = require(script.Parent.Leaps)
 local Show = require(script.Parent.Show)
 local Sounds = require(script.Parent.Sounds)
+local Tips = require(script.Parent.Tips)
 local Units = require(script.Parent.Units)
 
 local Fighter = {}
@@ -181,6 +182,7 @@ local function lock()
 	end
 	if best then
 		locked = best
+		Tips.used("lock")
 		seen[best] = true
 		Sounds.play("Click")
 	else
@@ -235,6 +237,7 @@ Leaps.onLand = function(fell: number)
 	swungAt = os.clock()
 	swungWait = Powers.Styles[Fighter.style].attack.cooldown * Powers.Hits.slam.wait
 	Fighter.kind = "slam"
+	Tips.used("slam")
 	Show.special("slam", Fighter.style, root, way, sizeOf(), fell)
 	Eye.shake(0.9)
 	Fighter.rumble("GameplayExplosion")
@@ -321,6 +324,7 @@ local function swing(asked: string?): boolean
 		then attack.cooldown * special.wait
 		else Rules.comboWait(row, attack.cooldown)
 	Fighter.kind = kind or `row{row}`
+	Tips.used(Fighter.kind)
 	local far = if foe
 		then (Vector3.new(foe.x, root.Position.Y, foe.z) - root.Position).Magnitude
 		else math.huge
@@ -429,6 +433,8 @@ function Fighter.block(on: boolean)
 		Sounds.play("Follow", nil, 0.1, 1.5)
 	end
 	blocking = on
+	Battle.blocking(on)
+	Tips.used("block")
 	act:FireServer("Block", on)
 end
 
@@ -536,6 +542,7 @@ local function dash(root: BasePart, human: Humanoid, quick: boolean)
 	Leaps.push(root, way, Powers.Dash.speed, Powers.Dash.seconds, air)
 	if slide then
 		blocking = false
+		Battle.blocking(false)
 	end
 	Show.dashed(root, way, slide)
 	Eye.rush(14, Powers.Dash.seconds)

@@ -207,6 +207,31 @@ function Impact.scratch(at: Vector3, way: Vector3, color: Color3)
 	sparks(foot, (way + UP).Unit, rgb(255, 190, 90), 5, 4)
 end
 
+-- Small stars go round the head of someone who cannot fight for a moment.
+function Impact.dizzy(id: number, seconds: number)
+	local stars = {}
+	for index = 1, 3 do
+		stars[index] = Vfx.sliver(CFrame.new(), Vector3.one * 0.1, rgb(255, 224, 92), seconds)
+	end
+	Vfx.during(seconds, function(share)
+		local view = Units.views[id]
+		for index, star in stars do
+			if not view then
+				star.Transparency = 1
+				continue
+			end
+			local size = view.info.scale or 1
+			local angle = index / 3 * math.pi * 2 + share * seconds * 6
+			local high = Units.heightOf(view) + (if view.beast then 14 else 6.2 * size)
+			local out = Vector3.new(math.cos(angle), 0.2 * math.sin(angle * 2), math.sin(angle))
+			star.CFrame = CFrame.new(
+				Ground.point(view.x, view.z, high) + out * size * (if view.beast then 5 else 1.5)
+			) * CFrame.Angles(0, angle * 2, 0)
+			star.Size = Vector3.new(0.75, 0.75, 0.25) * size * math.min(1, (1 - share) * 6)
+		end
+	end)
+end
+
 -- Coins pop out, hang for a moment and fly to the player.
 type Coin = { part: BasePart, at: Vector3, speed: Vector3, born: number }
 local coins: { Coin } = {}

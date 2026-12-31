@@ -7,7 +7,7 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 | --- | --- |
 | `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Powers` (styles, moves, finishing moves), `Layout` (the map, written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
 | `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (colours, surfaces and light of the parts of the map), `Sculpt` (puts the models of camps, plants and shops on it),  `Data` (saves), `Tests` |
-| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves in an attack), `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
+| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves), `Fighter` (keys, aim and which hit comes out), `Leaps` (jumps, flips, landings), `Eye` (camera), `Impact` (what flies when a blow lands), `Numbers`, `Bars` (health bars of others), `Streak` (hit counter), `Tips`, `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
 | `art/models` | Blender scripts for the characters, bosses, camps, plants, shops and gear, in the game's look ("Look" in `GAME_DESIGN.md`); `kit.py` has the colours and shapes to start from |
 | `art` | The home models, the sword, fists and hat, the store pictures and the UI mockups (`ui/shots.js`). `beasts.py`, `picks.py`, `sheets.py`, `styles.py` and `maps.py` drew earlier ideas and are not the look to follow |
 | `scripts` | Studio tools |
@@ -33,7 +33,7 @@ Studio that has it open.
     node scripts/test.js      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode (tour.luau tries everything a tester can, bosses.luau fights the bosses)
     node scripts/steps.js … "record ults 34 @scripts/ults.luau"   films all finishing moves; with a simulated phone the whole picture is seen
-    node scripts/steps.js "client @scripts/combo.luau" "wait 15000" "client return workspace:GetAttribute('BotLog')"   the row of four hits, in Play mode
+    node scripts/steps.js "bot scripts/combo.luau"   the row of four hits, in Play mode (air.luau: air, block and dodge; tour.luau: everything)
     node scripts/check.mjs                      format and lint
     powershell scripts/publish.ps1              publish to live players (stop Play and save the place first)
 

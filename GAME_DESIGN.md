@@ -152,6 +152,13 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
   starts where the last one ended, with hips, legs and a step into it. The fourth is a spin (sword) or both
   fists on the ground (Giant); it hits 1.6 times as hard, throws guards and players, and is followed by a longer
   wait, so the damage a second stays as it was. The wizard's stars have no row. Numbers: `Powers.Combo`.
+- **Special hits (built 2026-12-31).** The fourth hit is a stab when walking forward and an uppercut when walking back.
+  Holding the button gathers a heavy hit. After a dash or out of the open run the first hit is one of its own. Enemies
+  thrown up can be followed and hit in the air, each hit a little higher; the fourth throws them down. From high up a
+  hit becomes a slam. The server decides all of it; how hard and how far stands in `Powers.Hits` and `Powers.Air`.
+- **Defence.** C blocks from the front and takes most of a blow until the guard breaks. A block or a dash just before
+  the blow lands takes all of it, and the next hit is a counter. Guards show a red outline 0.35 seconds before they hit.
+- What is built and what is still open: `combat-ideas.md`.
 - Whoever is hit blinks white. A dash leans into its way, with a ring and thin trails that everybody sees.
 - Finishing moves: one comes with each style, and Black Sun is the prize for beating the crater. All hit equally hard;
   a rarer one is a better show, not a stronger one. Each has its own short film.

@@ -21,6 +21,7 @@ Leaps.free = function(): boolean -- whether the body is the player's to move
 	return true
 end
 Leaps.onLand = function(_fell: number) end
+Leaps.onFlip = function() end
 
 local WHITE = Color3.new(1, 1, 1)
 local EDGE = 0.13 -- seconds after an edge in which a jump still counts
@@ -177,6 +178,7 @@ local function jump()
 		Sounds.play("Jump", nil, 0.1, 0.9)
 	elseif not second then
 		second, jumped = true, true
+		Leaps.onFlip()
 		Leaps.drop()
 		root.AssemblyLinearVelocity = flat + Vector3.new(0, Powers.Air.jump, 0)
 		pose(character, "Flip", wayOf(human, root))
@@ -208,6 +210,9 @@ local function land(character: Model, human: Humanoid, root: BasePart)
 	elseif not moving or fell > 9 then
 		pose(character, "Land", root.CFrame.LookVector)
 	end
+	if fell > 17 then -- from high up: a ring runs out over the ground
+		Vfx.hoop(foot + Vector3.yAxis * 0.4, Vector3.yAxis, math.min(fell * 0.35, 12), WHITE, 0.35)
+	end
 	Impact.ground(foot, 2 + math.min(fell, 30) * 0.12, math.floor(math.clamp(fell * 0.6, 4, 14)))
 	Sounds.play("Land", nil, 0.1, math.clamp(1.3 - fell * 0.015, 0.8, 1.3))
 	Eye.shake(math.clamp(fell * 0.012, 0, 0.5))
@@ -237,6 +242,17 @@ local function wire(human: Humanoid)
 			)
 		then
 			grounded = true
+			if state == Enum.HumanoidStateType.Swimming and peak - root.Position.Y > 5 then
+				Vfx.hoop(root.Position, Vector3.yAxis, 7, Color3.fromRGB(190, 236, 255), 0.4)
+				Vfx.rise(
+					{ hot = WHITE, glow = Color3.fromRGB(120, 206, 255) },
+					root.Position,
+					4,
+					10,
+					0.15
+				)
+				Sounds.play("Splash", nil, 0.2)
+			end
 			if
 				state == Enum.HumanoidStateType.Swimming
 				or state == Enum.HumanoidStateType.Seated
@@ -254,7 +270,7 @@ function Leaps.fast(way: Vector3)
 	fastAt, fastWay = os.clock(), way
 end
 
-local lastWay, skidAt = Vector3.zero, 0
+local lastWay, skidAt, stepAt = Vector3.zero, 0, 0
 local function step(dt: number)
 	local character, human, root = parts()
 	if human and human ~= wired then
@@ -289,6 +305,16 @@ local function step(dt: number)
 		skidAt = os.clock()
 		pose(character, "Skid", lastWay)
 		Impact.ground(root.Position + lastWay * 2, 2, 6)
+	end
+	-- the open run kicks up a little of the ground
+	if
+		grounded
+		and human.WalkSpeed > 28
+		and speed.Magnitude > 26
+		and os.clock() - stepAt > 0.24
+	then
+		stepAt = os.clock()
+		Impact.ground(root.Position - speed.Unit * 1.5, 0.8, 2)
 	end
 	lastWay = lastWay:Lerp(way, math.min(1, dt * 14))
 end

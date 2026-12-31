@@ -30,6 +30,9 @@ We have not tested on a phone, so this one matters most.
 - [ ] Steer a boat.
 - [ ] Does the game get slower, or the phone hot, after ten minutes? Which phone is it?
 
+- [ ] (New) Hold the sword button for a heavy hit, hold the shield to block, tap jump twice. Do the thumbs reach it?
+- [ ] (New) Does the phone buzz on hits? Is that nice or annoying?
+
 ## 3. Your army (alone, about 10 minutes)
 
 - [ ] **Follow:** the clones stay beside you and don't fight.
@@ -45,6 +48,10 @@ We have not tested on a phone, so this one matters most.
 - [ ] (New on 2026-12-31) Hold the attack button: four linked hits, and the fourth throws the other player back.
   Strong, fair or annoying? Can you still get away from someone who does it again and again?
 - [ ] (New on 2026-12-31) Dash (Shift): does the other player see the lean, the ring and the thin trails?
+- [ ] (New) Throw the other player up (walk back on the fourth hit), jump after them and keep hitting. Can they get
+  away? Does it look right on both screens?
+- [ ] (New) Block (C or the shield) and dash just before a blow. Is the timing fair with a real connection?
+- [ ] (New) Do both of you see the flips, rolls, blocks and heavy hits of the other?
 - [ ] Swing at the same moment: the swords should clash with sparks and push you both back.
 - [ ] Fight with both armies on Charge. How long does the fight last? Is that too short, too long or right?
 - [ ] One player has a big army, the other is new. Can the new one get away?

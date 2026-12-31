@@ -9,7 +9,7 @@ local Powers = require(game:GetService("ReplicatedStorage").Shared.Powers)
 local Theme = require(script.Parent.Theme)
 
 local Streak = {}
-Streak.onRank = function(_rank: number) end
+Streak.onRank = function(_rank: number, _color: Color3) end
 Streak.full = false -- the finishing move is ready
 
 -- points: what a row is worth from here on. Each hit brings one, a kind not used lately three more.
@@ -29,6 +29,7 @@ local hits, points, rank, lastAt, popAt, rankAt = 0, 0, 0, -9, -9, -9
 local recent: { string } = {}
 local downs, downAt = 0, -9
 local shown = 0
+local total, best = 0, 9 -- damage in this row; the longest row of this visit, from ten on
 
 function Streak.count(): number
 	return hits
@@ -68,14 +69,15 @@ function Streak.call(words: string, color: Color3)
 end
 
 -- kind: what sort of hit it was, for the mixing.
-function Streak.hit(kind: string, number: number)
+function Streak.hit(kind: string, number: number, damage: number)
 	local now = os.clock()
 	if now - lastAt > Powers.Streak.keep then
-		hits, points, rank = 0, 0, 0
+		hits, points, rank, total = 0, 0, 0, 0
 		table.clear(recent)
 	end
 	lastAt, popAt = now, now
 	hits += number
+	total += damage
 	local fresh = not table.find(recent, kind)
 	points += 1 + (if fresh then 3 else 0)
 	table.insert(recent, kind)
@@ -92,7 +94,7 @@ function Streak.hit(kind: string, number: number)
 		rank, rankAt = reached, now
 		title.Text = RANKS[rank].words
 		title.TextColor3 = RANKS[rank].color
-		Streak.onRank(rank)
+		Streak.onRank(rank, RANKS[rank].color)
 	end
 end
 
@@ -106,13 +108,26 @@ function Streak.hurt()
 	end
 end
 
-function Streak.knockout()
+-- with: the kind of hit that did it.
+local WITH = {
+	slam = "SLAM KNOCKOUT!",
+	spike = "SPIKE KNOCKOUT!",
+	air = "AIR KNOCKOUT!",
+	up = "UPPERCUT KNOCKOUT!",
+	heavy = "HEAVY KNOCKOUT!",
+	dash = "DASH KNOCKOUT!",
+	leap = "LEAP KNOCKOUT!",
+	stab = "STAB KNOCKOUT!",
+}
+function Streak.knockout(with: string)
 	local now = os.clock()
 	downs = if now - downAt < 1.6 then downs + 1 else 1
 	downAt = now
 	local words = KNOCKOUTS[math.min(downs, 4)]
 	if words then
 		Streak.call(words, Color3.fromRGB(255, 206, 40))
+	elseif WITH[with] then
+		Streak.call(WITH[with], Color3.fromRGB(255, 236, 170))
 	end
 end
 
@@ -173,8 +188,23 @@ local function glow(now: number)
 	end
 end
 
+-- The row is over: what it was worth, and whether it was the longest so far.
+local function finish()
+	if hits >= 5 then
+		Streak.call(`{hits} HITS, {total} DAMAGE`, Color3.new(1, 1, 1))
+		if hits > best then
+			best = hits
+			Streak.call("NEW BEST ROW!", Color3.fromRGB(255, 206, 40))
+		end
+	end
+	hits, points, rank, total = 0, 0, 0, 0
+end
+
 local function step()
 	local now, still = os.clock(), GuiService.ReducedMotionEnabled
+	if hits > 0 and now - lastAt > Powers.Streak.keep then
+		finish()
+	end
 	local left = 1 - (now - lastAt) / Powers.Streak.keep
 	count.Text = tostring(hits) -- before it shows, or the old number is seen for a moment
 	holder.Visible = hits >= 2 and left > 0
