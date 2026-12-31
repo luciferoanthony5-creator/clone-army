@@ -53,8 +53,9 @@ local function fade(sound: Sound, after: number, still: () -> boolean)
 	end)
 end
 
--- With a position the sound comes from there; `gap` keeps a crowd from stacking one sound.
-function Sounds.play(name: string, at: Vector3?, gap: number?)
+-- With a position the sound comes from there; `gap` keeps a crowd from stacking one sound;
+-- `pitch` 1 is the usual one.
+function Sounds.play(name: string, at: Vector3?, gap: number?, pitch: number?)
 	local row = SoundList.byName[name]
 	local layers = row and row.options[Sounds.choice[name] or 1]
 	local now = os.clock()
@@ -62,10 +63,10 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 		return
 	end
 	lastAt[name] = now
-	local shift = 0.96 + math.random() * 0.08 -- one shift for all layers, so tunes stay in tune
+	local shift = (0.96 + math.random() * 0.08) * (pitch or 1) -- one shift for all layers, so tunes stay in tune
 	for index, layer in layers do
 		task.delay(layer[4], function()
-			local pitch = layer[3] * shift
+			local speed = layer[3] * shift
 			local trim = Config.SoundTrim[layer[1]] or { 0, 0.7 }
 			if at then
 				local spot = Instance.new("Attachment")
@@ -75,7 +76,7 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 				sound.SoundId = address(layer[1])
 				sound.Volume = layer[2] * trim[2]
 				sound.TimePosition = trim[1]
-				sound.PlaybackSpeed = pitch
+				sound.PlaybackSpeed = speed
 				sound.RollOffMaxDistance = 140
 				sound.SoundGroup = groups.Effects
 				sound.Parent = spot
@@ -100,7 +101,7 @@ function Sounds.play(name: string, at: Vector3?, gap: number?)
 			sound.SoundId = address(layer[1])
 			sound.Volume = layer[2] * trim[2]
 			sound.TimePosition = trim[1]
-			sound.PlaybackSpeed = pitch
+			sound.PlaybackSpeed = speed
 			sound:Play()
 			sound.TimePosition = trim[1]
 			if layer[5] then

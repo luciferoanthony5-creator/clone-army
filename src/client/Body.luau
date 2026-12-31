@@ -280,6 +280,27 @@ local function poseAt(poses: { Pose }, now: number): { [string]: number }
 	return pose
 end
 
+-- A body's own clock: it stands still for a blink when a blow lands, so the hit is felt in the arms.
+type Stop = { total: number, from: number, till: number }
+local stops: { [Model]: Stop } = setmetatable({}, { __mode = "k" }) :: any
+function Body.stop(character: Model, seconds: number)
+	local now, old = os.clock(), stops[character]
+	if not old or now > old.till then
+		stops[character] =
+			{ total = (if old then old.total else 0) + seconds, from = now, till = now + seconds }
+	end
+end
+
+local function clock(character: Model): number
+	local now, stop = os.clock(), stops[character]
+	if not stop then
+		return now
+	elseif now < stop.till then
+		return stop.from - stop.total + (stop.till - stop.from)
+	end
+	return now - stop.total
+end
+
 local running: { [Model]: RBXScriptConnection } = {}
 
 local swinging: { [Model]: RBXScriptConnection } = {}
@@ -325,7 +346,7 @@ function Body.swing(character: Model, step: number)
 	local cut = Body.Cuts[step] or Body.Cuts[1]
 	local joints = jointsOf(character)
 	local human = character:FindFirstChildOfClass("Humanoid")
-	local begun, dir = os.clock(), if cut.back then -1 else 1
+	local begun, dir = clock(character), if cut.back then -1 else 1
 	-- the leg on the side the cut ends steps forward
 	local front, rear = if cut.back then "Right" else "Left", if cut.back then "Left" else "Right"
 	local from: { [string]: CFrame }, last: { [string]: CFrame } = {}, {}
@@ -334,7 +355,7 @@ function Body.swing(character: Model, step: number)
 	end
 	local link: RBXScriptConnection
 	link = RunService.PreSimulation:Connect(function()
-		local now = os.clock() - begun
+		local now = clock(character) - begun
 		local out = math.clamp((now - cut.wind - cut.sweep - cut.hold) / SETTLE, 0, 1)
 		if out >= 1 or not character.Parent or running[character] then
 			link:Disconnect()
@@ -415,10 +436,10 @@ function Body.dash(character: Model, way: Vector3)
 		swinging[character]:Disconnect()
 	end
 	local joints = jointsOf(character)
-	local begun = os.clock()
+	local begun = clock(character)
 	local link: RBXScriptConnection
 	link = RunService.PreSimulation:Connect(function()
-		local now = os.clock() - begun
+		local now = clock(character) - begun
 		if now >= DASH or not character.Parent or running[character] then
 			link:Disconnect()
 			if swinging[character] == link then
@@ -456,6 +477,452 @@ function Body.dash(character: Model, way: Vector3)
 	swinging[character] = link
 end
 
+-- Acrobatics and special hits --------------------------------------------------------------------
+-- Each gives the turns of the joints for how far along it is (0 to 1). They lie over the walk by
+-- `part`; `Root` moves the whole body. `axis` lies across the way it goes, so more than zero is
+-- always head first. A held one stays until Body.release.
+type Turns = { [string]: CFrame }
+type Act = {
+	seconds: number,
+	held: boolean?,
+	ease: number?, -- the share of it that goes in, and out again
+	pose: (share: number, axis: Vector3) -> Turns,
+}
+
+local A = CFrame.Angles
+local function bell(share: number): number
+	return math.sin(math.clamp(share, 0, 1) * math.pi)
+end
+local function ease(share: number): number
+	share = math.clamp(share, 0, 1)
+	return share * share * (3 - 2 * share)
+end
+local function legs(drop: number): Turns -- knees bent, feet down
+	local bend = math.acos(math.clamp(1 - drop / 2.2, 0, 1))
+	return {
+		RightHip = A(bend, 0, 0),
+		LeftHip = A(bend, 0, 0),
+		RightKnee = A(-bend * 2, 0, 0),
+		LeftKnee = A(-bend * 2, 0, 0),
+		RightAnkle = A(bend, 0, 0),
+		LeftAnkle = A(bend, 0, 0),
+	}
+end
+local function with(base: Turns, more: Turns): Turns
+	for name, turn in more do
+		base[name] = turn
+	end
+	return base
+end
+local function tuck(part: number): Turns
+	return {
+		RightHip = A(1.9 * part, 0, 0),
+		LeftHip = A(1.7 * part, 0, 0),
+		RightKnee = A(-2.1 * part, 0, 0),
+		LeftKnee = A(-1.9 * part, 0, 0),
+		RightShoulder = A(1 * part, 0, 0.1),
+		LeftShoulder = A(1 * part, 0, -0.1),
+		RightElbow = A(1 * part, 0, 0),
+		LeftElbow = A(1 * part, 0, 0),
+		Waist = A(-0.5 * part, 0, 0),
+	}
+end
+
+local ACTS: { [string]: Act } = {
+	Flip = { -- the second jump
+		seconds = 0.5,
+		ease = 0.1,
+		pose = function(share, axis)
+			return with(
+				tuck(bell(share)),
+				{ Root = CFrame.fromAxisAngle(axis, ease(share) * SPIN) }
+			)
+		end,
+	},
+	Kick = { -- off a wall: a backflip with a half twist
+		seconds = 0.55,
+		ease = 0.1,
+		pose = function(share, axis)
+			return with(tuck(bell(share) * 0.7), {
+				Root = CFrame.fromAxisAngle(axis, ease(share) * SPIN) * A(0, bell(share) * 1.2, 0),
+			})
+		end,
+	},
+	Roll = { -- out of a long fall
+		seconds = 0.5,
+		ease = 0.1,
+		pose = function(share, axis)
+			return with(tuck(math.min(1, bell(share) * 1.6)), {
+				Root = CFrame.new(0, -1.5 * math.min(1, bell(share) * 1.5), 0)
+					* CFrame.fromAxisAngle(axis, ease(share) * SPIN),
+			})
+		end,
+	},
+	Land = {
+		seconds = 0.3,
+		ease = 0.25,
+		pose = function(share)
+			local drop = 1.1 * bell(0.25 + share * 0.75)
+			return with(legs(drop), {
+				Root = CFrame.new(0, -drop, 0),
+				Waist = A(-0.35, 0, 0),
+				RightShoulder = A(-0.4, 0, 0.6),
+				LeftShoulder = A(-0.4, 0, -0.6),
+			})
+		end,
+	},
+	Skid = { -- a sharp stop: leans back on the heels
+		seconds = 0.28,
+		ease = 0.3,
+		pose = function(_, axis)
+			return with(legs(0.4), {
+				Root = CFrame.new(0, -0.35, 0) * CFrame.fromAxisAngle(axis, -0.4),
+				LeftHip = A(0.8, 0, 0),
+				LeftKnee = A(-0.2, 0, 0),
+				LeftShoulder = A(0.7, 0, -0.5),
+				RightShoulder = A(-0.6, 0, 0.5),
+			})
+		end,
+	},
+	Slide = { -- feet first, under every blade
+		seconds = 0.45,
+		ease = 0.18,
+		pose = function(_, axis)
+			return {
+				Root = CFrame.new(0, -1.9, 0) * CFrame.fromAxisAngle(axis, -1.05),
+				Waist = A(-0.5, 0, 0),
+				Neck = A(-0.3, 0, 0),
+				RightHip = A(0.35, 0, 0),
+				RightKnee = A(-0.1, 0, 0),
+				LeftHip = A(1.2, 0, 0),
+				LeftKnee = A(-1.7, 0, 0),
+				LeftShoulder = A(-1.2, 0, -0.5),
+				RightShoulder = A(0.4, 0, 0.7),
+			}
+		end,
+	},
+	Up = { -- from low at the hip to straight up, and the whole body with it
+		seconds = 0.52,
+		ease = 0.14,
+		pose = function(share)
+			local cut = ease((share - 0.16) / 0.22)
+			local low = 1 - cut
+			return with(legs(1.1 * low), {
+				Root = CFrame.new(0, -1.1 * low + 0.35 * cut, 0) * A(0, 0.7 * low - 0.5 * cut, 0),
+				Waist = A(-0.5 * low + 0.35 * cut, 0.3 * low, 0),
+				RightShoulder = A(-0.6 + 3.7 * cut, 0, 0.1),
+				RightElbow = A(0.1, 0, 0),
+				RightWrist = A(-1.3, 0, 0),
+				LeftShoulder = A(0.5 - 1.3 * cut, 0, -0.4),
+			})
+		end,
+	},
+	Stab = {
+		seconds = 0.5,
+		ease = 0.14,
+		pose = function(share)
+			local cut = ease((share - 0.18) / 0.14)
+			return with(legs(0.5 + 0.4 * cut), {
+				Root = CFrame.new(0, -0.5 - 0.35 * cut, 0) * A(0, -0.9 + 1.4 * cut, 0),
+				Waist = A(-0.15 - 0.35 * cut, 0, 0),
+				Neck = A(0.2, 0.6 - 0.9 * cut, 0),
+				RightShoulder = A(0.6 + 1 * cut, 0, 0.1),
+				RightElbow = A(1.7 * (1 - cut), 0, 0),
+				RightWrist = A(-1.5, 0, 0),
+				LeftShoulder = A(1.2 - 2 * cut, 0, -0.3),
+				RightHip = A(-0.7 * cut, 0, 0),
+				RightKnee = A(-0.15, 0, 0),
+			})
+		end,
+	},
+	Gather = { -- the button is held: the blade goes back, the knees bend
+		seconds = 0.4,
+		held = true,
+		pose = function(share)
+			local part = ease(share)
+			return with(legs(0.8 * part), {
+				Root = CFrame.new(0, -0.8 * part, 0) * A(0, -0.75 * part, 0),
+				Waist = A(-0.35 * part, -0.35 * part, 0),
+				Neck = A(0.2 * part, 0.95 * part, 0),
+				RightShoulder = A(-0.9 * part, 0, 0.35),
+				RightElbow = A(0.4, 0, 0),
+				LeftShoulder = A(1.1 * part, 0.4, 0),
+				LeftElbow = A(0.9 * part, 0, 0),
+			})
+		end,
+	},
+	Block = {
+		seconds = 0.09,
+		held = true,
+		pose = function()
+			return with(legs(0.55), {
+				Root = CFrame.new(0, -0.55, 0) * A(0, 0.35, 0),
+				Waist = A(-0.2, 0.2, 0),
+				Neck = A(0.1, -0.5, 0),
+				RightShoulder = A(0, 0.75, 0) * A(1.35, 0, 0),
+				RightElbow = A(0.9, 0, 0),
+				RightWrist = A(0, 0.9, 0),
+				LeftShoulder = A(0, -0.5, 0) * A(1.4, 0, 0),
+				LeftElbow = A(1.3, 0, 0),
+			})
+		end,
+	},
+	Fall = { -- down with the blade first
+		seconds = 0.12,
+		held = true,
+		pose = function()
+			return {
+				Root = A(-0.35, 0, 0),
+				Waist = A(-0.35, 0, 0),
+				Neck = A(0.5, 0, 0),
+				RightShoulder = A(2.6, 0, 0.1),
+				LeftShoulder = A(2.5, 0, -0.1),
+				RightHip = A(1.2, 0, 0),
+				RightKnee = A(-1.9, 0, 0),
+				LeftHip = A(-0.4, 0, 0),
+				LeftKnee = A(-0.9, 0, 0),
+			}
+		end,
+	},
+	Dive = { -- the same from high up, turning all the way
+		seconds = 0.34,
+		held = true,
+		pose = function(share, axis)
+			return with(tuck(0.8), {
+				Root = CFrame.fromAxisAngle(axis, share * SPIN),
+				RightShoulder = A(2.2, 0, 0.1),
+				RightWrist = A(-1.3, 0, 0),
+			})
+		end,
+	},
+	Slam = {
+		seconds = 0.6,
+		ease = 0.2,
+		pose = function(share)
+			local drop = 1.5 * (1 - ease((share - 0.45) / 0.55))
+			return with(legs(drop), {
+				Root = CFrame.new(0, -drop, 0),
+				Waist = A(-0.95, 0, 0),
+				Neck = A(0.5, 0, 0),
+				RightShoulder = A(1.1, 0, 0.1),
+				LeftShoulder = A(-0.8, 0, -0.7),
+				RightWrist = A(-0.6, 0, 0),
+			})
+		end,
+	},
+	Spike = { -- in the air: from over the head straight down
+		seconds = 0.5,
+		ease = 0.12,
+		pose = function(share)
+			local cut = ease((share - 0.2) / 0.16)
+			return {
+				Root = A(0.4 - 1.1 * cut, 0, 0),
+				Waist = A(0.4 - 1.1 * cut, 0, 0),
+				RightShoulder = A(3 - 2.3 * cut, 0, 0.1),
+				LeftShoulder = A(3 - 2.3 * cut, 0, -0.1),
+				RightWrist = A(-1.2, 0, 0),
+				RightHip = A(-0.6 + 1.7 * cut, 0, 0),
+				RightKnee = A(-1.4 + 0.6 * cut, 0, 0),
+				LeftHip = A(-0.5 + 1.2 * cut, 0, 0),
+				LeftKnee = A(-1.5 + 0.7 * cut, 0, 0),
+			}
+		end,
+	},
+	Leap = { -- out of a run: up on one leg, the blade comes over the shoulder
+		seconds = 0.55,
+		ease = 0.12,
+		pose = function(share)
+			local cut = ease((share - 0.38) / 0.2)
+			local high = bell(share / 0.75)
+			return {
+				Root = CFrame.new(0, 1.4 * high, 0) * A(0.25 - 0.75 * cut, 0, 0),
+				Waist = A(0.3 - 0.8 * cut, 0.4 - 0.7 * cut, 0),
+				RightShoulder = A(2.9 - 2 * cut, 0, 0.1),
+				RightWrist = A(-1.2, 0, 0),
+				LeftShoulder = A(1.4 - 2 * cut, 0, -0.4),
+				RightHip = A(-0.7 + 0.5 * cut, 0, 0),
+				RightKnee = A(-1.3 + 0.9 * cut, 0, 0),
+				LeftHip = A(1.3 - 0.5 * cut, 0, 0),
+				LeftKnee = A(-1.4 + 0.7 * cut, 0, 0),
+			}
+		end,
+	},
+	Flinch = {
+		seconds = 0.22,
+		ease = 0.3,
+		pose = function(_, axis)
+			return {
+				Waist = CFrame.fromAxisAngle(axis, 0.45),
+				Neck = CFrame.fromAxisAngle(axis, -0.4),
+				RightShoulder = A(0.4, 0, 0.5),
+				LeftShoulder = A(0.4, 0, -0.5),
+			}
+		end,
+	},
+	Reel = { -- the guard is broken, or a blow was turned away
+		seconds = 1.2,
+		ease = 0.12,
+		pose = function(share)
+			local sway = math.sin(share * 16) * 0.18 * (1 - share)
+			return with(legs(0.5), {
+				Root = CFrame.new(0, -0.5, 0) * A(0.25, 0, sway),
+				Waist = A(0.3 - 0.5 * share, 0, sway),
+				Neck = A(0.4 - 0.9 * share, 0, -sway),
+				RightShoulder = A(0.2, 0, 1.1 * (1 - share)),
+				LeftShoulder = A(0.2, 0, -1.1 * (1 - share)),
+			})
+		end,
+	},
+}
+Body.Acts = ACTS
+
+local acting: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
+-- `way`: where it goes, in the world. One body does one thing: a swing or a dash ends it.
+function Body.act(character: Model, name: string, way: Vector3?)
+	local act = ACTS[name]
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not act or not root or (running[character] and running[character].Connected) then
+		return
+	end
+	if swinging[character] then
+		swinging[character]:Disconnect()
+	end
+	local joints = jointsOf(character)
+	local begun = clock(character)
+	local own = root.CFrame:VectorToObjectSpace(way or root.CFrame.LookVector)
+	local axis = Vector3.new(own.Z, 0, -own.X)
+	axis = if axis.Magnitude > 0.1 then axis.Unit else -Vector3.xAxis
+	acting[character] = name
+	local last: { [string]: CFrame } = {}
+	local link: RBXScriptConnection
+	link = RunService.PreSimulation:Connect(function()
+		local now = clock(character) - begun
+		local gone = not character.Parent or running[character] ~= nil
+		if gone or (not act.held and now >= act.seconds) then
+			link:Disconnect()
+			if swinging[character] == link then
+				swinging[character] = nil
+				acting[character] = nil
+			end
+			for joint, to in last do -- a joint that no walk moves would keep what it was given
+				if not gone and joints[joint].Transform == to then
+					joints[joint].Transform = CFrame.identity
+				end
+			end
+			return
+		end
+		local share = if act.held and name ~= "Dive"
+			then math.min(1, now / act.seconds)
+			else now / act.seconds
+		local slope = act.ease or 0.2
+		local part = if act.held
+			then math.min(1, now / 0.08)
+			else math.clamp(math.min(share / slope, (1 - share) / slope), 0, 1)
+		local size = character:GetScale()
+		for joint, to in act.pose(share, axis) do
+			if joint == "Root" and not joints.Root then
+				-- the blocky body: its root joint is turned, so the turn is brought into its frame
+				local frame = A(-math.pi / 2, 0, math.pi)
+				local old = joints.RootJoint
+				if old then
+					last.RootJoint = frame:Inverse() * CFrame.new():Lerp(to, part) * frame
+					old.Transform = last.RootJoint
+				end
+				continue
+			elseif joint == "RightShoulder" and joints["Right Shoulder"] then
+				joints["Right Shoulder"].Transform = A(0, 0, (to:ToEulerAnglesXYZ()))
+				continue
+			end
+			local on = joints[joint]
+			if not on then
+				continue
+			end
+			local rest = if on.Transform == last[joint] then CFrame.identity else on.Transform
+			if joint == "Root" then
+				to = CFrame.new(to.Position * size) * to.Rotation
+				-- turning round and round must not be blended the short way
+				on.Transform = if act.held or part >= 1
+					then to
+					else CFrame.new(to.Position * part) * to.Rotation
+			else
+				on.Transform = rest:Lerp(to, part)
+			end
+			last[joint] = on.Transform
+		end
+	end)
+	swinging[character] = link
+end
+
+-- Ends a held one.
+function Body.release(character: Model, name: string)
+	if acting[character] == name and swinging[character] then
+		swinging[character]:Disconnect()
+		swinging[character] = nil
+		acting[character] = nil
+		for _, joint in jointsOf(character) do
+			joint.Transform = CFrame.identity
+		end
+	end
+end
+
+function Body.doing(character: Model): string?
+	return if swinging[character] and swinging[character].Connected then acting[character] else nil
+end
+
+-- How a body runs: it leans into turns and into its speed, and a fast one trails its arms. Every
+-- frame, over the walk, for the players near the camera.
+type Flow = {
+	lean: number,
+	side: number,
+	look: Vector3,
+	last: { [string]: CFrame },
+	joints: any,
+	rig: any,
+}
+local flows: { [Model]: Flow } = setmetatable({}, { __mode = "k" }) :: any
+function Body.flow(character: Model, root: BasePart, dt: number)
+	local flow = flows[character]
+	local rig = character:FindFirstChild("UpperTorso")
+	if not flow or flow.rig ~= rig then
+		flow = {
+			lean = 0,
+			side = 0,
+			look = root.CFrame.LookVector,
+			last = {},
+			joints = jointsOf(character),
+			rig = rig,
+		}
+		flows[character] = flow
+	end
+	local pull = math.min(1, dt * 8)
+	local own = root.CFrame:VectorToObjectSpace(root.AssemblyLinearVelocity)
+	local turned = root.CFrame.LookVector:Cross(flow.look).Y / math.max(dt, 0.004)
+	flow.look = root.CFrame.LookVector
+	local speed = math.clamp(-own.Z / 34, 0, 1)
+	flow.lean += (speed ^ 2 * 0.3 - flow.lean) * pull
+	flow.side += (math.clamp(turned * 0.07, -0.35, 0.35) * speed - flow.side) * pull
+	if
+		swinging[character]
+		or running[character]
+		or (flow.lean < 0.01 and math.abs(flow.side) < 0.01)
+	then
+		return
+	end
+	local function add(name: string, turn: CFrame)
+		local joint = flow.joints[name]
+		if joint and joint.Transform ~= flow.last[name] then -- else no walk moves it: leave it be
+			joint.Transform *= turn
+			flow.last[name] = joint.Transform
+		end
+	end
+	add("Waist", A(-flow.lean, 0, -flow.side))
+	add("Neck", A(flow.lean * 0.8, 0, flow.side * 0.6))
+	local fast = math.clamp((speed - 0.75) * 4, 0, 1) -- the run on the open road
+	if fast > 0 then
+		add("RightShoulder", A(-0.7 * fast, 0, 0.35 * fast))
+	end
+end
+
 local light: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 -- `plain`: a plain hit, which never breaks off a bigger move.
 function Body.move(character: Model, name: string, plain: boolean?)
@@ -473,10 +940,10 @@ function Body.move(character: Model, name: string, plain: boolean?)
 			joints[joint].Transform = to
 		end
 	end
-	local begun, length = os.clock(), poses[#poses].at
+	local begun, length = clock(character), poses[#poses].at
 	local link: RBXScriptConnection
 	link = RunService.PreSimulation:Connect(function()
-		local now = os.clock() - begun
+		local now = clock(character) - begun
 		if now >= length or not character.Parent then
 			link:Disconnect()
 			if running[character] == link then

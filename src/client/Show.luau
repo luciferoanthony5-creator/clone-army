@@ -14,6 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Body = require(script.Parent.Body)
+local Impact = require(script.Parent.Impact)
 local Sounds = require(script.Parent.Sounds)
 local Units = require(script.Parent.Units)
 local Vfx = require(script.Parent.Vfx)
@@ -633,7 +634,7 @@ local MOVES: { [string]: (Move) -> () } = {
 		local lasts = info.delay + info.times * info.every
 		circle(move.at, info.radius, move.look, lasts)
 		Sounds.play("MagicRing", move.at)
-		Vfx.rise(move.look, move.at, info.radius, 26, lasts)
+		Vfx.rise(move.look, move.at, info.radius, 70, lasts)
 		for each = 1, info.times do
 			task.delay(info.delay + (each - 1) * info.every, function()
 				if each == info.times then -- the last one is the whole ring
@@ -642,7 +643,7 @@ local MOVES: { [string]: (Move) -> () } = {
 					landed(move.at, info.radius)
 					return
 				end
-				for bolt = 1, 3 do
+				for bolt = 1, 5 + each do -- more and more of them
 					local angle, far = math.random() * 6.3, math.sqrt(math.random()) * info.radius
 					local at = Ground.point(
 						move.at.X + math.cos(angle) * far,
@@ -652,9 +653,9 @@ local MOVES: { [string]: (Move) -> () } = {
 						at,
 						at + UP * 34,
 						2.2,
-						if bolt == 1
+						if bolt % 3 == 1
 							then WHITE
-							elseif bolt == 2 then move.look.hot
+							elseif bolt % 3 == 2 then move.look.hot
 							else move.look.glow,
 						0.35,
 						0.1
@@ -792,6 +793,15 @@ local ULTS: { [string]: Ult } = {
 							{ CFrame = CFrame.new(s.from + UP * 4), Size = Vector3.one * 0.1 }
 						)
 					end
+				end)
+			end
+			for cut = 1, 9 do -- small cuts, faster and faster, each heard on its own
+				task.delay(0.35 + math.sqrt(cut / 9) * 1.35, function()
+					local turn = CFrame.lookAlong(s.at + UP * 5, s.way)
+						* CFrame.Angles(0, 0, cut * 2.1)
+						* CFrame.Angles(0, (cut % 3 - 1) * 0.5, 0)
+					Vfx.slash(turn, 9 + cut, 2.6, 1.1, pink[cut % 3 + 1], 0.3, 0.08)
+					Sounds.play("CutStorm", if s.mine then nil else s.at, 0.03, 0.85 + cut * 0.06)
 				end)
 			end
 			task.delay(LAND - 0.12, function()
@@ -1138,6 +1148,26 @@ function Show.attack(
 				root,
 				pieces
 			)
+			-- a dark edge inside it, so the light reads on snow and sand too
+			Vfx.slash(
+				at,
+				reach - 0.8 * size,
+				arc,
+				0.6 * size,
+				info.glow:Lerp(Color3.new(), 0.62),
+				0.2,
+				cut.sweep,
+				root,
+				pieces
+			)
+			task.delay(cut.sweep + 0.06, function() -- it breaks into thin strokes
+				local moved = turn + root.Position + UP * 0.8 * size
+				Vfx.strokes(moved, reach, arc * 0.8, info.hot, 6)
+				if math.abs(cut.roll) > 0.35 then -- a steep one ends in the ground
+					local side = way:Cross(UP) * (if cut.back then 1 else -1)
+					Impact.scratch(root.Position + (way + side).Unit * reach * 0.85, way, WHITE)
+				end
+			end)
 			if last then
 				task.wait(cut.sweep * 0.7)
 				local spot = root.Position + way * reach
@@ -1155,21 +1185,186 @@ function Show.attack(
 	end
 end
 
+-- Special plain hits: see Powers.Hits. fell: how far, for a slam.
+function Show.special(
+	kind: string,
+	style: string,
+	root: BasePart,
+	way: Vector3,
+	size: number,
+	fell: number
+)
+	local info = Powers.Styles[style]
+	local character = root.Parent :: Model
+	local look = { hot = info.hot, glow = info.glow }
+	local side = way:Cross(UP)
+	local reach = info.attack.range * 0.7 * size
+	local dark = info.glow:Lerp(Color3.new(), 0.6)
+	-- an upright crescent before the body: `from` and `to` as the clock hand goes, over the top
+	local function crescent(wide: number, thick: number, down: boolean, far: number?)
+		local at = CFrame.lookAlong(root.Position + UP * 0.8 * size, way)
+			* CFrame.Angles(0, 0, math.pi / 2)
+		local arc = if down then -wide else wide
+		local r = far or reach
+		Vfx.slash(at, r, arc, thick, info.hot, 0.28, 0.1, root)
+		Vfx.slash(at, r + 0.8 * size, arc, thick * 0.35, WHITE, 0.36, 0.1, root)
+		Vfx.slash(at, r - 0.9 * size, arc, thick * 0.6, dark, 0.22, 0.1, root)
+		task.delay(0.17, Vfx.strokes, at, r, arc * 0.8, info.hot, 7)
+	end
+	if kind == "up" or kind == "heavy" then
+		Body.act(character, "Up", way)
+		task.delay(0.09, function()
+			Impact.scratch(root.Position + way * reach * 0.7, way, WHITE)
+			crescent(2.8, 1.9 * size, true)
+			Vfx.rise(look, root.Position + way * reach, 4, 10, 0.18)
+			if kind == "heavy" then
+				local foot = Ground.point(root.Position.X, root.Position.Z, 0.4)
+				Vfx.cracks(look, foot + way * reach * 0.6, 7, 5)
+				Impact.ground(foot + way * reach * 0.7, 5, 14)
+			end
+		end)
+	elseif kind == "stab" or kind == "dash" then
+		Body.act(character, "Stab", way)
+		task.delay(if kind == "dash" then 0.03 else 0.08, function()
+			local from = root.Position + way * 2 * size + UP * 0.6
+			local tip = from + way * info.attack.range * 1.3 * size
+			for index, tint in { info.hot, WHITE, dark } do
+				local line = Vfx.sliver(
+					CFrame.lookAlong(from, way) + side * (index - 2) * 0.5,
+					Vector3.new(0.9, 0.9, 2) / index,
+					tint,
+					0.32
+				)
+				Vfx.tween(line, 0.09, {
+					CFrame = CFrame.lookAlong(from:Lerp(tip, 0.5), way),
+					Size = Vector3.new(1.1 / index, 1.1 / index, (tip - from).Magnitude * 1.3),
+				})
+				task.delay(0.13, Vfx.tween, line, 0.18, { Size = Vector3.new(0.04, 0.04, 12) })
+			end
+			Vfx.hoop(from + way * 3, way, 3.4 * size, WHITE, 0.26)
+			Vfx.hoop(from + way * 7, way, 2.2 * size, info.hot, 0.3)
+		end)
+	elseif kind == "leap" then
+		Body.act(character, "Leap", way)
+		dust(root.Position - UP * 2.6, 4, 5)
+		task.delay(0.2, function()
+			crescent(3, 2.1 * size, false)
+			Impact.ground(root.Position + way * reach, 4, 10)
+		end)
+	elseif kind == "spike" then
+		Body.act(character, "Spike", way)
+		task.delay(0.09, crescent, 3, 2 * size, false, reach * 1.1)
+	elseif kind == "slam" then
+		local hard = math.clamp(fell / 14, 0.7, 1.6)
+		local foot = Ground.point(root.Position.X, root.Position.Z, 0.4)
+		local wide = Powers.Hits.slam.radius * size
+		Body.act(character, "Slam", way)
+		for _, bar in Vfx.ring(foot, 2.6, 1.3, info.hot, 0.45) do
+			Vfx.tween(bar, 0.4, {
+				CFrame = bar.CFrame.Rotation + foot + (bar.Position - foot) * (wide / 2.6),
+				Size = bar.Size * Vector3.new(wide / 2.6, 1, 0.3),
+				Transparency = 1,
+			})
+		end
+		Vfx.cracks(look, foot, wide * 0.9, 6)
+		Vfx.streaks(look, foot, 8 * hard, 12)
+		Impact.ground(foot, wide * 0.7, 18)
+		dust(foot, wide * 0.6, 8)
+		Units.hop(foot, wide * 1.6, 2.5 * hard)
+		Sounds.play("Slam", foot)
+	end
+end
+
+-- The button is held: light is drawn into the hand, and a star says that it is full.
+function Show.gather(root: BasePart, info: any, seconds: number)
+	local character = root.Parent :: Model
+	local hand = (character:FindFirstChild("RightHand") or root) :: BasePart
+	for index = 1, 9 do
+		task.delay(index / 9 * seconds, function()
+			if Body.doing(character) ~= "Gather" then
+				return
+			end
+			local out =
+				Vector3.new(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5).Unit
+			local bit = Vfx.sliver(
+				CFrame.lookAlong(hand.Position + out * 5, -out),
+				Vector3.new(0.2, 0.2, 1.6),
+				if index % 2 == 0 then WHITE else info.glow,
+				0.22
+			)
+			Vfx.tween(bit, 0.2, {
+				CFrame = CFrame.lookAlong(hand.Position, -out),
+				Size = Vector3.new(0.05, 0.05, 0.4),
+			})
+		end)
+	end
+	task.delay(seconds, function()
+		if Body.doing(character) == "Gather" then
+			for turn = 0, 1 do
+				local ray = Vfx.sliver(
+					CFrame.lookAt(hand.Position, workspace.CurrentCamera.CFrame.Position)
+						* CFrame.Angles(0, 0, turn * math.pi / 2)
+						* CFrame.Angles(math.pi / 2, 0, 0),
+					Vector3.one * 0.3,
+					WHITE,
+					0.24
+				)
+				Vfx.tween(ray, 0.1, { Size = Vector3.new(0.35, 0.35, 6) })
+			end
+			Vfx.blink(character, info.hot, 0.2)
+			Sounds.play("Perfect", nil, 0.1, 1.5)
+		end
+	end)
+end
+
+-- A blow is stopped by a raised weapon; `perfect`: just in time, and turned back.
+function Show.blocked(data: any, perfect: boolean)
+	local root = Show.rootOf(data.user)
+	if not root or not near(root.Position, 140) then
+		return
+	end
+	local way = Vector3.new(data.x - root.Position.X, 0, data.z - root.Position.Z)
+	way = if way.Magnitude > 0.1 then way.Unit else root.CFrame.LookVector
+	local at = root.Position + way * 2 + UP * 0.5
+	local blue = { hot = WHITE, glow = rgb(120, 200, 255) }
+	Vfx.hoop(at, way, if perfect then 6.5 else 3, if perfect then WHITE else blue.glow, 0.3)
+	Vfx.streaks(blue, at, if perfect then 8 else 4, if perfect then 12 else 5)
+	if perfect then
+		local spark = Vfx.ball(at, 1.5, WHITE, 0.2)
+		Vfx.tween(spark, 0.2, { Size = Vector3.one * 7, Transparency = 1 })
+	end
+	Sounds.play(if perfect then "Perfect" else "Block", at, 0.06)
+end
+
+function Show.ghostOf(character: Model, color: Color3, seconds: number)
+	ghost(character, color, seconds)
+end
+
 -- Someone else's plain hit.
 function Show.swing(data: any)
 	local root = Show.rootOf(data.user)
 	if root and near(root.Position, 140) then
-		Show.attack(data.style, root, Vector3.new(data.dx, 0, data.dz), data.size, data.step)
+		local way = Vector3.new(data.dx, 0, data.dz)
+		if data.kind and data.kind ~= "air" then
+			Show.special(data.kind, data.style, root, way, data.size, 12)
+		else
+			Show.attack(data.style, root, way, data.size, data.step)
+		end
 	end
 end
 
 -- A dash: a ring where it starts, the body in the wind, thin trails from hands and feet.
 local TRAILED = { "LeftHand", "RightHand", "LeftFoot", "RightFoot" }
 local TRAILED_BLOCKY = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
-function Show.dashed(root: BasePart, way: Vector3)
+function Show.dashed(root: BasePart, way: Vector3, slide: boolean?)
 	local character = root.Parent :: Model
-	Vfx.hoop(root.Position, way, 5, WHITE, 0.3)
-	Body.dash(character, way)
+	if slide then -- low on the ground, with dust instead of a ring
+		Body.act(character, "Slide", way)
+		dust(root.Position - UP * 2.6, 5, 6)
+	else
+		Vfx.hoop(root.Position, way, 5, WHITE, 0.3)
+		Body.dash(character, way)
+	end
 	for _, name in if character:FindFirstChild("LeftHand") then TRAILED else TRAILED_BLOCKY do
 		local limb = character:FindFirstChild(name)
 		if not limb then
@@ -1199,7 +1394,7 @@ end
 function Show.othersDash(data: any)
 	local root = Show.rootOf(data.user)
 	if root and near(root.Position, 140) then
-		Show.dashed(root, Vector3.new(data.dx, 0, data.dz))
+		Show.dashed(root, Vector3.new(data.dx, 0, data.dz), data.slide)
 		Sounds.play("Dash", root.Position)
 	end
 end
@@ -1258,6 +1453,48 @@ function Show.move(data: any)
 	end
 end
 
+-- What every finishing move shares: shards of light circle the hero, closer and faster, the ground
+-- cracks and trembles, then everything holds its breath for a moment before the blast.
+local function buildUp(s: Stage, color: Color3, land: number)
+	local hush = land - 0.32
+	local shards: { Part } = {}
+	for index = 1, 18 do
+		shards[index] = Vfx.sliver(
+			CFrame.new(s.from),
+			Vector3.one * 0.1,
+			if index % 3 == 0 then WHITE else color,
+			land
+		)
+	end
+	during(land - 0.02, function(share)
+		local now = share * land
+		local near_ = smooth(now / hush) -- 0 far out, 1 at the body
+		local left = 1 - smooth((now - hush) / 0.12)
+		for index, shard in shards do
+			local angle = index * 2.4 + now * now * 2.6
+			local far = 15 * (1 - near_) + 2.4
+			local up = 0.6 + (index * 0.618 % 1) * (7 - 3 * near_)
+			local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			shard.CFrame = CFrame.lookAlong(s.from + out * far + UP * up, out:Cross(UP))
+			shard.Size = Vector3.new(0.22, 0.22, 1.2 + 2.6 * near_) * math.max(left, 0.02)
+		end
+	end)
+	for beat = 1, 4 do
+		task.delay(hush * math.sqrt(beat / 4) - 0.1, function()
+			Vfx.cracks({ hot = WHITE, glow = color }, s.from, 5 + beat * 2.5, 3 + beat)
+			if s.mine then
+				Show.shake(0.12 * beat)
+			end
+			for _, bar in Vfx.ring(s.from + UP * 0.4, 16, 0.5, color, 0.36) do -- inward
+				Vfx.tween(bar, 0.34, {
+					CFrame = bar.CFrame.Rotation + s.from + UP,
+					Size = Vector3.one * 0.1,
+				}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			end
+		end)
+	end
+end
+
 function Show.ult(data: any)
 	local ult = ULTS[data.ult]
 	local at = Ground.point(data.x, data.z)
@@ -1289,7 +1526,9 @@ function Show.ult(data: any)
 		local root = Show.rootOf(data.user)
 		if root then -- stands still for the film
 			root.Anchored = true
-			root.CFrame = CFrame.lookAlong(root.Position, way)
+			-- on the ground, also when it was called out in the middle of a jump
+			local tall = 3 * (root.Parent :: Model):GetScale()
+			root.CFrame = CFrame.lookAlong(stage.from + UP * tall, way)
 			task.delay(length - 0.2, function()
 				root.Anchored = false
 			end)
@@ -1303,6 +1542,7 @@ function Show.ult(data: any)
 		Body.move(hero.Parent :: Model, data.ult)
 	end
 	Vfx.rise({ hot = WHITE, glow = ult.color }, stage.from, 20, 40, land - 0.3)
+	buildUp(stage, ult.color, land)
 	ult.run(stage)
 end
 

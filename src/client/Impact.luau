@@ -1,0 +1,284 @@
+--!strict
+-- What flies when a blow lands: sparks along the way of the blade, chips of what the enemy is made of,
+-- a glowing cut on it, the ground's own dust, and the coins that come to the player afterwards.
+-- Big fights land dozens of blows a second, so all of it lives on a budget; phones get half.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
+local Sounds = require(script.Parent.Sounds)
+local Units = require(script.Parent.Units)
+local Vfx = require(script.Parent.Vfx)
+
+local Impact = {}
+local rgb = Color3.fromRGB
+local WHITE = Color3.new(1, 1, 1)
+local UP = Vector3.yAxis
+local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local MOST = if small then 45 else 110 -- pieces at once
+local pieces = 0
+
+-- What each kind of enemy is made of: two colours of chips, how they shine, and the sound.
+type Stuff = { colors: { Color3 }, neon: boolean?, ball: boolean?, sound: string? }
+local STUFF: { [string]: Stuff } = {
+	Raider = { colors = { rgb(196, 140, 84), rgb(236, 220, 190) } },
+	Dark = { colors = { rgb(66, 66, 80), rgb(255, 190, 90) }, sound = "HitMetal" },
+	Troll = { colors = { rgb(176, 226, 255), rgb(236, 250, 255) }, sound = "HitIce" },
+	Golem = { colors = { rgb(58, 50, 54), rgb(255, 120, 30) }, sound = "HitStone" },
+	["Old Kaboom"] = { colors = { rgb(70, 58, 56), rgb(255, 120, 30) }, sound = "HitStone" },
+	["King Gloop"] = {
+		colors = { rgb(110, 224, 96), rgb(60, 170, 70) },
+		ball = true,
+		sound = "HitSlime",
+	},
+	Bonejaw = { colors = { rgb(240, 230, 204), rgb(60, 60, 70) }, sound = "HitStone" },
+}
+local function stuffOf(info: any): Stuff
+	local known = STUFF[info.beast or info.folk or ""]
+	if known then
+		return known
+	end
+	local mut = (Config.Mutations :: any)[info.mut or ""]
+	return { colors = { if mut then mut.color else rgb(170, 222, 255), WHITE } }
+end
+
+-- One bit that flies, falls and is gone.
+type Bit = { part: BasePart, speed: Vector3, turn: Vector3, till: number, floor: number }
+local bits: { Bit } = {}
+local function chip(
+	at: Vector3,
+	speed: Vector3,
+	size: number,
+	color: Color3,
+	stuff: Stuff,
+	life: number
+)
+	if #bits >= MOST then
+		return
+	end
+	local part = Vfx.plain(
+		"Part",
+		Vector3.new(size, size * 0.8, size * 0.9),
+		color,
+		if stuff.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	)
+	if stuff.ball then
+		part.Shape = Enum.PartType.Ball
+	end
+	part.CastShadow = false
+	part.CFrame = CFrame.new(at) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
+	part.Parent = Vfx.folder
+	table.insert(bits, {
+		part = part,
+		speed = speed,
+		turn = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 24,
+		till = os.clock() + life,
+		floor = Ground.at(at.X, at.Z) + size / 2,
+	})
+end
+
+local function sparks(at: Vector3, way: Vector3, color: Color3, count: number, reach: number)
+	for index = 1, count do
+		if pieces >= MOST then
+			return
+		end
+		pieces += 1
+		local out = (way * 1.3 + Vector3.new(
+			math.random() - 0.5,
+			math.random() * 0.8 - 0.1,
+			math.random() - 0.5
+		) * 1.5).Unit
+		local spark = Vfx.sliver(
+			CFrame.lookAlong(at, out),
+			Vector3.new(0.3, 0.3, 0.8),
+			if index % 2 == 0 then color else WHITE,
+			0.3
+		)
+		Vfx.tween(spark, 0.28, {
+			CFrame = CFrame.lookAlong(at + out * reach * (0.6 + math.random() * 0.6), out),
+			Size = Vector3.new(0.04, 0.04, 2.2),
+		})
+		task.delay(0.3, function()
+			pieces -= 1
+		end)
+	end
+end
+
+-- hit: as the server sends it, `at` where, `way` the way the blade goes, `strong` next to a plain hit.
+function Impact.hit(hit: any, at: Vector3, way: Vector3, color: Color3, strong: number)
+	local view = hit.id and Units.views[hit.id]
+	local info = if view then view.info else {}
+	local stuff = stuffOf(info)
+	sparks(at, way, color, math.floor(math.clamp(3 + strong * 2, 4, 10)), 4 + strong * 1.6)
+	if stuff.sound then
+		Sounds.play(stuff.sound, at, 0.07)
+	end
+	if not GuiService.ReducedMotionEnabled then
+		for index = 1, math.floor(math.clamp(2 + strong * 1.5, 3, 8)) do
+			local out = way * (6 + math.random() * 10)
+				+ Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 14
+				+ UP * (10 + math.random() * 12)
+			chip(
+				at,
+				out,
+				0.25 + math.random() * 0.35 * math.min(strong, 2),
+				stuff.colors[index % 2 + 1],
+				stuff,
+				0.7
+			)
+		end
+	end
+	-- a glowing cut that stays on it for a moment
+	if hit.id and view and pieces < MOST then
+		local size = (info.scale or 1) * (if hit.big then 2.4 else 1)
+		local lean = (math.random() - 0.5) * 2.4
+		local mark = Vfx.sliver(CFrame.new(at), Vector3.new(0.22, 0.22, 3 * size), color, 0.42)
+		local lift = at.Y - Ground.at(view.x, view.z)
+		local back = -way * 1.1 * size
+		Vfx.during(0.4, function(share)
+			if not mark.Parent then
+				return
+			end
+			local spot = Ground.point(view.x, view.z, lift) + back
+			local side = way:Cross(UP)
+			mark.CFrame = CFrame.lookAlong(spot, (side + UP * lean).Unit)
+			mark.Size = Vector3.new(0.22, 0.22, 3 * size) * (1 - share * share)
+		end)
+	end
+	if hit.crit then
+		local eye = workspace.CurrentCamera.CFrame.Position
+		for turn = 0, 1 do
+			local face = CFrame.lookAt(at, eye) * CFrame.Angles(0, 0, 0.6 + turn * math.pi / 2)
+			local ray = Vfx.sliver(
+				face * CFrame.Angles(math.pi / 2, 0, 0),
+				Vector3.one * 0.3,
+				rgb(255, 214, 60),
+				0.3
+			)
+			Vfx.tween(ray, 0.08, { Size = Vector3.new(0.5, 0.5, 9) })
+			task.delay(0.1, Vfx.tween, ray, 0.18, { Size = Vector3.new(0.04, 0.04, 10) })
+		end
+		Sounds.play("Crit", at, 0.1)
+	end
+	if hit.wall then
+		Impact.ground(at - UP * 2, 5, 8)
+		Vfx.hoop(at, way, 4, WHITE, 0.3)
+		Sounds.play("Crash", at, 0.1)
+	elseif hit.crash then
+		Sounds.play("Crash", at, 0.1)
+	end
+end
+
+-- What lies on the ground flies up: grass, snow, sand or ash, in the ground's own colour.
+local look = RaycastParams.new()
+look.FilterType = Enum.RaycastFilterType.Include
+function Impact.ground(at: Vector3, reach: number, count: number)
+	look.FilterDescendantsInstances = { workspace.Terrain }
+	local hit = workspace:Raycast(at + UP * 6, UP * -16, look)
+	local color = rgb(214, 200, 176)
+	if hit and hit.Material ~= Enum.Material.Water then
+		local ok, found = pcall(workspace.Terrain.GetMaterialColor, workspace.Terrain, hit.Material)
+		color = if ok then found else color
+	end
+	local foot = Ground.point(at.X, at.Z, 0.4)
+	for index = 1, if small then count // 2 else count do
+		local angle = index / count * math.pi * 2 + math.random() * 0.5
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		chip(
+			foot + out * reach * 0.25,
+			out * reach * (1.4 + math.random()) + UP * (12 + math.random() * 12),
+			0.25 + math.random() * 0.35,
+			color:Lerp(if index % 3 == 0 then WHITE else Color3.new(), 0.18),
+			{ colors = {} },
+			0.8
+		)
+	end
+end
+
+-- The blade meets the ground: a short scratch of light and sparks.
+function Impact.scratch(at: Vector3, way: Vector3, color: Color3)
+	local foot = Ground.point(at.X, at.Z, 0.25)
+	local line = Vfx.bar(foot - way * 1.6, foot + way * 1.6, 0.25, color, 0.5)
+	Vfx.tween(line, 0.48, { Size = line.Size * Vector3.new(0.05, 0.5, 1) })
+	sparks(foot, (way + UP).Unit, rgb(255, 190, 90), 5, 4)
+end
+
+-- Coins pop out, hang for a moment and fly to the player.
+type Coin = { part: BasePart, at: Vector3, speed: Vector3, born: number }
+local coins: { Coin } = {}
+function Impact.coins(at: Vector3, count: number)
+	for index = 1, math.min(count, 14 - #coins) do
+		local part = Vfx.plain("Part", Vector3.new(0.16, 0.9, 0.9), rgb(255, 206, 40))
+		part.Shape = Enum.PartType.Cylinder
+		part.CastShadow = false
+		part.Parent = Vfx.folder
+		local angle = index * 2.4
+		table.insert(coins, {
+			part = part,
+			at = at,
+			speed = Vector3.new(math.cos(angle) * 9, 20 + math.random() * 8, math.sin(angle) * 9),
+			born = os.clock() + index * 0.02,
+		})
+	end
+end
+
+function Impact.start()
+	RunService.PreRender:Connect(function(dt)
+		local now = os.clock()
+		for index = #bits, 1, -1 do
+			local bit = bits[index]
+			if now > bit.till then
+				bit.part:Destroy()
+				bits[index] = bits[#bits]
+				bits[#bits] = nil
+				continue
+			end
+			bit.speed -= UP * 60 * dt
+			local spot = bit.part.Position + bit.speed * dt
+			if spot.Y < bit.floor and bit.speed.Y < 0 then -- one bounce, then it lies there
+				spot = Vector3.new(spot.X, bit.floor, spot.Z)
+				bit.speed *= Vector3.new(0.5, -0.35, 0.5)
+				bit.turn *= 0.4
+			end
+			local turn = bit.turn * dt
+			bit.part.CFrame = CFrame.new(spot)
+				* bit.part.CFrame.Rotation
+				* CFrame.Angles(turn.X, turn.Y, turn.Z)
+			local left = bit.till - now
+			if left < 0.2 then
+				bit.part.Transparency = 1 - left / 0.2
+			end
+		end
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		for index = #coins, 1, -1 do
+			local coin = coins[index]
+			local age = now - coin.born
+			if not root or age > 2 then
+				coin.part:Destroy()
+				table.remove(coins, index)
+				continue
+			end
+			if age < 0.4 then
+				coin.speed -= UP * 60 * dt
+			else -- faster and faster toward the player
+				local to = root.Position - coin.at
+				if to.Magnitude < 2.2 then
+					coin.part:Destroy()
+					table.remove(coins, index)
+					Sounds.play("Coins", nil, 0.09, 1 + (index % 4) * 0.06)
+					continue
+				end
+				coin.speed = to.Unit * (20 + (age - 0.4) * 150)
+			end
+			coin.at += coin.speed * dt
+			coin.part.CFrame = CFrame.new(coin.at) * CFrame.Angles(0, now * 9 + index, 0)
+		end
+	end)
+end
+
+return Impact

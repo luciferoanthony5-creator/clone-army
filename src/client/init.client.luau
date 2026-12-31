@@ -1,12 +1,10 @@
 --!strict
--- Input, the guide arrow, and the reactions (sound, shake, numbers) to what the server reports.
+-- Keys, the guide arrow, and the reactions (sound, shake, numbers) to what the server reports.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -18,11 +16,18 @@ local Wire = require(ReplicatedStorage.Shared.Wire)
 local Battle = require(script.Battle)
 local Boat = require(script.Boat)
 local Body = require(script.Body)
+local Bars = require(script.Bars)
+local Eye = require(script.Eye)
+local Fighter = require(script.Fighter)
 local Hud = require(script.Hud)
+local Impact = require(script.Impact)
+local Leaps = require(script.Leaps)
+local Numbers = require(script.Numbers)
 local PowerWindows = require(script.PowerWindows)
 local Show = require(script.Show)
 local SoundBoard = require(script.SoundBoard)
 local Sounds = require(script.Sounds)
+local Streak = require(script.Streak)
 local TestMenu = require(script.TestMenu)
 local Units = require(script.Units)
 local Vfx = require(script.Vfx)
@@ -31,8 +36,7 @@ local Beasts = require(script.Beasts)
 local player = Players.LocalPlayer
 local act = Wire.get("Act")
 local state: any = nil
-local shake = 0
-local filming = false -- a finishing move has the camera
+local style = "Sword" -- also when the state has not come yet
 local YELLOW = Color3.fromRGB(255, 215, 70)
 local RED = Color3.fromRGB(255, 80, 80)
 local GREEN = Color3.fromRGB(110, 235, 120)
@@ -42,291 +46,17 @@ local function rootPart(): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- Fighting --------------------------------------------------------------------------------
--- The client shows an attack at once and tells the server, which decides what it hits.
-local style = "Sword" -- also when the state has not come yet
-local swungAt, swungWait, row = 0, 0, 0 -- the last plain hit, the wait after it, its place in the row
-local dashing = false -- in the middle of a dash cut
-
--- The player's body, when it may fight: alive, hands free, not in the middle of a film.
-local function fighter(): (BasePart?, Humanoid?)
-	local root = rootPart()
-	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if
-		not root
-		or root.Anchored
-		or not human
-		or human.Health <= 0
-		or dashing
-		or human.SeatPart -- at the helm
-		or (state and state.carrying)
-	then
-		return nil, nil
-	end
-	return root, human
-end
-
--- Another player to fight: in front, and nearer than the nearest guard, so that friends beside
--- someone at a camp are not aimed at.
-local function rivalAhead(root: BasePart, look: Vector3, reach: number, foe: any): Vector3?
-	local at = root.Position
-	if Rules.inTown(at.X, at.Z) then
-		return nil
-	end
-	local least = reach
-	if foe then
-		least = math.min(least, Vector3.new(foe.x - at.X, 0, foe.z - at.Z).Magnitude)
-	end
-	local best: Vector3? = nil
-	for _, other in Players:GetPlayers() do
-		local body = other ~= player and other.Character
-		local spot = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local human = body and body:FindFirstChildOfClass("Humanoid")
-		if spot and human and human.Health > 0 and not human.SeatPart then
-			local to = (spot.Position - at) * Vector3.new(1, 0, 1)
-			if
-				to.Magnitude < least
-				and (to.Magnitude < 4 or to.Unit:Dot(look) > 0.5)
-				and not Rules.inTown(spot.Position.X, spot.Position.Z)
-			then
-				best, least = spot.Position, to.Magnitude
-			end
-		end
-	end
-	return best
-end
-
--- Turns toward the nearest guard, so it works the same with a thumb or a mouse.
-local function aimAt(root: BasePart, reach: number): (Vector3, any)
-	local way = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
-	local foe: any = Units.nearestFoe(
-		root.Position.X,
-		root.Position.Z,
-		reach,
-		true,
-		player:GetAttribute("Rival") :: number?
-	)
-	local rival = rivalAhead(root, way, reach, foe)
-	if rival then
-		foe = { x = rival.X, z = rival.Z, info = {} }
-	end
-	if foe then
-		local to = Vector3.new(foe.x - root.Position.X, 0, foe.z - root.Position.Z)
-		if to.Magnitude > 0.5 then
-			way = to.Unit
-			root.CFrame = CFrame.lookAt(root.Position, root.Position + way)
-		end
-	end
-	return way, foe
-end
-
-local function sizeOf(): number
-	return if player.Character then math.max(1, player.Character:GetScale()) else 1
-end
-
--- Pushes the player over the ground for a moment.
-local function rush(root: BasePart, way: Vector3, speed: number, seconds: number)
-	local till = os.clock() + seconds
-	local link: RBXScriptConnection
-	link = RunService.PreSimulation:Connect(function()
-		if os.clock() > till or root.Anchored or not root.Parent then
-			link:Disconnect()
-			if root.Parent and not root.Anchored then
-				root.AssemblyLinearVelocity = way * 20
-					+ Vector3.new(0, math.min(0, root.AssemblyLinearVelocity.Y), 0)
-			end
-			return
-		end
-		root.AssemblyLinearVelocity = way * speed + Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
-	end)
-end
-
-local function swing()
-	local root, human = fighter()
-	local attack = Powers.Styles[style].attack
-	local now = os.clock()
-	if not root or not human or now - swungAt < swungWait then
-		return
-	end
-	-- the server counts the row by the same rule
-	row = if style == "Wizard" then 1 else Rules.comboNext(row, now - swungAt, attack.cooldown)
-	swungAt, swungWait = now, Rules.comboWait(row, attack.cooldown)
-	local last = row == Powers.Combo.hits
-	local way, foe = aimAt(root, attack.range + 5)
-	Show.attack(style, root, way, sizeOf(), row, foe and Ground.point(foe.x, foe.z, 3))
-	local far = if foe
-		then (Vector3.new(foe.x, root.Position.Y, foe.z) - root.Position).Magnitude
-		else math.huge
-	if style ~= "Wizard" and far > 5 then -- a step into it, but not into the enemy
-		rush(root, way, if last then 42 else 26, 0.1)
-	end
-	if last then
-		task.delay(Powers.Combo.land, Show.shake, 0.45)
-	end
-	Sounds.play(
-		if style == "Giant" then "GiantSwing" elseif style == "Wizard" then "WizardShot" else "Swing"
-	)
-	act:FireServer("Swing", way)
-end
-
--- Where the wizard's stars land: under the mouse, or on the nearest guard for a thumb or a gamepad.
-local function pointed(root: BasePart, way: Vector3, foe: any, reach: number): Vector3
-	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
-		local mouse = UserInputService:GetMouseLocation()
-		local ray = workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)
-		local only = RaycastParams.new()
-		only.FilterType = Enum.RaycastFilterType.Include
-		only.FilterDescendantsInstances =
-			{ workspace.Terrain, workspace:FindFirstChild("Map") :: Instance }
-		local hit = workspace:Raycast(ray.Origin, ray.Direction * 700, only)
-		if hit then
-			return hit.Position
-		end
-	end
-	return if foe then Vector3.new(foe.x, 0, foe.z) else root.Position + way * reach * 0.6
-end
-
--- The player is carried through the guard and back; the camera waits beside it, or it would be thrown
--- to and fro with them.
-local function dashCut(root: BasePart, human: Humanoid, way: Vector3, prey: number?)
-	local camera = workspace.CurrentCamera
-	local up = root.Position.Y - Ground.at(root.Position.X, root.Position.Z)
-	local eye = Instance.new("Part")
-	eye.Size, eye.Transparency = Vector3.one, 1
-	eye.Anchored, eye.CanCollide, eye.CanQuery, eye.CanTouch = true, false, false, false
-	eye.Position = root.Position + Vector3.new(0, 1.5, 0)
-	eye.Parent = workspace
-	dashing = true
-	if prey then
-		camera.CameraSubject = eye
-		local at = Units.find(prey)
-		if at then
-			TweenService
-				:Create(eye, TweenInfo.new(0.3), { Position = Ground.point(at.X, at.Z, up + 1.5) })
-				:Play()
-		end
-	end
-	local ok, problem = pcall(
-		Show.dash,
-		player.UserId,
-		prey,
-		root.Position,
-		way,
-		function(at: Vector3, run: Vector3)
-			if root.Parent and human.Health > 0 then
-				root.CFrame = CFrame.lookAlong(Ground.point(at.X, at.Z, up), run)
-				root.AssemblyLinearVelocity = Vector3.zero
-			end
-		end
-	)
-	dashing = false
-	if prey then
-		local back = TweenService:Create(
-			eye,
-			TweenInfo.new(0.2),
-			{ Position = root.Position + Vector3.new(0, 1.5, 0) }
-		)
-		back:Play()
-		back.Completed:Wait()
-		if camera.CameraSubject == eye then
-			camera.CameraSubject = human
-		end
-	end
-	eye:Destroy()
-	if not ok then
-		warn(problem)
-	end
-end
-
-local function press(slot: string)
-	local root, human = fighter()
-	if not root or not human then
-		return
-	end
-	local quick = player:GetAttribute("NoWait") == true -- a tester
-	if slot == "ult" then
-		if not Battle.full() then
-			Hud.say("Fight, beat camps and bring cages home to charge it!")
-			return
-		end
-		local way = aimAt(root, 60)
-		Battle.used("ult", 0)
-		act:FireServer("Ult", way)
-		return
-	elseif Battle.waiting(slot) and not quick then
-		return
-	end
-	if slot == "dash" then
-		local way = human.MoveDirection
-		way = if way.Magnitude > 0.1
-			then way.Unit
-			else (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
-		rush(root, way, Powers.Dash.speed, Powers.Dash.seconds)
-		Show.dashed(root, way)
-		Units.puff(root.Position - Vector3.new(0, 2, 0), Color3.fromRGB(150, 245, 240), 7, 1.3)
-		Sounds.play("Dash")
-		act:FireServer("Dash", way)
-		Battle.used(slot, if quick then 0 else Powers.Dash.cooldown)
-		return
-	end
-	local index = if slot == "one" then 1 else 2
-	local move = Powers.Moves[Powers.Styles[style].moves[index]]
-	local way, foe = aimAt(root, move.reach or 40)
-	local through = move.shape == "through"
-	act:FireServer(
-		"Move",
-		index,
-		way,
-		if through then foe and foe.info.id else pointed(root, way, foe, move.reach or 40)
-	)
-	Body.move(root.Parent :: Model, Powers.Styles[style].moves[index])
-	if through then
-		task.spawn(dashCut, root, human, way, foe and foe.info.id)
-	end
-	Battle.used(slot, if quick then 0 else move.cooldown)
-end
-Battle.onPress = press
-
--- E is also the key of the prompts at home and at a cage, which come first.
-local prompts = 0
-ProximityPromptService.PromptShown:Connect(function()
-	prompts += 1
-end)
-ProximityPromptService.PromptHidden:Connect(function()
-	prompts = math.max(0, prompts - 1)
-end)
-local KEYS: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.Q] = "one",
-	[Enum.KeyCode.E] = "two",
-	[Enum.KeyCode.LeftShift] = "dash",
-	[Enum.KeyCode.R] = "ult",
-	[Enum.KeyCode.ButtonL2] = "one",
-	[Enum.KeyCode.ButtonB] = "two",
-	[Enum.KeyCode.ButtonL1] = "dash",
-	[Enum.KeyCode.ButtonR1] = "ult",
-}
-
-local held = false
+-- Keys that are not about fighting: see Fighter for those.
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then
+	if processed or Fighter.key(input) then
 		return
 	end
-	local slot = KEYS[input.KeyCode]
-	if slot then
-		if input.KeyCode ~= Enum.KeyCode.E or prompts == 0 then
-			press(slot)
-		end
-	elseif input.KeyCode == Enum.KeyCode.G then
+	if input.KeyCode == Enum.KeyCode.G then
 		PowerWindows.toggleMoves()
 	elseif input.KeyCode == Enum.KeyCode.T and Config.isTester(player) then
 		TestMenu.toggle()
 	elseif input.KeyCode == Enum.KeyCode.B and Config.isTester(player) then
 		SoundBoard.toggle()
-	elseif
-		input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.KeyCode == Enum.KeyCode.ButtonR2
-	then
-		held = true
 	elseif input.KeyCode == Enum.KeyCode.One or input.KeyCode == Enum.KeyCode.DPadLeft then
 		Hud.onOrder("follow")
 	elseif input.KeyCode == Enum.KeyCode.Two or input.KeyCode == Enum.KeyCode.DPadUp then
@@ -339,16 +69,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		Hud.toggleSound()
 	end
 end)
-UserInputService.InputEnded:Connect(function(input)
-	if
-		input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.KeyCode == Enum.KeyCode.ButtonR2
-	then
-		held = false
-	end
-end)
 
-Hud.onAttack = swing
 Hud.onOrder = function(order)
 	act:FireServer("Order", order)
 	Sounds.play(if order == "charge" then "Charge" else "Follow", nil, 0.8)
@@ -356,7 +77,7 @@ Hud.onOrder = function(order)
 		Hud.say("Your clones head home!")
 	end
 	if order == "charge" then
-		shake = math.max(shake, 0.25)
+		Eye.shake(0.25)
 	end
 end
 
@@ -547,16 +268,23 @@ local FX: { [string]: (any, any?) -> () } = {
 			Sounds.play("Clone", out.Position)
 		end
 	end,
-	Power = Battle.setPower,
+	Power = function(value)
+		Battle.setPower(value)
+		Streak.full = value >= 100
+	end,
 	Move = Show.move,
 	Swing = Show.swing,
 	Dash = Show.othersDash,
 	Thrown = function(data)
 		Show.thrown(data, function(root, way)
-			if not dashing and not filming then
-				shake = math.max(shake, 0.8)
-				rush(root, way, Powers.Combo.throw, 0.22)
-				root.AssemblyLinearVelocity += Vector3.new(0, 26, 0)
+			if not Fighter.dashing and not Eye.filming then
+				Eye.shake(0.8)
+				Leaps.push(root, way, if data.soft then 30 else Powers.Combo.throw, 0.22)
+				if data.up then -- high enough for whoever threw to follow
+					root.AssemblyLinearVelocity += Vector3.new(0, data.up * 1.5, 0)
+				elseif not data.soft then
+					root.AssemblyLinearVelocity += Vector3.new(0, 26, 0)
+				end
 			end
 		end)
 	end,
@@ -619,23 +347,156 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Hits = function(hits, heavy)
 		callArmy()
-		shake = math.max(shake, 0.18)
-		if heavy == true and not GuiService.ReducedMotionEnabled then
+		local root, character = rootPart(), player.Character
+		if not root or not character then
+			return
+		end
+		local still = GuiService.ReducedMotionEnabled
+		local info = Powers.Styles[style]
+		local plain = math.max(state and state.hit or 1, 1)
+		local last, launch, spike, first = heavy == "throw", false, false, nil :: Vector3?
+		if heavy == true and not still then
 			Units.freeze(hits)
 		end
-		Units.struck(hits, heavy == "throw")
-		Sounds.play(if style == "Giant" then "HitPunch" else "Hit")
-		for _, hit in hits do
+		Units.struck(hits, last)
+		for index, hit in hits do
+			local at = Ground.point(hit.x, hit.z, (if hit.big then 7 else 3) + (hit.up or 0))
+			local way = (at - root.Position) * Vector3.new(1, 0, 1)
+			way = if way.Magnitude > 0.5 then way.Unit else root.CFrame.LookVector
+			first = first or at
+			launch, spike = launch or hit.launch == true, spike or hit.spike == true
+			local strong = math.clamp(hit.damage / plain, 0.4, 6)
+			if hit.id then
+				Units.pushed(hit.id, way * (8 + math.min(strong, 4) * 5))
+			end
 			local rival = hit.user and Show.rootOf(hit.user)
 			if rival then
 				Vfx.blink(rival.Parent :: Model)
 			end
-			Hud.pop(
-				tostring(hit.damage),
-				Ground.point(hit.x, hit.z, if hit.big then 12 else 6),
-				Color3.new(1, 1, 1)
-			)
+			if index <= 8 then
+				Impact.hit(hit, at, way, info.glow, strong)
+			end
+			Numbers.hit({
+				key = hit.id or hit.user,
+				damage = hit.damage,
+				at = at + Vector3.yAxis * (if hit.big then 5 else 3),
+				way = way,
+				color = info.glow,
+				last = last,
+				crit = hit.crit,
+				kill = hit.kill,
+				strong = strong,
+			})
+			if hit.counter and index == 1 then
+				Streak.call("COUNTER!", Color3.fromRGB(150, 240, 255))
+			end
 		end
+		if hits[1].crash then
+			return -- part of a hit that has counted already
+		end
+		Streak.hit(Fighter.kind, 1)
+		local strong = last or launch or spike or heavy == true
+		if not still then
+			-- the blow is felt in the arms: everything stops for a blink
+			Body.stop(character, if strong then 0.07 else 0.035)
+		end
+		Eye.shake(if strong then 0.4 else 0.18)
+		Fighter.rumble(if strong then "GameplayExplosion" else "GameplayCollision")
+		-- a row climbs, hit by hit
+		local step = tonumber(string.match(Fighter.kind, "^row(%d)")) or 1
+		Sounds.play(
+			if style == "Giant" then "HitPunch" else "Hit",
+			nil,
+			nil,
+			0.92 + step * 0.07 + math.min(Streak.count(), 40) * 0.004
+		)
+		if last and first then
+			Impact.ground(first, 4, 10)
+		end
+		if launch then
+			Streak.call("LAUNCH!", Color3.fromRGB(255, 236, 170))
+			Sounds.play("Launch", first, 0.2)
+		elseif spike then
+			Streak.call("SPIKE!", Color3.fromRGB(255, 150, 60))
+			Eye.punch(7)
+		end
+	end,
+	Arcs = Units.arcs,
+	Tell = Units.tell,
+	Clones = function(list)
+		for _, each in list do
+			Numbers.clones(each.damage, Ground.point(each.x, each.z, 6))
+		end
+	end,
+	Joint = function(data)
+		Units.leap(data.ids)
+		Streak.call(if data.pass then "CLONE PASS!" else "TEAM HIT!", Color3.fromRGB(130, 206, 255))
+	end,
+	Pose = function(data)
+		local root = Show.rootOf(data.user)
+		if root then
+			Body.act(root.Parent :: Model, data.name, Vector3.new(data.dx, 0, data.dz))
+		end
+	end,
+	Blocked = function(data)
+		Show.blocked(data, false)
+		if data.user == player.UserId then
+			Eye.shake(0.3)
+			Fighter.rumble("GameplayCollision")
+		end
+	end,
+	Perfect = function(data)
+		Show.blocked(data, true)
+		if data.user == player.UserId then
+			Units.slow(Vector3.new(data.x, 0, data.z), 24, 0.45)
+			Streak.call("PERFECT BLOCK!", Color3.fromRGB(150, 240, 255))
+			Eye.punch(8)
+			Fighter.rumble("GameplayExplosion")
+		end
+	end,
+	GuardBreak = function(data)
+		local root = Show.rootOf(data.user)
+		if root then
+			Body.act(root.Parent :: Model, "Reel", root.CFrame.LookVector)
+			Vfx.streaks(
+				{ hot = Color3.new(1, 1, 1), glow = Color3.fromRGB(120, 200, 255) },
+				root.Position,
+				7,
+				12
+			)
+			Sounds.play("Crash", root.Position)
+		end
+		if data.user == player.UserId then
+			Fighter.block(false)
+			Streak.call("GUARD BROKEN!", RED)
+			Eye.shake(0.8)
+		end
+	end,
+	Dodge = function(data)
+		local root = Show.rootOf(data.user)
+		if not root then
+			return
+		end
+		Show.ghostOf(root.Parent :: Model, Color3.fromRGB(150, 240, 255), 0.5)
+		if data.user == player.UserId then
+			Units.slow(root.Position, 26, 0.8)
+			Streak.call("PERFECT DODGE!", Color3.fromRGB(150, 240, 255))
+			Eye.rush(10, 0.5)
+			Sounds.play("Perfect", nil, 0.1, 0.8)
+			Fighter.rumble("GameplayCollision")
+		end
+	end,
+	Broken = function(data)
+		local at = Ground.point(data.x, data.z, 6)
+		if (at - workspace.CurrentCamera.CFrame.Position).Magnitude > 160 then
+			return
+		end
+		Bars.broken()
+		Vfx.nova({ hot = Color3.new(1, 1, 1), glow = YELLOW }, at, 16, 24)
+		Impact.ground(at, 9, 16)
+		Eye.shake(1)
+		Sounds.play("Crash", at)
+		Streak.call("BOSS STUNNED! HIT IT!", YELLOW)
 	end,
 	Beast = function(data)
 		local me = rootPart()
@@ -649,7 +510,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		Units.beastMove(data, function(at)
 			local root = rootPart()
 			local far = if root then (root.Position - at).Magnitude else math.huge
-			shake = math.max(shake, math.clamp(1.6 - far / 80, 0, 1.3))
+			Eye.shake(math.clamp(1.6 - far / 80, 0, 1.3))
 			Sounds.play("BossSlam", at)
 		end)
 	end,
@@ -657,29 +518,54 @@ local FX: { [string]: (any, any?) -> () } = {
 		Show.clash(data)
 		local root = rootPart()
 		if root and table.find(data.users, player.UserId) then
-			shake = math.max(shake, 0.5)
+			Eye.shake(0.5)
 			local away = (root.Position - Vector3.new(data.x, root.Position.Y, data.z))
 				* Vector3.new(1, 0, 1)
-			if away.Magnitude > 0.1 and not dashing then
+			if away.Magnitude > 0.1 and not Fighter.dashing then
 				-- against a guard the player stays nearly in place, or a camp would push them out
 				local hard = if #data.users > 1 then Config.Clash.push else Config.Clash.push * 0.4
-				rush(root, away.Unit, hard, 0.14)
+				Leaps.push(root, away.Unit, hard, 0.14)
 			end
 		end
 	end,
 	Kill = function(data)
-		Hud.pop("+" .. data.coins, Ground.point(data.x, data.z, 7), YELLOW)
-		Sounds.play("Coins", nil, 0.15)
+		local at = Ground.point(data.x, data.z, 4)
+		Hud.pop("+" .. data.coins, at + Vector3.yAxis * 3, YELLOW)
+		Impact.coins(at, if data.boss then 14 else 4)
+		if data.own then
+			Streak.knockout()
+		end
 		if data.boss then
-			shake = 1.2
-			if not filming then -- a finishing move has its own
+			Units.cheer(player.UserId)
+			Eye.shake(1.2)
+			if not Eye.filming then -- a finishing move has its own
 				Show.freeze()
 			end
 		end
 	end,
-	Hurt = function()
+	Hurt = function(data)
 		callArmy()
-		shake = math.max(shake, 0.3)
+		local root = rootPart()
+		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not root or not human then
+			return
+		end
+		local share = data.damage / math.max(human.MaxHealth, 1)
+		local way = if data.x
+			then (root.Position - Vector3.new(data.x, root.Position.Y, data.z))
+			else Vector3.zero
+		way = if way.Magnitude > 0.1 then way.Unit else -root.CFrame.LookVector
+		Eye.shake(0.25 + math.min(share, 0.5) * 1.4)
+		Eye.kick(way, 0.4 + share)
+		Battle.hurt(share, if data.x then way else nil)
+		Numbers.hurt(data.damage, root.Position + Vector3.yAxis * 3, share)
+		Streak.hurt()
+		local character = root.Parent :: Model
+		Vfx.blink(character, RED, 0.18)
+		if Body.doing(character) == nil then
+			Body.act(character, "Flinch", way)
+		end
+		Fighter.rumble("GameplayCollision")
 		Sounds.play("Hurt", nil, 0.15)
 	end,
 	Coins = function(value)
@@ -687,6 +573,12 @@ local FX: { [string]: (any, any?) -> () } = {
 		Sounds.play("Coins")
 	end,
 	Cleared = function(data)
+		local root = rootPart()
+		if root and not Eye.filming then -- the last blow of a camp hangs in the air
+			Units.slow(root.Position, 60, 0.7)
+			Eye.punch(12)
+		end
+		Units.cheer(player.UserId)
 		Sounds.play("Cleared")
 		Hud.banner(
 			"CAMP CLEARED!",
@@ -698,7 +590,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Grabbed = function(name)
 		Sounds.play("Grab")
-		shake = math.max(shake, 0.4)
+		Eye.shake(0.4)
 		Hud.banner("RUN HOME!", `You have a {name}`, RED)
 	end,
 	Dropped = function()
@@ -712,7 +604,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		Units.puff(at, color, 18, 2)
 		if data.user == player.UserId then
 			Sounds.play("Opened")
-			shake = math.max(shake, 0.6)
+			Eye.shake(0.6)
 			Hud.banner(
 				string.upper(data.name) .. "!",
 				if data.out
@@ -733,18 +625,26 @@ Wire.get("Fx").OnClientEvent:Connect(function(name: string, data: any, more: any
 end)
 
 Show.film = function(on)
-	filming = on
+	Eye.filming = on
 	Hud.film(on)
 end
 Show.shout = Hud.shout
-Show.shake = function(amount)
-	shake = math.max(shake, amount)
+Show.shake = Eye.shake
+Units.onSpiked = function(at)
+	Impact.ground(at, 6, 14)
+	Vfx.cracks({ hot = Color3.new(1, 1, 1), glow = Color3.fromRGB(255, 150, 60) }, at, 7, 5)
+	Sounds.play("Slam", at, 0.1)
+	Eye.shake(0.6)
 end
+Eye.start()
+Impact.start()
+Leaps.start()
+Fighter.start()
 Hud.start()
 Beasts.onStep = function(at, weight) -- you feel a boss walk before you see it
 	local root = rootPart()
 	local far = if root then (root.Position - at).Magnitude else math.huge
-	shake = math.max(shake, math.clamp(0.4 - far / 160, 0, 0.35) * weight)
+	Eye.shake(math.clamp(0.4 - far / 160, 0, 0.35) * weight)
 	Sounds.play("BossStep", at, 0.12)
 	Units.puff(at + Vector3.yAxis * 0.5, Color3.fromRGB(150, 128, 104), 5, 1.6 * weight)
 	Units.hop(at, 20, 0.9 * weight)
@@ -754,6 +654,8 @@ Wire.get("State").OnClientEvent:Connect(function(now)
 	local learned = state and state.goal == "work" and now.income > state.income
 	state = now
 	style = now.style
+	Fighter.style, Fighter.carrying = now.style, now.carrying
+	Streak.full = now.power ~= nil and now.power >= 100
 	Hud.update(now)
 	if learned then
 		Hud.banner("IT WORKS!", `+{now.income} coin every second, even while you fight`, GREEN)
@@ -820,15 +722,12 @@ task.spawn(function()
 	end
 end)
 RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, function(dt)
-	if held then
-		swing()
-	end
 	local root = rootPart()
 	if root then
 		beam.Attachment0 = root:FindFirstChild("RootAttachment") :: Attachment?
 			or root:FindFirstChildOfClass("Attachment")
 	end
-	beam.Enabled = target ~= nil and root ~= nil and not filming
+	beam.Enabled = target ~= nil and root ~= nil and not Eye.filming
 	beyond.Enabled = beam.Enabled and doorway ~= nil
 	beam.Attachment1 = if doorway then bend else toAttachment
 	if doorway then
@@ -836,7 +735,7 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 	end
 	local close = target and root and (target - root.Position).Magnitude < 26
 	marker.Transparency = if target
-			and not filming
+			and not Eye.filming
 			and not (close and state.goal == "camp")
 		then 0
 		else 1
@@ -855,10 +754,5 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 					0
 				)
 		) * CFrame.Angles(math.rad(45), os.clock() * 2, math.rad(45))
-	end
-	if shake > 0.01 then
-		local camera = workspace.CurrentCamera
-		camera.CFrame *= CFrame.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, 0)
-		shake *= math.max(0, 1 - dt * 9)
 	end
 end)

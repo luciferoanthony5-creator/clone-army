@@ -6,6 +6,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
+local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 
@@ -48,6 +50,11 @@ export type Unit = {
 	sent: string,
 	sentAt: number,
 	dead: boolean,
+	arc: Rules.Arc?, -- thrown into the air
+	airHits: number?, -- how often it was hit up there
+	wind: number?, -- its weapon is raised: it strikes then
+	part: number?, -- a boss: how many parts of its bar are left
+	brokenUntil: number?, -- it reels after losing one
 }
 
 export type Leader = {
@@ -63,6 +70,11 @@ export type Leader = {
 	rival: Player?, -- the player they fight with
 	rivalUntil: number?,
 	boat: CFrame?, -- the deck they are on; no fighting there
+	up: number, -- how high the feet are over the ground
+	peak: number, -- the highest of the jump they are in, or just came down from
+	peakAt: number,
+	look: Vector3?, -- where they face
+	tally: { [Unit]: number }?, -- what their clones have done since they were last told
 }
 
 local Army = {}
@@ -77,6 +89,8 @@ Army.onBeastTurn = function(_unit: Unit, _x: number, _z: number): boolean
 	return false
 end
 Army.onDamage = function(_unit: Unit, _by: Player?) end
+-- A boss loses a part of its bar.
+Army.onBroken = function(_unit: Unit, _left: number) end
 
 -- A clone hits the player its owner fights with.
 Army.onCloneHit = function(_rival: Player, _damage: number, _by: Player) end
@@ -138,6 +152,7 @@ local function describe(unit: Unit): any
 		x = unit.x,
 		z = unit.z,
 		working = unit.working,
+		maxHp = unit.maxHp,
 		turn = unit.turn,
 		chase = unit.chase ~= nil,
 	}
@@ -199,6 +214,19 @@ function Army.hurt(unit: Unit, damage: number, by: Player?)
 	end
 	unit.hp -= damage
 	Army.onDamage(unit, by)
+	if unit.boss and unit.hp > 0 then
+		local parts = Powers.Broken.parts
+		local left = math.ceil(unit.hp / unit.maxHp * parts)
+		if left < (unit.part or parts) then
+			local now = os.clock()
+			unit.brokenUntil = now + Powers.Broken.seconds
+			unit.busy = math.max(unit.busy or 0, unit.brokenUntil :: number)
+			unit.nextMove = math.max(unit.nextMove or 0, unit.brokenUntil :: number) + 0.5
+			unit.wind = nil
+			Army.onBroken(unit, left)
+		end
+		unit.part = left
+	end
 	if unit.hp <= 0 then
 		Army.remove(unit, "ko")
 		Army.onKnockedOut(unit, by)
@@ -209,6 +237,20 @@ local function distance(ax: number, az: number, bx: number, bz: number): number
 	return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
 end
 Army.distance = distance
+
+function Army.heightOf(unit: Unit): number
+	return Rules.arcHeight(unit.arc, os.clock())
+end
+
+-- Throws a unit up, or on from where it is in the air. Returns what the screens need to draw it.
+function Army.launch(unit: Unit, speed: number, bounce: number?): any
+	local now = os.clock()
+	local arc: Rules.Arc =
+		{ at = now, from = Rules.arcHeight(unit.arc, now), speed = speed, bounce = bounce or 0 }
+	unit.arc, unit.wind = arc, nil
+	unit.busy = math.max(unit.busy or 0, now + Rules.arcTime(arc) + Powers.Air.rise)
+	return { id = unit.id, from = arc.from, speed = speed, bounce = arc.bounce }
+end
 
 local function reach(unit: Unit, target: Unit): number
 	return unit.range * math.max(1, unit.scale * 0.8) + (target.scale - 1) * 2
@@ -272,6 +314,12 @@ local function fight(unit: Unit, target: Unit, dt: number)
 	if walk(unit, target.x, target.z, reach(unit, target), dt) and unit.cool <= 0 then
 		unit.cool = unit.rate
 		unit.hits += 1
+		local leader = unit.owner and Army.leaders[unit.owner]
+		if leader then
+			local tally = leader.tally or {}
+			leader.tally = tally
+			tally[target] = (tally[target] or 0) + unit.damage
+		end
 		Army.hurt(target, unit.damage, unit.owner)
 	end
 end
@@ -363,6 +411,9 @@ local function stepSquad(
 		for index, unit in list do
 			unit.aboard = nil
 			unit.cool -= dt
+			if unit.busy and os.clock() < unit.busy then -- thrown, or caught in a finishing move
+				continue
+			end
 			local target = unit.target
 			if not charging then
 				target = nil
@@ -476,13 +527,25 @@ local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 	if target then
 		fight(unit, target, dt)
 	elseif prey then
-		if
-			walk(unit, prey.x, prey.z, unit.range * math.max(1, unit.scale * 0.8), dt)
-			and unit.cool <= 0
-		then
-			unit.cool = unit.rate
-			unit.hits += 1
-			Army.onPlayerHit(prey.player, unit.damage, unit)
+		-- it raises its weapon first, so the player can see the blow coming and get out of it
+		local long, now = unit.range * math.max(1, unit.scale * 0.8), os.clock()
+		if unit.wind and now > unit.wind + 0.5 then -- something came between
+			unit.wind = nil
+		end
+		if unit.wind then
+			if now >= unit.wind then
+				unit.wind = nil
+				unit.cool = math.max(unit.rate - Config.Tell, 0.2)
+				unit.hits += 1
+				local far = distance(unit.x, unit.z, prey.x, prey.z)
+				local over = unit.kind ~= "Archer" and prey.up > 7 * unit.scale -- jumped over it
+				if far <= long + 4 and not over then
+					Army.onPlayerHit(prey.player, unit.damage, unit)
+				end
+			end
+		elseif walk(unit, prey.x, prey.z, long, dt) and unit.cool <= 0 then
+			unit.wind = now + Config.Tell
+			Wire.get("Fx"):FireClient(prey.player, "Tell", unit.id)
 		end
 	else
 		walk(unit, unit.postX, unit.postZ, 0.5, dt)
@@ -524,7 +587,7 @@ end
 
 function Army.readLeaders()
 	for player, leader in Army.leaders do
-		local character = player.Character
+		local character: any = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local human = character and character:FindFirstChildOfClass("Humanoid")
 		leader.alive = root ~= nil and human ~= nil and human.Health > 0
@@ -552,6 +615,18 @@ function Army.readLeaders()
 				end
 			end
 			leader.x, leader.z = root.Position.X, root.Position.Z
+			leader.look = root.CFrame.LookVector
+			-- a standing root is three studs over the ground, a grown one more
+			local up = root.Position.Y
+				- Ground.at(root.Position.X, root.Position.Z)
+				- 3 * character:GetScale()
+			leader.up = math.max(up, 0)
+			local now = os.clock()
+			if up > leader.peak or (up < 2 and now - leader.peakAt > 0.7) then
+				leader.peak, leader.peakAt = leader.up, now
+			elseif up > 2 then
+				leader.peakAt = now
+			end
 		end
 	end
 end

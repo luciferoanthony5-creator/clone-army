@@ -1,5 +1,6 @@
 // Run many Studio tool calls over ONE bridge session (much faster than one process per call).
-// Usage: node scripts/batch.js <calls.json>   calls = [{tool, args, tag}]  -> JSON lines
+// Usage: node scripts/batch.js <calls.json>   calls = [{tool, args, tag, expect?}]  -> JSON lines
+// expect: a pattern the answer must match; if it does not, nothing after it is run.
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path");
 const bat = fs.readFileSync(path.join(process.env.LOCALAPPDATA, "Roblox", "mcp.bat"), "utf8");
 const child = spawn(bat.match(/"([^"]*StudioMCP\.exe)"/)[1], [], { stdio: ["pipe", "pipe", "ignore"] });
@@ -14,6 +15,10 @@ const text = (r) => (r.result?.content || []).map((c) => c.text || (c.data ? pic
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }) + "\n");
   let studio;
   for (let i = 0; i < 30 && !studio; i++) { try { studio = JSON.parse(text(await send("tools/call", { name: "list_roblox_studios", arguments: {} }))).studios.find((s) => s.mode && s.placeId === 109896577977666); } catch {} if (!studio) await new Promise((r) => setTimeout(r, 700)); }
-  for (const c of JSON.parse(fs.readFileSync(process.argv[2], "utf8"))) console.log(JSON.stringify({ tag: c.tag, out: text(await send("tools/call", { name: c.tool, arguments: { studio_id: studio.id, ...c.args } })) }));
+  for (const c of JSON.parse(fs.readFileSync(process.argv[2], "utf8"))) {
+    const out = text(await send("tools/call", { name: c.tool, arguments: { studio_id: studio.id, ...c.args } }));
+    console.log(JSON.stringify({ tag: c.tag, out }));
+    if (c.expect && !new RegExp(c.expect).test(out.trim())) { child.kill(); process.exit(1); } // the rest depends on it
+  }
   child.kill(); process.exit(0);
 })();

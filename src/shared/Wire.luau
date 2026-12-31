@@ -8,9 +8,10 @@ local Wire = {}
 
 -- client -> server
 --   Act: ("Ready") | ("Clone", kind) | ("Upgrade", name) | ("Job", id, job) | ("Sell", id)
---        | ("Order", "follow"|"charge"|"retreat") | ("Swing", direction) | ("Drop")
---        | ("Volume", "Music"|"Effects", 0 to 1) | ("Move", 1|2, direction, aim) | ("Ult", direction)
---        | ("Dash", direction) | ("Style", name) | ("PickUlt", name) | ("Test", command) (test versions only)
+--        | ("Order", "follow"|"charge"|"retreat") | ("Swing", direction, kind of Powers.Hits?) | ("Drop")
+--        | ("Volume", "Music"|"Effects"|"Shake", 0 to 1) | ("Move", 1|2, direction, aim) | ("Ult", direction)
+--        | ("Block", on) | ("Pose", name, direction): the others see a flip, a roll and so on
+--        | ("Dash", direction, slide?) | ("Style", name) | ("PickUlt", name) | ("Test", command) (test versions only)
 -- server -> client
 --   State: (profile summary)       Units: (added: {info})      Gone: (id, why)
 --   Fx: (name, data)               Move (unreliable): buffer

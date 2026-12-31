@@ -8,14 +8,17 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Wire = require(ReplicatedStorage.Shared.Wire)
+local Bars = require(script.Parent.Bars)
 local Battle = require(script.Parent.Battle)
+local Eye = require(script.Parent.Eye)
+local Streak = require(script.Parent.Streak)
 local PowerWindows = require(script.Parent.PowerWindows)
 local Sounds = require(script.Parent.Sounds)
 local TestMenu = require(script.Parent.TestMenu)
 local Theme = require(script.Parent.Theme)
 
 local Hud = {}
-Hud.onAttack = function() end
+Hud.onAttack = function(_down: boolean) end
 Hud.onOrder = function(_order: string) end
 
 local Color = Theme.Color
@@ -462,12 +465,18 @@ local function volumeSlider(
 		fill.Size = UDim2.new(volume, 40, 1, 0)
 		knob.Position = UDim2.fromScale(volume, 0.5)
 		percent.Text = `{math.round(volume * 100)}%`
-		Sounds.setVolume(name, volume)
+		if name == "Shake" then
+			Eye.scale = volume
+		else
+			Sounds.setVolume(name, volume)
+		end
 	end
 	local function save()
 		act:FireServer("Volume", name, volume)
 		if name == "Effects" then
 			Sounds.play("Coins") -- so the new loudness can be judged
+		elseif name == "Shake" then
+			Eye.shake(0.8)
 		end
 	end
 	showVolume[name] = show
@@ -526,14 +535,15 @@ local function volumeSlider(
 end
 
 local function makeSoundWindow()
-	soundWindow = Theme.window("Sound", "Sound", Theme.Pair.Violet, 480, 268, "Music-")
+	soundWindow = Theme.window("Sound", "Sound", Theme.Pair.Violet, 480, 362, "Music-")
 	volumeSlider("Music", "Music", "drum", Theme.Pair.Violet, 0)
 	volumeSlider("Effects", "Sound effects", "speaker", Theme.Pair.Cyan, 94)
+	volumeSlider("Shake", "Camera shake", "wave", Theme.Pair.Gold, 188)
 	-- the icons' licence asks for this
 	Theme.text(soundWindow.body, "Icons: lorc, delapouite, game-icons.net, CC BY 3.0", 12, {
 		Font = Theme.Body,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(0, 194),
+		Position = UDim2.fromOffset(0, 288),
 	})
 end
 
@@ -746,8 +756,10 @@ local function makeScreen(touch: boolean)
 		steps[level] = Theme.shape(card, "star", 30)
 		steps[level].ZIndex = 2
 	end
+	Bars.start(top)
+	Streak.start(gui)
 	messages = new("Frame", top, {
-		LayoutOrder = 1,
+		LayoutOrder = 3,
 		Size = UDim2.new(1, 0, 0, 100),
 		BackgroundTransparency = 1,
 	})
@@ -826,7 +838,12 @@ local function makeScreen(touch: boolean)
 		Theme.icon(red.face, "brawler", 10).Size = UDim2.fromScale(0.56, 0.56)
 		hit.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.Touch then
-				Hud.onAttack()
+				Hud.onAttack(true)
+			end
+		end)
+		hit.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				Hud.onAttack(false)
 			end
 		end)
 	end

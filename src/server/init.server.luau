@@ -87,6 +87,7 @@ local function push(player: Player, session: Session)
 	local goal, text, level = Rules.goal(profile, carrying)
 	state:FireClient(player, {
 		coins = math.floor(profile.coins),
+		hit = Rules.swordDamage(profile) * Powers.Styles[profile.style].attack.mult, -- a plain hit now
 		income = Rules.income(profile),
 		clones = clones,
 		army = Rules.slots(profile, "army"),
@@ -332,14 +333,20 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 			session.dirty = true
 		end
 	end,
-	Swing = function(player, session, direction)
-		Fight.swing(player, session.profile, session.fight, direction)
+	Swing = function(player, session, direction, kind)
+		Fight.swing(player, session.profile, session.fight, direction, kind)
 	end,
 	Move = function(player, session, slot, direction, aim)
 		Fight.move(player, session.profile, session.fight, slot, direction, aim)
 	end,
-	Dash = function(player, session, direction)
-		Fight.dash(player, session.fight, direction)
+	Dash = function(player, session, direction, slide)
+		Fight.dash(player, session.fight, direction, slide == true)
+	end,
+	Block = function(player, session, on)
+		Fight.block(player, session.fight, on == true)
+	end,
+	Pose = function(player, _, name, direction)
+		Fight.pose(player, name, direction)
 	end,
 	Ult = function(player, session, direction)
 		Fight.ult(player, session.profile, session.fight, direction)
@@ -413,16 +420,32 @@ Army.onKnockedOut = function(unit, by)
 			if unit.boss then Powers.Gain.boss else Powers.Gain.guard
 		)
 		session.dirty = true
-		tell(by, "Kill", { x = unit.x, z = unit.z, coins = coins, boss = unit.boss })
+		tell(by, "Kill", {
+			id = unit.id,
+			x = unit.x,
+			z = unit.z,
+			coins = coins,
+			boss = unit.boss,
+			own = Fight.landing == by, -- by the player's own hand, not a clone's
+		})
 	end
 	Camps.knockedOut(unit)
 end
 
-Fight.onRivalHit = function(player, damage, by)
+Army.onBroken = function(unit, left)
+	fx:FireAllClients("Broken", { id = unit.id, x = unit.x, z = unit.z, left = left })
+end
+
+Fight.onRivalHit = function(player, damage, by, ult)
 	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if human and human.Health > 0 then
+		local from = Army.leaders[by]
+		damage = Fight.defend(player, damage, from, nil, by, ult)
+		if damage <= 0 then
+			return
+		end
 		human:TakeDamage(damage)
-		tell(player, "Hurt", damage)
+		tell(player, "Hurt", { damage = damage, x = from and from.x, z = from and from.z })
 		Camps.carrierHit(player)
 		if human.Health <= 0 then
 			tell(player, "Say", `{by.DisplayName} beat you!`)
@@ -440,8 +463,12 @@ Army.onPlayerHit = function(player, damage, by)
 	-- a new character stands in the middle of the map for a moment, among guards, before it is home
 	local fresh = session ~= nil and os.clock() < session.fight.freshUntil
 	if human and session and not fresh and not Fight.isSafe(session.fight) then
+		damage = Fight.defend(player, damage, by, by)
+		if damage <= 0 then
+			return
+		end
 		human:TakeDamage(damage)
-		tell(player, "Hurt", damage)
+		tell(player, "Hurt", { damage = damage, x = by and by.x, z = by and by.z })
 		Camps.carrierHit(player)
 	end
 end
@@ -675,6 +702,9 @@ local function join(player: Player)
 		order = "follow",
 		gate = session.homeAt * CFrame.new(0, 0, -Config.HomeSize / 2 - 14),
 		alive = false,
+		up = 0,
+		peak = 0,
+		peakAt = 0,
 	}
 	sessions[player] = session
 	Fight.states[player] = session.fight
@@ -835,6 +865,10 @@ local function setPace(player: Player)
 		speed = if chased then Config.CarrySpeed else Config.CarryFree
 	else
 		speed = if near then Config.WalkSpeed else Config.RunSpeed
+	end
+	local fight = sessions[player].fight
+	if fight.blockAt or os.clock() < fight.brokenUntil then
+		speed *= 0.45
 	end
 	local root = human.RootPart
 	local water = root and Land.water(root.Position.X, root.Position.Z)

@@ -1,6 +1,10 @@
 // Runs a list of steps in Studio over one connection, many times faster than one st.js call each.
 //   node scripts/steps.js "play" "wait 6000" "shot hud" "key G" "client return 1" "sheet all hud moves"
 // play | stop | wait <ms> | key <KeyCode> [hold ms] | log [lines] | test <tester command>
+// bot <file> [most seconds]   runs a test script and waits only until it writes "end"
+// presses 0,Mouse,40 450,Space,60   real clicks and keys: wait before, what, how long | hold/up <KeyCode>
+// keys S+ 380 ButtonR2:40 S- 200 Space:60   a whole row with exact timing (ButtonR2 attacks)
+// film start | film stop   the game view as a video, also when the window is behind others
 // client/server/edit <luau code, or @file> | shot <name> [x,y,z lx,ly,lz]
 // record <name> <seconds> [client code]   films the game view of a maximised Studio (15 pictures a second, 2560 px screen) while the code runs
 // sheet <name> <shot names...>   puts shots together in one picture. Pictures go to $TEMP/clone-shots.
@@ -22,7 +26,47 @@ const STEP = {
 	play: () => call("start_stop_play", { is_start: true }).then(text),
 	stop: () => call("start_stop_play", { is_start: false }).then(text),
 	wait: (a) => sleep(Number(a)),
+	// runs a test script that writes to BotLog and gives its answer as soon as it is through
+	bot: async (a) => {
+		const [file, most] = a.split(" ");
+		await lua("Client", `workspace:SetAttribute("BotLog", "") workspace:SetAttribute("BotLog", nil)`);
+		const started = await lua("Client", "@" + file);
+		if (!/started/.test(started)) return started; // it does not even run
+		const till = Date.now() + (Number(most) || 90) * 1000;
+		for (;;) {
+			await sleep(1000);
+			const log = await lua("Client", `return workspace:GetAttribute("BotLog") or ""`);
+			if (/(^|\n)end$/.test(log.trim())) return log;
+			if (Date.now() > till) return `${started}\n${log}\nNOT THROUGH after ${most || 90} s`;
+		}
+	},
 	key: (a) => { const [k, ms] = a.split(" "); return call("user_keyboard_input", { datamodel_type: "Client", actions: ms ? [{ action: "keyDown", key_code: k }, { action: "wait", wait_time_ms: Number(ms) }, { action: "keyUp", key_code: k }] : [{ action: "keyPress", key_code: k }] }).then(() => null); },
+	// presses [first wait ms, "Key" or "Mouse", hold ms] ...  as a player's hands do, e.g. presses 0,Mouse,40 450,Mouse,40 0,Space,60
+	presses: async (a) => {
+		const size = JSON.parse(await lua("Client", `local v = workspace.CurrentCamera.ViewportSize return game.HttpService:JSONEncode({ v.X, v.Y })`));
+		for (const one of a.split(" ")) {
+			const [wait, what, ms] = one.split(",");
+			if (Number(wait)) await sleep(Number(wait));
+			const held = [{ action: "wait", wait_time_ms: Number(ms) || 40 }];
+			if (what === "Mouse") await call("user_mouse_input", { datamodel_type: "Client", actions: [{ action: "mouseButtonDown", mouse_button: "left", x: size[0] / 2, y: size[1] / 2 }, ...held, { action: "mouseButtonUp", mouse_button: "left", x: size[0] / 2, y: size[1] / 2 }] });
+			else await call("user_keyboard_input", { datamodel_type: "Client", actions: [{ action: "keyDown", key_code: what }, ...held, { action: "keyUp", key_code: what }] });
+		}
+	},
+	// the same in one go, so the timing is exact: keys S+ 380 ButtonR2:40 S- 200 Space:60 (+ down, - up, :ms press, number wait)
+	keys: (a) => call("user_keyboard_input", { datamodel_type: "Client", actions: a.split(" ").flatMap((one) => {
+		const wait = (ms) => ({ action: "wait", wait_time_ms: Number(ms) });
+		if (/^\d+$/.test(one)) return [wait(one)];
+		if (/[+-]$/.test(one)) return [{ action: one.endsWith("+") ? "keyDown" : "keyUp", key_code: one.slice(0, -1) }];
+		const [k, ms] = one.split(":");
+		return [{ action: "keyDown", key_code: k }, wait(ms || 40), { action: "keyUp", key_code: k }];
+	}) }).then(() => null),
+	film: async (a) => {
+		// Studio's own pictures leave out labels that are always on top, such as the damage numbers
+		if (a === "start") await lua("Client", `if not workspace:GetAttribute("Filming") then workspace:SetAttribute("Filming", true) workspace.Terrain.DescendantAdded:Connect(function(it) if it:IsA("BillboardGui") then it.AlwaysOnTop = false end end) end return 1`);
+		return text(await call("video_capture", { datamodel_type: "Client", is_start: a === "start" }));
+	},
+	hold: (a) => call("user_keyboard_input", { datamodel_type: "Client", actions: [{ action: "keyDown", key_code: a }] }).then(() => null),
+	up: (a) => call("user_keyboard_input", { datamodel_type: "Client", actions: [{ action: "keyUp", key_code: a }] }).then(() => null),
 	log: async (a) => text(await call("get_console_output", {})).split("\n").slice(-(Number(a) || 20)).join("\n"),
 	test: (a) => lua("Client", `game.ReplicatedStorage.Remotes.Act:FireServer("Test", ${JSON.stringify(a)})`).then(() => null),
 	client: (a) => lua("Client", a), server: (a) => lua("Server", a), edit: (a) => lua("Edit", a),

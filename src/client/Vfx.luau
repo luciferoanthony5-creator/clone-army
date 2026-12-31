@@ -231,6 +231,22 @@ function Vfx.slash(
 	end
 end
 
+-- What is left of a slash: thin strokes that fly on the way the blade went. Same words as slash.
+function Vfx.strokes(turn: CFrame, radius: number, wide: number, color: Color3, count: number)
+	for index = 1, count do
+		local angle = (index / (count + 1) - 0.5) * wide
+		local at = turn
+			* CFrame.Angles(0, angle, 0)
+			* CFrame.new(0, (math.random() - 0.5) * 1.2, -radius * (0.92 + math.random() * 0.2))
+			* CFrame.Angles(0, if wide > 0 then math.pi / 2 else -math.pi / 2, 0)
+		local stroke = Vfx.sliver(at, Vector3.new(0.3, 0.12, 2.4), color, 0.3)
+		Vfx.tween(stroke, 0.29, {
+			CFrame = at * CFrame.new(0, 0, -2.5 - math.random() * 2),
+			Size = Vector3.new(0.04, 0.04, 1.2),
+		})
+	end
+end
+
 -- A ring that stands across the way and bursts open: the start of a dash.
 function Vfx.hoop(at: Vector3, way: Vector3, r: number, color: Color3, seconds: number)
 	local count = 18
@@ -252,19 +268,21 @@ function Vfx.hoop(at: Vector3, way: Vector3, r: number, color: Color3, seconds: 
 	end
 end
 
--- Someone who is hit blinks white.
-function Vfx.blink(who: Model)
+-- Someone who is hit blinks white; `color` and `seconds` for another sign.
+-- thin: how much of the body still shows through, 0.1 when left out.
+function Vfx.blink(who: Model, color: Color3?, seconds: number?, thin: number?)
+	local tint, lasts = color or Color3.new(1, 1, 1), seconds or 0.16
 	local line = Instance.new("Highlight")
-	line.FillColor, line.OutlineColor = Color3.new(1, 1, 1), Color3.new(1, 1, 1)
-	line.FillTransparency, line.OutlineTransparency = 0.1, 0.4
+	line.FillColor, line.OutlineColor = tint, tint
+	line.FillTransparency, line.OutlineTransparency = thin or 0.1, if thin then 0 else 0.4
 	line.DepthMode = Enum.HighlightDepthMode.Occluded
 	line.Parent = who
 	TweenService:Create(
 		line,
-		TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		TweenInfo.new(lasts, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
 		{ FillTransparency = 1, OutlineTransparency = 1 }
 	):Play()
-	task.delay(0.17, line.Destroy, line)
+	task.delay(lasts + 0.01, line.Destroy, line)
 end
 
 -- One sharp sliver of light, thin at both ends.

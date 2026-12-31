@@ -35,7 +35,7 @@ function Rules.newProfile(): Profile
 		levels = { Army = 0, Work = 0, Training = 0, Sword = 0, Health = 0 },
 		best = 0,
 		pods = 0,
-		volume = { Music = 1, Effects = 1 },
+		volume = { Music = 1, Effects = 1, Shake = 1 },
 		style = "Sword",
 		ult = "SkyCut",
 		ults = {},
@@ -523,6 +523,48 @@ function Rules.meets(swing: Swing?, x: number, z: number, now: number): boolean
 	local dx, dz = x - swing.x, z - swing.z
 	local far = math.sqrt(dx * dx + dz * dz)
 	return far <= swing.reach + 3 and (far < 4 or (dx * swing.dx + dz * swing.dz) / far > 0.25)
+end
+
+-- Someone thrown into the air: when, from how high, how fast up, and how fast they bounce (0: not).
+export type Arc = { at: number, from: number, speed: number, bounce: number }
+
+-- Seconds from the throw until the ground is reached for good.
+function Rules.arcTime(arc: Arc): number
+	local g = Powers.Air.gravity
+	return (arc.speed + math.sqrt(arc.speed ^ 2 + 2 * g * math.max(arc.from, 0))) / g
+		+ 2 * arc.bounce / g
+end
+
+-- How high they are at a moment; 0 is the ground.
+function Rules.arcHeight(arc: Arc?, now: number): number
+	if not arc then
+		return 0
+	end
+	local g, t = Powers.Air.gravity, now - arc.at
+	if t < 0 then
+		return arc.from
+	end
+	local high = arc.from + arc.speed * t - g / 2 * t * t
+	if high <= 0 and arc.bounce > 0 then
+		t -= Rules.arcTime(arc) - 2 * arc.bounce / g
+		high = arc.bounce * t - g / 2 * t * t
+	end
+	return math.max(high, 0)
+end
+
+-- What is left of a blow on someone who blocks, and of their guard (1 whole, 0 broken).
+function Rules.blocked(
+	damage: number,
+	health: number,
+	guard: number,
+	mark: boolean?
+): (number, number)
+	local rule = Powers.Guard
+	local left = guard - damage / (health * rule.holds)
+	if left <= 0 then
+		return damage, 0
+	end
+	return damage * (1 - (if mark then rule.marks else rule.keeps)), left
 end
 
 -- Which hit of the row comes next: `last` was the one before, `since` seconds ago.

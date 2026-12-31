@@ -98,10 +98,17 @@ const studios = JSON.parse(run("list_roblox_studios", {})).studios;
 if (!studios.length) throw new Error("No Studio connected; open the place and retry");
 if (fresh && studios.length > 1) throw new Error("Close the other Studios before --new-place");
 const studio_id = fresh ? studios[0].id : require("./studio-id.js")(run).id;
-for (const [i, code] of chunks.entries()) {
-  const r = run("execute_luau", { studio_id, datamodel_type: "Edit", code });
-  console.log(`chunk ${i + 1}/${chunks.length}: ${r}`);
-  if (!/^\d+$|map built|done$/.test(r)) process.exit(1);
+const good = /^\d+$|map built|done$/;
+if (fresh) { // an empty place has no id yet, so the shared connection below cannot find it
+  for (const [i, code] of chunks.entries()) {
+    const r = run("execute_luau", { studio_id, datamodel_type: "Edit", code });
+    console.log(`chunk ${i + 1}/${chunks.length}: ${r}`);
+    if (!good.test(r)) process.exit(1);
+  }
+} else { // all pieces over one connection; it stops at the first one that is refused
+  const f = path.join(tmp, "calls.json");
+  fs.writeFileSync(f, JSON.stringify(chunks.map((code, i) => ({ tag: `chunk ${i + 1}/${chunks.length}`, tool: "execute_luau", args: { studio_id, datamodel_type: "Edit", code }, expect: good.source }))));
+  execFileSync("node", [path.join(__dirname, "batch.js"), f], { stdio: "inherit" });
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`synced ${items.length} instances`);

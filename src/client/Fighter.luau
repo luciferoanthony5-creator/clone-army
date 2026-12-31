@@ -1,0 +1,736 @@
+--!strict
+-- The player's own attacks: keys and buttons, whom they aim at, and which kind of hit comes out. The
+-- screen shows an attack at once and tells the server, which decides what it hits (server/Fight).
+--   tap: the next hit of the row. The fourth: walking forward a stab, back an uppercut, else a spin.
+--   hold: gathers a heavy hit that throws up. In the air: hits that keep both up, or a slam.
+--   out of a dash or a run: a hit of its own. C: block; just in time it turns the blow away.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Ground = require(ReplicatedStorage.Shared.Ground)
+local Powers = require(ReplicatedStorage.Shared.Powers)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local Wire = require(ReplicatedStorage.Shared.Wire)
+local Battle = require(script.Parent.Battle)
+local Body = require(script.Parent.Body)
+local Eye = require(script.Parent.Eye)
+local Hud = require(script.Parent.Hud)
+local Leaps = require(script.Parent.Leaps)
+local Show = require(script.Parent.Show)
+local Sounds = require(script.Parent.Sounds)
+local Units = require(script.Parent.Units)
+
+local Fighter = {}
+Fighter.style = "Sword"
+Fighter.carrying = false
+Fighter.dashing = false -- in the middle of a dash cut
+Fighter.kind = "" -- of the last hit, for the counter
+
+local player = Players.LocalPlayer
+local act = Wire.get("Act")
+local swungAt, swungWait, row = 0, 0, 0 -- the last plain hit, the wait after it, its place in the row
+local dashAt, leapAt = -9, -9
+local held, heldAt, gathering = false, 0, false
+local blocking = false
+local locked: number? = nil -- a guard's id
+local early: { slot: string, at: number }? = nil -- a key pressed a little too soon
+local EARLY = 0.3
+
+local function rootPart(): BasePart?
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- The player's body, when it may fight: alive, hands free, not in the middle of a film.
+function Fighter.body(): (BasePart?, Humanoid?)
+	local root = rootPart()
+	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if
+		not root
+		or root.Anchored
+		or not human
+		or human.Health <= 0
+		or Fighter.dashing
+		or human.SeatPart -- at the helm
+		or Fighter.carrying
+	then
+		return nil, nil
+	end
+	return root, human
+end
+local fighter = Fighter.body
+
+-- A short buzz in the hands, on phones and gamepads.
+local buzz: any = nil
+function Fighter.rumble(kind: string)
+	if buzz == nil then
+		local ok, made = pcall(function()
+			local effect = Instance.new("HapticEffect" :: any) :: any
+			effect.Parent = workspace
+			return effect
+		end)
+		buzz = if ok then made else false
+	end
+	if buzz then
+		pcall(function()
+			buzz.Type = (Enum :: any).HapticEffectType[kind]
+			buzz:Play()
+		end)
+	end
+end
+
+-- Aim ----------------------------------------------------------------------------------------
+
+-- Another player to fight: in front, and nearer than the nearest guard, so that friends beside
+-- someone at a camp are not aimed at.
+local function rivalAhead(root: BasePart, look: Vector3, reach: number, foe: any): Vector3?
+	local at = root.Position
+	if Rules.inTown(at.X, at.Z) then
+		return nil
+	end
+	local least = reach
+	if foe then
+		least = math.min(least, Vector3.new(foe.x - at.X, 0, foe.z - at.Z).Magnitude)
+	end
+	local best: Vector3? = nil
+	for _, other in Players:GetPlayers() do
+		local body = other ~= player and other.Character
+		local spot = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local human = body and body:FindFirstChildOfClass("Humanoid")
+		if spot and human and human.Health > 0 and not human.SeatPart then
+			local to = (spot.Position - at) * Vector3.new(1, 0, 1)
+			if
+				to.Magnitude < least
+				and (to.Magnitude < 4 or to.Unit:Dot(look) > 0.5)
+				and not Rules.inTown(spot.Position.X, spot.Position.Z)
+			then
+				best, least = spot.Position, to.Magnitude
+			end
+		end
+	end
+	return best
+end
+
+local function lockedView(root: BasePart, reach: number): any
+	local view = locked and Units.views[locked]
+	if not view then
+		locked = nil
+		return nil
+	end
+	local far = (Vector3.new(view.x, root.Position.Y, view.z) - root.Position).Magnitude
+	if far > 70 then
+		locked = nil
+	end
+	return if far <= reach then view else nil
+end
+
+local function foeNear(root: BasePart, reach: number): any
+	return lockedView(root, reach)
+		or Units.nearestFoe(
+			root.Position.X,
+			root.Position.Z,
+			reach,
+			true,
+			player:GetAttribute("Rival") :: number?
+		)
+end
+
+-- Turns toward the nearest guard, so it works the same with a thumb or a mouse.
+local function aimAt(root: BasePart, reach: number): (Vector3, any)
+	local way = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+	local foe = foeNear(root, reach)
+	local rival = if locked then nil else rivalAhead(root, way, reach, foe)
+	if rival then
+		foe = { x = rival.X, z = rival.Z, y = rival.Y, info = {} }
+	end
+	if foe then
+		local to = Vector3.new(foe.x - root.Position.X, 0, foe.z - root.Position.Z)
+		if to.Magnitude > 0.5 then
+			way = to.Unit
+			root.CFrame = CFrame.lookAt(root.Position, root.Position + way)
+		end
+	end
+	return way, foe
+end
+
+local function heightOf(foe: any): number
+	if foe.y then -- another player
+		return math.max(0, foe.y - Ground.at(foe.x, foe.z) - 3)
+	end
+	return Units.heightOf(foe)
+end
+
+-- Tab-less locking: the key takes the nearest, then the next one round, and lets go after the last.
+local seen: { [number]: true } = {}
+local function lock()
+	local root = rootPart()
+	if not root then
+		return
+	end
+	local best, least = nil, 60
+	for id, view in Units.views do
+		local far = (Vector3.new(view.x, root.Position.Y, view.z) - root.Position).Magnitude
+		if view.info.owner == 0 and not seen[id] and far < least then
+			best, least = id, far
+		end
+	end
+	if best then
+		locked = best
+		seen[best] = true
+		Sounds.play("Click")
+	else
+		locked = nil
+		table.clear(seen)
+		Sounds.play("Window")
+	end
+end
+
+-- Plain hits -----------------------------------------------------------------------------------
+
+local function sizeOf(): number
+	return if player.Character then math.max(1, player.Character:GetScale()) else 1
+end
+
+local falling = false
+-- From high up: straight down with the blade first. The hit comes with the ground.
+local function slam(root: BasePart, high: number)
+	falling = true
+	local character = root.Parent :: Model
+	local dive = high > 13
+	local name = if dive then "Dive" else "Fall"
+	Body.act(character, name, root.CFrame.LookVector)
+	Leaps.drop()
+	Leaps.stop()
+	Eye.rush(12, 0.5)
+	Sounds.play(if Fighter.style == "Giant" then "GiantSwing" else "Swing", nil, nil, 0.7)
+	local begun = os.clock()
+	local link: RBXScriptConnection
+	link = RunService.PreSimulation:Connect(function()
+		if not root.Parent or not falling or os.clock() - begun > 1.5 then
+			link:Disconnect()
+			falling = false
+			Body.release(character, name)
+			return
+		end
+		local now = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(now.X * 0.9, -125, now.Z * 0.9)
+	end)
+end
+
+Leaps.onLand = function(fell: number)
+	local root = rootPart()
+	if not falling or not root then
+		return
+	end
+	falling = false
+	local character = root.Parent :: Model
+	Body.release(character, "Fall")
+	Body.release(character, "Dive")
+	local way = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+	swungAt = os.clock()
+	swungWait = Powers.Styles[Fighter.style].attack.cooldown * Powers.Hits.slam.wait
+	Fighter.kind = "slam"
+	Show.special("slam", Fighter.style, root, way, sizeOf(), fell)
+	Eye.shake(0.9)
+	Fighter.rumble("GameplayExplosion")
+	act:FireServer("Swing", way, "slam")
+end
+
+local function endGather()
+	if gathering then
+		gathering = false
+		if player.Character then
+			Body.release(player.Character, "Gather")
+		end
+	end
+end
+
+-- Which kind of hit it is now. `last`: the row is at its end.
+local function pick(root: BasePart, human: Humanoid, way: Vector3, foe: any, last: boolean): string?
+	local now = os.clock()
+	if Fighter.style == "Wizard" then
+		return nil
+	end
+	if Leaps.airborne() and Leaps.height(root) > 2.5 then
+		return if last then "spike" else "air"
+	elseif now - dashAt < 0.55 then
+		dashAt = -9
+		return "dash"
+	end
+	local move = human.MoveDirection
+	if last then
+		local along = if move.Magnitude > 0.1 then move.Unit:Dot(way) else 0
+		return if along > 0.6 then "stab" elseif along < -0.45 then "up" else nil
+	elseif
+		row == 0
+		and now - leapAt > 1.35
+		and human.WalkSpeed > 28 -- the open run
+		and root.AssemblyLinearVelocity.Magnitude > 24
+		and foe
+	then
+		leapAt = now
+		return "leap"
+	end
+	return nil
+end
+
+local function swing(asked: string?): boolean
+	local root, human = fighter()
+	local style = Fighter.style
+	local attack = Powers.Styles[style].attack
+	local now = os.clock()
+	if not root or not human or falling or now - swungAt < swungWait then
+		return false
+	end
+	Fighter.block(false)
+	local wizard = style == "Wizard"
+	-- the server counts the row by the same rule
+	local next_ = if wizard then 1 else Rules.comboNext(row, now - swungAt, attack.cooldown)
+	if next_ == 1 then
+		row = 0
+	end
+	local last = next_ == Powers.Combo.hits
+	local reach = attack.range + 9 -- the step into it closes the last bit
+	local way, foe = aimAt(root, reach)
+	local up = if foe then heightOf(foe) else 0
+	-- in the air with nobody up there: down on whoever is below
+	local high = Leaps.height(root)
+	if
+		not asked
+		and Leaps.airborne()
+		and high > 6
+		and up < 2
+		and root.AssemblyLinearVelocity.Y < 12
+		and not wizard
+	then
+		slam(root, high)
+		return true
+	end
+	local kind = asked or pick(root, human, way, foe, last)
+	local special: any = if kind then Powers.Hits[kind] else {}
+	if not kind or kind == "up" or kind == "stab" or kind == "air" or kind == "spike" then
+		row = next_
+	end
+	swungAt = now
+	swungWait = if kind
+		then attack.cooldown * special.wait
+		else Rules.comboWait(row, attack.cooldown)
+	Fighter.kind = kind or `row{row}`
+	local far = if foe
+		then (Vector3.new(foe.x, root.Position.Y, foe.z) - root.Position).Magnitude
+		else math.huge
+	if kind and kind ~= "air" then
+		Show.special(kind, style, root, way, sizeOf(), 0)
+	else
+		Show.attack(style, root, way, sizeOf(), row, foe and Ground.point(foe.x, foe.z, 3 + up))
+	end
+	if kind == "air" or kind == "spike" then
+		if up > 1 then -- both stay up; each hit lifts them a little higher
+			Leaps.float(
+				root,
+				if kind == "spike" then 12 else Powers.Air.lift,
+				attack.cooldown + 0.12
+			)
+			if far > 5 and far < 20 then
+				Leaps.push(root, way, math.min((far - 4) / 0.1, 90), 0.1, true)
+			end
+			Eye.side(Ground.point(foe.x, foe.z, 3 + up))
+		end
+	elseif wizard then
+		if Leaps.airborne() then -- hangs in the air while the stars fly
+			Leaps.float(root, 14, 0.4)
+		end
+	elseif kind == "leap" or kind == "stab" or kind == "dash" then
+		Leaps.push(root, way, if far < 30 then math.clamp((far - 4) / 0.16, 12, 80) else 45, 0.16)
+	elseif far > 5 then -- a step into it, but not into the enemy
+		local speed = if far < reach then math.clamp((far - 4.5) / 0.1, 12, 85) else 26
+		Leaps.push(root, way, speed, 0.1)
+	end
+	Eye.kick(way, if last or kind then 0.55 else 0.22)
+	if last or kind == "heavy" or kind == "leap" then
+		task.delay(Powers.Combo.land, Eye.shake, 0.45)
+		task.delay(Powers.Combo.land, Eye.punch, 5)
+	end
+	Sounds.play(
+		if style == "Giant" then "GiantSwing" elseif wizard then "WizardShot" else "Swing",
+		nil,
+		nil,
+		0.94 + row * 0.05
+	)
+	act:FireServer("Swing", way, kind)
+	return true
+end
+
+-- The button goes down and up again. Held, it gathers a heavy hit; the wizard just keeps on throwing.
+function Fighter.attack(down: boolean)
+	if down then
+		held, heldAt = true, os.clock()
+		if not swing() then
+			early = { slot = "hit", at = os.clock() }
+		end
+	else
+		held = false
+		local full = gathering and os.clock() - heldAt > Powers.Heavy.full
+		endGather()
+		if full then
+			swing("heavy")
+		end
+	end
+end
+
+local function hold()
+	local now = os.clock()
+	if not held then
+		return
+	elseif Fighter.style == "Wizard" then
+		swing()
+		return
+	end
+	local root = fighter()
+	if not root or Leaps.airborne() or falling then
+		endGather()
+		heldAt = math.max(heldAt, now - Powers.Heavy.hold)
+		return
+	end
+	if not gathering and now - heldAt > Powers.Heavy.hold and now - swungAt > 0.26 then
+		gathering = true
+		heldAt = now - Powers.Heavy.hold
+		Body.act(root.Parent :: Model, "Gather", root.CFrame.LookVector)
+		Show.gather(root, Powers.Styles[Fighter.style], Powers.Heavy.full - Powers.Heavy.hold)
+	elseif gathering and now - heldAt > Powers.Heavy.full + 0.2 then
+		endGather() -- full: it comes by itself, and the next one gathers while the button stays down
+		if swing("heavy") then
+			heldAt = os.clock() + 0.15
+		end
+	end
+end
+
+-- Block ------------------------------------------------------------------------------------------
+
+function Fighter.block(on: boolean)
+	if on == blocking then
+		return
+	end
+	if on then
+		local root = fighter()
+		if not root or falling then
+			return
+		end
+		endGather()
+		local foe = foeNear(root, 30)
+		if foe then
+			aimAt(root, 30)
+		end
+		Sounds.play("Follow", nil, 0.1, 1.5)
+	end
+	blocking = on
+	act:FireServer("Block", on)
+end
+
+-- Everyone's block shows on every screen, the own one at once.
+local function watchBlocks()
+	for _, each in Players:GetPlayers() do
+		local body = each.Character
+		if body then
+			local up = if each == player then blocking else each:GetAttribute("Blocks") == true
+			local doing = Body.doing(body)
+			if up and doing == nil then
+				Body.act(body, "Block", nil)
+			elseif not up and doing == "Block" then
+				Body.release(body, "Block")
+			end
+		end
+	end
+end
+
+-- Moves -------------------------------------------------------------------------------------------
+
+-- Where the wizard's stars land: under the mouse, or on the nearest guard for a thumb or a gamepad.
+local function pointed(root: BasePart, way: Vector3, foe: any, reach: number): Vector3
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = UserInputService:GetMouseLocation()
+		local ray = workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)
+		local only = RaycastParams.new()
+		only.FilterType = Enum.RaycastFilterType.Include
+		only.FilterDescendantsInstances =
+			{ workspace.Terrain, workspace:FindFirstChild("Map") :: Instance }
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 700, only)
+		if hit then
+			return hit.Position
+		end
+	end
+	return if foe then Vector3.new(foe.x, 0, foe.z) else root.Position + way * reach * 0.6
+end
+
+-- The player is carried through the guard and back; the camera waits beside it, or it would be thrown
+-- to and fro with them.
+local function dashCut(root: BasePart, human: Humanoid, way: Vector3, prey: number?)
+	local camera = workspace.CurrentCamera
+	local up = root.Position.Y - Ground.at(root.Position.X, root.Position.Z)
+	local eye = Instance.new("Part")
+	eye.Size, eye.Transparency = Vector3.one, 1
+	eye.Anchored, eye.CanCollide, eye.CanQuery, eye.CanTouch = true, false, false, false
+	eye.Position = root.Position + Vector3.new(0, 1.5, 0)
+	eye.Parent = workspace
+	Fighter.dashing = true
+	if prey then
+		camera.CameraSubject = eye
+		local at = Units.find(prey)
+		if at then
+			TweenService
+				:Create(eye, TweenInfo.new(0.3), { Position = Ground.point(at.X, at.Z, up + 1.5) })
+				:Play()
+		end
+	end
+	local ok, problem = pcall(
+		Show.dash,
+		player.UserId,
+		prey,
+		root.Position,
+		way,
+		function(at: Vector3, run: Vector3)
+			if root.Parent and human.Health > 0 then
+				root.CFrame = CFrame.lookAlong(Ground.point(at.X, at.Z, up), run)
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
+		end
+	)
+	Fighter.dashing = false
+	if prey then
+		local back = TweenService:Create(
+			eye,
+			TweenInfo.new(0.2),
+			{ Position = root.Position + Vector3.new(0, 1.5, 0) }
+		)
+		back:Play()
+		back.Completed:Wait()
+		if camera.CameraSubject == eye then
+			camera.CameraSubject = human
+		end
+	end
+	eye:Destroy()
+	if not ok then
+		warn(problem)
+	end
+end
+
+local function dash(root: BasePart, human: Humanoid, quick: boolean)
+	local way = human.MoveDirection
+	way = if way.Magnitude > 0.1
+		then way.Unit
+		else (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+	if not Leaps.mayDash() then
+		Battle.refuse("dash")
+		return
+	end
+	local air = Leaps.airborne()
+	local slide = blocking and not air
+	endGather()
+	Leaps.drop()
+	Leaps.fast(way)
+	Leaps.push(root, way, Powers.Dash.speed, Powers.Dash.seconds, air)
+	if slide then
+		blocking = false
+	end
+	Show.dashed(root, way, slide)
+	Eye.rush(14, Powers.Dash.seconds)
+	dashAt = os.clock()
+	Units.puff(root.Position - Vector3.new(0, 2, 0), Color3.fromRGB(150, 245, 240), 7, 1.3)
+	Sounds.play("Dash", nil, nil, if air then 1.2 elseif slide then 0.8 else 1)
+	act:FireServer("Dash", way, slide)
+	Battle.used("dash", if quick then 0 else Powers.Dash.cooldown)
+end
+
+-- Returns whether it could be done now.
+local function press(slot: string): boolean
+	local root, human = fighter()
+	if not root or not human then
+		return true -- hands full, or beaten: not a matter of waiting
+	end
+	local quick = player:GetAttribute("NoWait") == true -- a tester
+	if slot == "ult" then
+		if not Battle.full() then
+			Battle.refuse("ult")
+			Hud.say("Fight, beat camps and bring cages home to charge it!")
+			return true
+		end
+		Fighter.block(false)
+		endGather()
+		local way = aimAt(root, 60)
+		Battle.used("ult", 0)
+		act:FireServer("Ult", way)
+		return true
+	elseif Battle.waiting(slot) and not quick then
+		return false
+	end
+	falling = false
+	if slot == "dash" then
+		dash(root, human, quick)
+		return true
+	end
+	Fighter.block(false)
+	endGather()
+	local style = Fighter.style
+	local index = if slot == "one" then 1 else 2
+	local move = Powers.Moves[Powers.Styles[style].moves[index]]
+	local way, foe = aimAt(root, move.reach or 40)
+	local through = move.shape == "through"
+	Fighter.kind = Powers.Styles[style].moves[index]
+	act:FireServer(
+		"Move",
+		index,
+		way,
+		if through then foe and foe.info.id else pointed(root, way, foe, move.reach or 40)
+	)
+	Body.move(root.Parent :: Model, Powers.Styles[style].moves[index])
+	if through then
+		task.spawn(dashCut, root, human, way, foe and foe.info.id)
+	end
+	Battle.used(slot, if quick then 0 else move.cooldown)
+	return true
+end
+
+function Fighter.press(slot: string)
+	if slot == "block" then
+		Fighter.block(true)
+	elseif not press(slot) then
+		early = { slot = slot, at = os.clock() }
+		Battle.refuse(slot)
+	end
+end
+
+-- Keys --------------------------------------------------------------------------------------------
+
+-- E is also the key of the prompts at home and at a cage, which come first.
+local prompts = 0
+ProximityPromptService.PromptShown:Connect(function()
+	prompts += 1
+end)
+ProximityPromptService.PromptHidden:Connect(function()
+	prompts = math.max(0, prompts - 1)
+end)
+local KEYS: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.Q] = "one",
+	[Enum.KeyCode.E] = "two",
+	[Enum.KeyCode.LeftShift] = "dash",
+	[Enum.KeyCode.R] = "ult",
+	[Enum.KeyCode.ButtonL2] = "one",
+	[Enum.KeyCode.ButtonB] = "two",
+	[Enum.KeyCode.ButtonL1] = "dash",
+	[Enum.KeyCode.ButtonR1] = "ult",
+}
+local BLOCK = { [Enum.KeyCode.C] = true, [Enum.KeyCode.ButtonX] = true }
+local LOCK = { [Enum.KeyCode.X] = true, [Enum.KeyCode.ButtonR3] = true }
+
+local function isAttack(input: InputObject): boolean
+	return input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.KeyCode == Enum.KeyCode.ButtonR2
+end
+
+-- Returns whether the key was one of these.
+function Fighter.key(input: InputObject): boolean
+	local slot = KEYS[input.KeyCode]
+	if slot then
+		if input.KeyCode ~= Enum.KeyCode.E or prompts == 0 then
+			Fighter.press(slot)
+		end
+	elseif BLOCK[input.KeyCode] then
+		Fighter.block(true)
+	elseif LOCK[input.KeyCode] then
+		lock()
+	elseif isAttack(input) then
+		Fighter.attack(true)
+	else
+		return false
+	end
+	return true
+end
+
+-- Every frame ----------------------------------------------------------------------------------------
+
+local glow: Highlight? = nil -- round whoever the next hit will reach
+local crowdAt = 0
+local function step()
+	hold()
+	watchBlocks()
+	local root, now = rootPart(), os.clock()
+	if early then
+		local done = now - early.at > EARLY
+		if not done then
+			done = if early.slot == "hit" then swing() else press(early.slot)
+		end
+		if done then
+			early = nil
+		end
+	end
+	if root and not Leaps.airborne() then
+		Eye.side(nil)
+	end
+	local foe = if root
+			and not Eye.filming
+			and not Fighter.carrying
+		then foeNear(root, if locked then 70 else Powers.Styles[Fighter.style].attack.range + 9)
+		else nil
+	local model = foe and foe.model
+	if model and model.Parent and not foe.beast then
+		local line = glow or Instance.new("Highlight")
+		line.DepthMode = Enum.HighlightDepthMode.Occluded
+		line.FillTransparency = 1
+		line.OutlineColor = if locked
+			then Color3.fromRGB(255, 80, 80)
+			else Color3.fromRGB(255, 236, 170)
+		line.OutlineTransparency = if locked then 0 else 0.35
+		line.Adornee = model
+		line.Parent = workspace
+		glow = line
+	elseif glow then
+		glow.Adornee = nil
+	end
+	if root and now > crowdAt then
+		crowdAt = now + 0.25
+		Eye.crowd = math.clamp((Units.crowd(root.Position, 26) - 4) / 6, 0, 1)
+	end
+end
+
+function Fighter.start()
+	Hud.onAttack = Fighter.attack
+	Battle.onPress = Fighter.press
+	Battle.onLift = function(slot)
+		if slot == "block" then
+			Fighter.block(false)
+		end
+	end
+	Leaps.free = function()
+		local root = fighter()
+		return root ~= nil and not falling
+	end
+	UserInputService.InputEnded:Connect(function(input)
+		if isAttack(input) then
+			if held then
+				Fighter.attack(false)
+			end
+		elseif BLOCK[input.KeyCode] then
+			Fighter.block(false)
+		end
+	end)
+	UserInputService.WindowFocusReleased:Connect(function()
+		held = false
+		endGather()
+		Fighter.block(false)
+	end)
+	RunService:BindToRenderStep("CloneArmyFight", Enum.RenderPriority.Input.Value + 1, step)
+end
+
+-- The menu of Roblox lies over the game: nothing stays held.
+GuiService.MenuOpened:Connect(function()
+	held = false
+	endGather()
+	Fighter.block(false)
+end)
+
+return Fighter

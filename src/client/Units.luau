@@ -10,8 +10,10 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
+local Bars = require(script.Parent.Bars)
 local Beasts = require(script.Parent.Beasts)
 local Bodies = require(script.Parent.Bodies)
 local Sounds = require(script.Parent.Sounds)
@@ -32,7 +34,10 @@ type View = {
 	swing: number, -- 1 just struck, falls to 0
 	phase: number,
 	pace: number,
-	bar: Frame?,
+	bar: Bars.Bar?,
+	arc: Rules.Arc?, -- thrown into the air: see Rules.arcHeight
+	push: Vector3?, -- the way of the last blow
+	pushAt: number?,
 	flash: number,
 	beast: Beasts.Beast?,
 	body: Bodies.Body?, -- a sculpted one; without it the unit is an avatar
@@ -395,34 +400,120 @@ local function setBar(view: View)
 	local model = view.model
 	local body = view.body
 	local head = if body then body.mesh else model and bodyPart(model, "Head")
-	if not head then
+	if not head or view.info.boss then -- a boss has its bar at the top of the screen
 		return
 	end
-	if not view.bar then
+	local bar = view.bar
+	if not bar then
 		if view.hp >= 1 then
 			return
 		end
-		local gui = Instance.new("BillboardGui")
-		gui.Size = if view.info.boss then UDim2.fromOffset(240, 16) else UDim2.fromOffset(46, 7)
-		gui.StudsOffsetWorldSpace =
-			Vector3.new(0, if body then body.mesh.Size.Y / 2 + 0.7 else 1.6 * view.info.scale, 0)
-		gui.MaxDistance = 120
-		gui.AlwaysOnTop = view.info.boss
-		local back = Instance.new("Frame")
-		back.Size = UDim2.fromScale(1, 1)
-		back.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
-		back.BorderSizePixel = 0
-		back.Parent = gui
-		local fill = Instance.new("Frame")
-		fill.BorderSizePixel = 0
-		fill.BackgroundColor3 = if view.info.owner == 0
-			then Color3.fromRGB(240, 70, 70)
-			else Color3.fromRGB(80, 220, 100)
-		fill.Parent = back
-		gui.Parent = head
-		view.bar = fill
+		local up = if body then body.mesh.Size.Y / 2 + 0.7 else 1.6 * view.info.scale
+		bar = Bars.make(head, up, view.info.owner ~= 0, false)
+		view.bar = bar
 	end
-	(view.bar :: Frame).Size = UDim2.fromScale(math.clamp(view.hp, 0, 1), 1)
+	Bars.set(bar :: Bars.Bar, math.clamp(view.hp, 0, 1))
+end
+
+function Units.heightOf(view: View): number
+	return Rules.arcHeight(view.arc, os.clock())
+end
+
+-- Guards are thrown into the air, or on from there: see Army.launch.
+function Units.arcs(list: { any })
+	local now = os.clock()
+	for _, each in list do
+		local view = views[each.id]
+		if view then
+			view.arc = { at = now, from = each.from, speed = each.speed, bounce = each.bounce }
+			view.hop = nil
+			if each.speed < 0 then -- down: the ground answers when it gets there
+				local arc = view.arc :: Rules.Arc
+				task.delay(Rules.arcTime(arc) - 2 * arc.bounce / Powers.Air.gravity, function()
+					Units.onSpiked(Ground.point(view.x, view.z))
+				end)
+			end
+		end
+	end
+end
+Units.onSpiked = function(_at: Vector3) end
+
+-- For a moment the guards near a spot move as if under water.
+local slowAt, slowTill, slowReach = Vector3.zero, 0, 0
+function Units.slow(at: Vector3, reach: number, seconds: number)
+	slowAt, slowReach, slowTill = at, reach, os.clock() + seconds
+end
+
+-- A guard raises its weapon against the player: a red glint, so there is time to answer.
+function Units.tell(id: number)
+	local view = views[id]
+	local model = view and view.model
+	if not view or not model or not model.Parent then
+		return
+	end
+	local at = Ground.point(view.x, view.z, 5.6 * view.info.scale)
+	local red = Color3.fromRGB(255, 60, 60)
+	for turn = 0, 1 do
+		local ray = Vfx.sliver(
+			CFrame.lookAt(at, workspace.CurrentCamera.CFrame.Position)
+				* CFrame.Angles(0, 0, turn * math.pi / 2 + 0.3)
+				* CFrame.Angles(math.pi / 2, 0, 0),
+			Vector3.one * 0.3,
+			if turn == 0 then red else Color3.fromRGB(255, 190, 170),
+			0.32
+		)
+		Vfx.tween(ray, 0.1, { Size = Vector3.new(0.35, 0.35, 3.4) * view.info.scale })
+		task.delay(0.14, Vfx.tween, ray, 0.17, { Size = Vector3.one * 0.05 })
+	end
+	if not view.beast then
+		Vfx.blink(model, red, 0.3, 0.6) -- mostly the outline: a whole group may do it at once
+	end
+end
+
+-- The way a blow of the player goes, for how the one who is hit gives way.
+function Units.pushed(id: number, way: Vector3)
+	local view = views[id]
+	if view then
+		view.push, view.pushAt = way, os.clock()
+	end
+end
+
+-- Clones who add a blow of their own jump in.
+function Units.leap(ids: { number })
+	for index, id in ids do
+		local view = views[id]
+		if view then
+			view.hop = { from = os.clock() + index * 0.04, height = 6 }
+		end
+	end
+end
+
+-- After a victory a player's clones hop for joy, each in its own time.
+function Units.cheer(owner: number)
+	for id, view in views do
+		if view.info.owner == owner and not view.info.working then
+			for each = 0, 2 do
+				task.delay(0.3 + (id % 7) * 0.06 + each * 0.5, function()
+					view.hop = { from = os.clock(), height = 3 }
+				end)
+			end
+		end
+	end
+end
+
+-- How many guards stand close to a spot.
+function Units.crowd(at: Vector3, within: number): number
+	local count = 0
+	for _, view in views do
+		if
+			view.info.owner == 0
+			and math.abs(view.x - at.X) < within
+			and math.abs(view.z - at.Z) < within
+		then
+			count += 1
+		end
+	end
+	return count
 end
 
 -- Guards near a spot float up between two moments (seconds from now), then drop.
@@ -1008,25 +1099,88 @@ local function moved(packed: buffer)
 	end
 end
 
+-- Whoever is beaten flies off the way of the last blow, turns over and is gone in a puff.
+type Fallen = {
+	root: BasePart,
+	model: Model,
+	from: CFrame,
+	way: Vector3,
+	axis: Vector3,
+	at: number,
+	floor: number,
+	color: Color3,
+	size: number,
+}
+local fallen: { Fallen } = {}
+local FALL = 0.75
+local function fall(view: View, color: Color3): boolean
+	local root, model = view.root, view.model
+	if not root or not model or not model.Parent or view.beast or #fallen >= 10 then
+		return false
+	end
+	local now = os.clock()
+	local way = if view.push and now - (view.pushAt or 0) < 1.2
+		then view.push
+		else CFrame.Angles(0, view.angle, 0).LookVector * -9
+	table.insert(fallen, {
+		root = root,
+		model = model,
+		from = root.CFrame,
+		way = way + Vector3.yAxis * 24,
+		axis = Vector3.new(0, 1, 0):Cross(way + Vector3.new(0.01, 0, 0)).Unit,
+		at = now,
+		floor = Ground.at(view.x, view.z) + 1,
+		color = color,
+		size = view.info.scale,
+	})
+	return true
+end
+
+local function stepFallen()
+	local now = os.clock()
+	for index = #fallen, 1, -1 do
+		local each = fallen[index]
+		local t = now - each.at
+		if t > FALL or not each.model.Parent then
+			table.remove(fallen, index)
+			puff(each.root.Position, each.color, 7, 1.5 * each.size)
+			each.model:Destroy()
+			continue
+		end
+		local spot = each.from.Position + each.way * t - Vector3.yAxis * 45 * t * t
+		if spot.Y < each.floor then
+			spot = Vector3.new(spot.X, each.floor, spot.Z)
+		end
+		each.root.CFrame = CFrame.new(spot)
+			* CFrame.fromAxisAngle(each.axis, math.min(t * 7, 5.2))
+			* each.from.Rotation
+	end
+end
+
 local function gone(id: number, why: string)
 	local view = views[id]
 	if not view then
 		return
 	end
 	views[id] = nil
-	if why ~= "swap" then
-		local color = if view.info.owner == 0
-			then Color3.fromRGB(150, 110, 190)
-			else Color3.new(1, 1, 1)
-		puff(
-			Ground.point(view.x, view.z, 3),
-			color,
-			if view.info.boss then 30 else 7,
-			1.5 * view.info.scale
-		)
+	local color = if view.info.owner == 0
+		then Color3.fromRGB(150, 110, 190)
+		else Color3.new(1, 1, 1)
+	local at = Ground.point(view.x, view.z, 3 + Units.heightOf(view))
+	if view.bar then
+		if why == "ko" then
+			Bars.burst(view.bar, at + Vector3.yAxis * 2)
+		end
+		view.bar.gui:Destroy()
 	end
 	if why == "ko" then
-		Sounds.play("KnockedOut", Ground.point(view.x, view.z, 3), 0.05)
+		Sounds.play("KnockedOut", at, 0.05)
+		if fall(view, color) then
+			return
+		end
+	end
+	if why ~= "swap" then
+		puff(at, color, if view.info.boss then 30 else 7, 1.5 * view.info.scale)
 	end
 	if view.model then
 		view.model:Destroy()
@@ -1104,14 +1258,17 @@ function Units.struck(hits: { any }, throw: boolean)
 			Vfx.blink(view.model)
 		end
 		if throw and not view.info.boss then
-			view.still, view.flash = now + 0.08, 1
-			view.hop = { from = now + 0.08, height = 4.5 }
+			view.still, view.flash = now + 0.09, 1
+			view.hop = { from = now + 0.09, height = 4.5 }
+		else -- a plain one: only just long enough to be felt
+			view.still, view.flash = math.max(view.still or 0, now + 0.035), 1
 		end
 	end
 end
 
 local function step(dt: number)
 	ride(dt)
+	stepFallen()
 	local parts, frames, made = {}, {}, 0
 	local camera = workspace.CurrentCamera
 	local eye = camera.CFrame.Position
@@ -1120,6 +1277,14 @@ local function step(dt: number)
 		if view.still and os.clock() < view.still then -- hit hard: stands frozen for a blink
 			pass = 0
 			view.struck += dt
+		elseif
+			os.clock() < slowTill
+			and view.info.owner == 0
+			and math.abs(view.x - slowAt.X) < slowReach
+			and math.abs(view.z - slowAt.Z) < slowReach
+		then
+			pass = dt * 0.2
+			view.struck += dt * 0.8
 		end
 		local dx, dz = view.toX - view.x, view.toZ - view.z
 		local far = math.sqrt(dx * dx + dz * dz)
@@ -1164,6 +1329,12 @@ local function step(dt: number)
 				view.phase += pass * math.max(view.pace * 0.62, if view.info.working then 7 else 0)
 				view.swing = math.max(0, view.swing - pass * 3.4)
 				view.flash = math.max(0, view.flash - pass * 6)
+				if
+					view.info.boss
+					and (Vector3.new(view.x, eye.Y, view.z) - eye).Magnitude < 130
+				then
+					Bars.boss(view.info.beast or "Boss", view.hp)
+				end
 				if view.beast then
 					Beasts.pose(
 						view.beast,
@@ -1179,7 +1350,20 @@ local function step(dt: number)
 				local scale = view.info.scale
 				local stride = math.min(1, view.pace / 14) * 0.85
 				local bob = math.abs(math.sin(view.phase)) * 0.25 * stride
-				local jolt = view.flash * 0.5 -- thrown back when hit
+				local high = Units.heightOf(view)
+				local shove = Vector3.zero -- gives way to the side it is hit from
+				local jolt = 0
+				if view.push and os.clock() - (view.pushAt or 0) < 0.35 then
+					shove = view.push.Unit * view.flash * 0.9
+				else
+					jolt = view.flash * 0.5 -- thrown back when hit
+				end
+				-- up there it lies on its back and turns slowly
+				local tilt = CFrame.Angles(
+					math.min(high / 5, 1) * 1.25,
+					math.min(high / 5, 1) * math.sin(view.phase + os.clock() * 2) * 0.5,
+					0
+				)
 				local pose = posed(view) or STILL
 				local up, lean = pose.up or 0, pose.lean or 0
 				table.insert(parts, root :: BasePart)
@@ -1190,15 +1374,16 @@ local function step(dt: number)
 						else Ground.at(view.x, view.z)
 					local spot = Vector3.new(
 						view.x,
-						floor + up * scale + lifted(view) + hopped(view),
+						floor + up * scale + lifted(view) + hopped(view) + high,
 						view.z
-					)
+					) + shove
 					table.insert(
 						frames,
 						Bodies.pose(
 							body,
 							CFrame.new(spot)
 								* CFrame.Angles(0, view.angle, 0)
+								* tilt
 								* CFrame.new(0, 0, jolt - (pose.step or 0) * scale),
 							view.phase,
 							view.pace / 14,
@@ -1220,10 +1405,12 @@ local function step(dt: number)
 						)
 							+ (3 + bob + up) * scale
 							+ lifted(view)
-							+ hopped(view),
+							+ hopped(view)
+							+ high,
 						view.z
 					)
 						* CFrame.Angles(0, view.angle, 0)
+						* tilt
 						* CFrame.new(0, 0, jolt - (pose.step or 0) * scale)
 				)
 				local joints = view.joints

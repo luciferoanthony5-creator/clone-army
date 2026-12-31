@@ -1,6 +1,6 @@
 -- Tries everything a tester can: every command, style, move, finishing move, egg, cage and boss,
 -- and checks what each one changed. In Play mode, as a new player (about 75 s):
---   node scripts/steps.js "client @scripts/tour.luau" "wait 85000" "client return workspace:GetAttribute('BotLog')"
+--   node scripts/steps.js "bot scripts/tour.luau"
 local player = game.Players.LocalPlayer
 local shared = game.ReplicatedStorage.Shared
 local Powers = require(shared.Powers)

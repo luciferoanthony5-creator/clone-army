@@ -34,6 +34,60 @@ local CASES: { [string]: () -> () } = {
 			check(now - 100 > 10 and now - 100 < 14, `{health} health last {now - 100} s`)
 		end
 	end,
+	["someone thrown up comes down again, and bounces once after a spike"] = function()
+		local air = Powers.Air
+		local arc = { at = 10, from = 0, speed = 44, bounce = 0 }
+		local lasts = Rules.arcTime(arc)
+		check(lasts > 1 and lasts < 1.6, `in the air for {lasts} s`)
+		check(Rules.arcHeight(arc, 10 + lasts / 2) > 12)
+		check(Rules.arcHeight(arc, 10 + lasts + 0.01) == 0 and Rules.arcHeight(nil, 5) == 0)
+		local down = { at = 0, from = 12, speed = air.spike, bounce = air.bounce }
+		local whole = Rules.arcTime(down)
+		local first = whole - 2 * air.bounce / air.gravity
+		check(first > 0 and first < 0.2 and Rules.arcHeight(down, first) < 0.01)
+		check(Rules.arcHeight(down, first + air.bounce / air.gravity) > 7)
+		check(Rules.arcHeight(down, whole + 0.01) == 0)
+	end,
+	["each hit in the air ends higher than the last"] = function()
+		local high, now = 6, 0
+		for _ = 1, 3 do
+			local arc = { at = now, from = high, speed = Powers.Air.lift, bounce = 0 }
+			now += Powers.Styles.Sword.attack.cooldown
+			local after = Rules.arcHeight(arc, now)
+			check(after > high + 1 and after < high + 5, `{high} to {after}`)
+			high = after
+		end
+	end,
+	["a block takes most of a blow until the guard breaks"] = function()
+		local damage, guard = Rules.blocked(20, 100, 1)
+		check(math.abs(damage - 20 * (1 - Powers.Guard.keeps)) < 0.01 and guard < 1 and guard > 0)
+		local count = 0
+		repeat
+			damage, guard = Rules.blocked(20, 100, guard)
+			count += 1
+		until guard <= 0 or count > 9
+		check(count < 5 and damage == 20, "a broken guard stops nothing")
+		check(Rules.blocked(20, 100, 1, true) > Rules.blocked(20, 100, 1), "a boss's big move")
+	end,
+	["holding the button is not much better than tapping it"] = function()
+		local wait = Powers.Styles.Sword.attack.cooldown
+		local combo, hits = Powers.Combo, Powers.Hits
+		local tapped = (combo.hits - 1 + combo.last) / (wait * (combo.hits - 1 + combo.rest))
+		local held = hits.heavy.mult / (Powers.Heavy.full + 0.2)
+		check(held < tapped * 1.25, `{held} against {tapped}`)
+		for name, hit in hits do
+			check(hit.mult / (wait * hit.wait) < tapped * 2.2, name)
+		end
+	end,
+	["the camera shake is saved like the volumes"] = function()
+		local profile = Rules.newProfile()
+		check(Rules.setVolume(profile, "Shake", 0.3))
+		Rules.repair(profile)
+		check(profile.volume.Shake == 0.3)
+		profile.volume = { Music = 0.5, Effects = 1 } :: any -- a save from before
+		Rules.repair(profile)
+		check(profile.volume.Shake == 1 and profile.volume.Music == 0.5)
+	end,
 	["in the live game only the owner and named testers get the test tools"] = function()
 		check(Config.isNamedTester(game.CreatorId))
 		check(not Config.isNamedTester(1) and not Config.isNamedTester(0))

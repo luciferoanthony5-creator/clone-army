@@ -1,5 +1,5 @@
 -- Checks the row of four plain hits against real guards: damage, the throw, the wait. In Play mode (about 12 s):
---   node scripts/steps.js "client @scripts/combo.luau" "wait 14000" "client return workspace:GetAttribute('BotLog')"
+--   node scripts/steps.js "bot scripts/combo.luau"
 local player = game.Players.LocalPlayer
 local shared = game.ReplicatedStorage.Shared
 local Powers, Rules, Wire = require(shared.Powers), require(shared.Rules), require(shared.Wire)
@@ -10,7 +10,7 @@ local function check(what, ok, more) if ok then passed += 1 else failed += 1 end
 local where = {} -- unit id -> x, z as the server last sent them
 Wire.get("Move").OnClientEvent:Connect(function(packed) for _, unit in Wire.unpack(packed) do where[unit.id] = unit end end)
 Wire.get("State").OnClientEvent:Connect(function(now) state = now end)
-fx.OnClientEvent:Connect(function(name, data, more) if name == "Hits" then table.insert(hits, { at = os.clock(), list = data, more = more }) end end)
+fx.OnClientEvent:Connect(function(name, data, more) if name == "Hits" and not data[1].crash then table.insert(hits, { at = os.clock(), list = data, more = more }) end end)
 local function test(line) act:FireServer("Test", line) end
 act:FireServer("Ready")
 task.spawn(function()
@@ -49,11 +49,13 @@ task.spawn(function()
 		check(style .. ": four hits, not five", #hits == 4, #hits)
 		local first, last = hits[1], hits[#hits]
 		if first and last then
-			local ratio = last.list[1].damage / first.list[1].damage
+			-- a critical hit is stronger by luck
+			local function plain(hit) return hit.damage / (if hit.crit then Powers.Crit.mult else 1) end
+			local ratio = plain(last.list[1]) / plain(first.list[1])
 			check(style .. ": the last is harder", last.more == "throw" and ratio > Powers.Combo.last - 0.25 and ratio < Powers.Combo.last * 1.3, string.format("%.2f times", ratio))
-			check(style .. ": only the last throws", hits[1].more == nil and hits[2] and hits[2].more == nil)
+			check(style .. ": only the last throws", not hits[1].more and hits[2] and not hits[2].more)
 			for _, hit in last.list do
-				if not hit.big then check(string.format("%s: guard %d flies", style, hit.id), (flew[hit.id] or 0) > 5, string.format("%.1f studs", flew[hit.id] or 0)) end
+				if not hit.big and not hit.crash then --[[ whoever a thrown one flies against stays ]] check(string.format("%s: guard %d flies", style, hit.id), (flew[hit.id] or 0) > 5, string.format("%.1f studs", flew[hit.id] or 0)) end
 			end
 		end
 	end

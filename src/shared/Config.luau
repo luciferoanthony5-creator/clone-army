@@ -270,6 +270,7 @@ Config.Egg = {
 	},
 }
 
+Config.Tell = 0.35 -- seconds a guard raises its weapon before it strikes at a player
 Config.CampReset = 45 -- seconds after its pod is taken home, or after the clear if left behind
 Config.CampAggro = 34
 Config.CampLeash = 60

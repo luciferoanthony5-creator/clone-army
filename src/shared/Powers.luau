@@ -83,6 +83,7 @@ Powers.Moves = {
 		shape = "self",
 		radius = 18,
 		push = 5,
+		launch = 32,
 		delay = 0.45,
 		colors = { rgb(142, 228, 106), rgb(36, 154, 60) },
 		pattern = "burst",
@@ -94,6 +95,7 @@ Powers.Moves = {
 		mult = 4,
 		shape = "front",
 		ahead = 14,
+		launch = 24,
 		radius = 12,
 		delay = 0.6,
 		colors = { rgb(255, 160, 90), rgb(201, 80, 26) },
@@ -106,6 +108,7 @@ Powers.Moves = {
 		mult = 2.8,
 		shape = "aim",
 		reach = 58,
+		launch = 30,
 		radius = 12,
 		delay = 0.6,
 		colors = { rgb(108, 200, 255), rgb(31, 95, 230) },
@@ -139,6 +142,57 @@ Powers.Combo = {
 	stun = 0.6, -- seconds it then needs to get up
 	throw = 62, -- the speed at which a player is thrown
 }
+
+-- Plain hits of a special kind. mult: times the damage of a plain hit. reach: times its range.
+-- wait: times its waiting time. launch: the speed at which it throws a guard up. narrow: how straight
+-- ahead the target must be (a cosine). radius: it hits all round.
+-- up, stab: the fourth of a row while walking back or forward. heavy: the button was held.
+-- dash, leap: out of a dash or a run. slam: from high up. spike: the fourth in the air.
+Powers.Hits = {
+	up = { mult = 1.4, reach = 1.1, launch = 50, wait = 1.3 },
+	stab = { mult = 1.7, reach = 1.6, narrow = 0.8, push = 14, wait = 1.67 },
+	heavy = { mult = 2.6, reach = 1.25, launch = 46, wait = 1.2 },
+	dash = { mult = 1.3, reach = 1.3, push = 5, wait = 1.2 },
+	leap = { mult = 1.5, reach = 1.25, push = 7, wait = 1.6 },
+	slam = { mult = 1.7, radius = 11, launch = 26, wait = 1.6 },
+	air = { mult = 1, reach = 1.2, wait = 1 },
+	spike = { mult = 1.8, reach = 1.2, spike = true, wait = 1.67 },
+} :: { [string]: any }
+Powers.Heavy = { hold = 0.28, full = 0.72 } -- seconds until a held button gathers, and until it is full
+
+-- The air. Guards fall slower than players, so there is time to follow them.
+Powers.Air = {
+	gravity = 70,
+	lift = 21, -- the speed a hit in the air gives both: each one ends a little higher than the last
+	spike = -95,
+	bounce = 34, -- off the ground after a spike, once
+	most = 8, -- hits on one guard before it can no longer be kept up
+	rise = 0.35, -- seconds a guard needs to get up
+	reach = 9, -- how much higher or lower than the player a blade still meets
+	rivals = 3, -- throws a player takes in a row before they break free
+	free = 2.5, -- and for how long they cannot be thrown then
+	jump = 50, -- the second jump
+	kick = 40, -- off a wall
+}
+
+-- Defence. perfect, dodge: seconds after the key in which a blow is turned away altogether.
+Powers.Guard = {
+	perfect = 0.25,
+	again = 0.6, -- a block sooner than this after the last one is never perfect
+	keeps = 0.7, -- the share of the damage a block takes away
+	marks = 0.5, -- and of a boss's big move
+	holds = 0.6, -- blocked damage, as a share of the full health, until the guard breaks
+	broken = 1.8,
+	refill = 0.25, -- of it each second
+	dodge = 0.3,
+	stun = 1.3,
+	counter = 1.8, -- the next hit after a perfect block or dodge
+	counterFor = 2.5,
+}
+Powers.Crit = { chance = 0.1, mult = 1.6 } -- never against players
+Powers.Streak = { keep = 3, most = 50, gain = 0.5 } -- a long row of hits charges the finishing move faster
+Powers.Broken = { parts = 4, seconds = 1.6, mult = 1.25 } -- a boss loses a part of its bar and reels
+Powers.Crash = 0.3 -- of the hit again, for a guard thrown against a wall or another guard
 
 Powers.Dash = {
 	name = "Dash",

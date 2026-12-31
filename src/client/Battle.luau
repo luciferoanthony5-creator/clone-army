@@ -14,6 +14,8 @@ local Theme = require(script.Parent.Theme)
 
 type Tile = {
 	slot: any,
+	button: any,
+	noAt: number, -- when it last said no
 	scale: UIScale,
 	edge: any,
 	lip: any,
@@ -34,9 +36,11 @@ type Tile = {
 
 local Battle = {}
 Battle.onPress = function(_slot: string) end
+Battle.onLift = function(_slot: string) end -- the finger leaves a button
 
 local new = Theme.new
 local GOLD = { Color3.fromRGB(255, 226, 50), Color3.fromRGB(245, 138, 0) }
+local BLUE = { Color3.fromRGB(120, 178, 255), Color3.fromRGB(48, 92, 226) }
 local LINE, LIP, CORNER = 4, 7, 20
 local tiles: { [string]: Tile } = {}
 local holder: any
@@ -129,8 +133,18 @@ local function makeTile(slot: string, key: string?): Tile
 			Battle.onPress(slot)
 		end
 	end)
+	button.InputEnded:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.Touch
+			or input.UserInputType == Enum.UserInputType.MouseButton1
+		then
+			Battle.onLift(slot)
+		end
+	end)
 	return {
 		slot = place,
+		button = button,
+		noAt = 0,
 		scale = scale,
 		edge = { button, cap },
 		lip = lip,
@@ -171,6 +185,7 @@ function Battle.set(style: string, ult: string)
 		local move = Powers.Moves[info.moves[index]]
 		paint(slot, move.icon, move.colors, move.pattern)
 	end
+	paint("block", "tank", BLUE, "dots")
 	paint("dash", Powers.Dash.icon, Powers.Dash.colors, Powers.Dash.pattern)
 	paint("ult", Powers.Ults[ult].icon, GOLD, "burst")
 end
@@ -191,6 +206,11 @@ end
 
 function Battle.waiting(slot: string): boolean
 	return os.clock() < tiles[slot].readyAt
+end
+
+-- Not ready yet: it shakes its head.
+function Battle.refuse(slot: string)
+	tiles[slot].noAt = os.clock()
 end
 
 -- Stars fly out of a pressed button.
@@ -238,6 +258,10 @@ local MOTION: { [string]: (any, number) -> () } = {
 			else 0.12 * (1 - t) / 0.25
 		icon.Position = UDim2.fromScale(0.5 + x, MIDDLE)
 	end,
+	block = function(icon, now) -- braces itself
+		icon.Size =
+			UDim2.fromScale(ICON + math.sin(now * 3) * 0.03, ICON + math.sin(now * 3) * 0.03)
+	end,
 	ult = function(icon, now) -- hops
 		local hop = math.max(0, math.sin(now * 5.5))
 		icon.Position = UDim2.fromScale(0.5, MIDDLE - hop * 0.08)
@@ -272,6 +296,7 @@ local function cut(gradient: UIGradient, part: number)
 	})
 end
 
+local makeAlarm: (Instance) -> ()
 local function makeHealth(gui: Instance)
 	local frame = new("Frame", gui, { Name = "Health", AnchorPoint = Vector2.new(1, 1) })
 	Theme.round(frame, 9)
@@ -292,14 +317,124 @@ local function makeHealth(gui: Instance)
 	Theme.round(shade, 6)
 	local heart = Theme.icon(frame, "heart", 22, Color3.new(1, 1, 1))
 	heart.Position = UDim2.new(0, 17, 0.5, 0)
-	health =
-		{ frame = frame, back = back, white = white, fill = fill, heart = heart, hurt = nil :: any }
+	local words = Theme.label(frame, "", 15, { ZIndex = 4 })
+	health = {
+		frame = frame,
+		back = back,
+		white = white,
+		fill = fill,
+		heart = heart,
+		words = words,
+		hurt = nil :: any,
+		jolt = 0,
+		flash = 0,
+		heal = 0,
+		last = 1,
+	}
+	makeAlarm(gui)
+end
+
+-- The edges of the screen glow red when little health is left, and flash on the side a blow came from.
+local alarm: { [string]: any } = {}
+local alarmLevel: { [string]: number } = { Left = 0, Right = 0, Top = 0, Bottom = 0 }
+makeAlarm = function(gui: Instance)
+	local screen = new("ScreenGui", gui.Parent, {
+		Name = "Alarm",
+		IgnoreGuiInset = true,
+		ResetOnSpawn = false,
+		DisplayOrder = -4,
+	})
+	for side, place in
+		{
+			Left = { UDim2.fromScale(0, 0), UDim2.fromScale(0.16, 1), 0 },
+			Right = { UDim2.fromScale(0.84, 0), UDim2.fromScale(0.16, 1), 180 },
+			Top = { UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.2), 90 },
+			Bottom = { UDim2.fromScale(0, 0.8), UDim2.fromScale(1, 0.2), 270 },
+		}
+	do
+		local edge = new("Frame", screen, {
+			BackgroundColor3 = Color3.fromRGB(230, 24, 40),
+			BackgroundTransparency = 1,
+			Position = place[1],
+			Size = place[2],
+		})
+		new("UIGradient", edge, {
+			Rotation = place[3],
+			Transparency = NumberSequence.new(0, 1),
+		})
+		alarm[side] = edge
+	end
+end
+
+-- share: of the full health. way: the way the blow went, for the side it came from.
+function Battle.hurt(share: number, way: Vector3?)
+	health.jolt = math.max(health.jolt, math.clamp(share * 5, 0.35, 1.4))
+	health.flash = 1
+	if way then
+		local own = workspace.CurrentCamera.CFrame:VectorToObjectSpace(-way)
+		local side = if math.abs(own.X) > math.abs(own.Z)
+			then (if own.X < 0 then "Left" else "Right")
+			else (if own.Z < 0 then "Top" else "Bottom")
+		alarmLevel[side] = math.clamp(0.35 + share * 2, 0, 0.8)
+	end
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
+	-- the lost piece breaks off the bar and falls
+	local wide = health.frame.Size.X.Offset
+	local part = math.clamp(health.last, 0, 1)
+	local piece = new("Frame", health.frame, {
+		BackgroundColor3 = Color3.fromRGB(255, 244, 214),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(math.max(part - share / 2, 0.03), 0.5),
+		Size = UDim2.new(0, math.clamp(share * wide, 6, 90), 0.7, 0),
+		ZIndex = 5,
+	})
+	Theme.round(piece, 4)
+	TweenService
+		:Create(piece, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = piece.Position + UDim2.fromOffset(math.random(-14, 14), 70),
+			Rotation = math.random(-70, 70),
+			BackgroundTransparency = 1,
+		})
+		:Play()
+	task.delay(0.5, piece.Destroy, piece)
+end
+
+local function healed(amount: number)
+	for index = 1, 3 do
+		local plus =
+			Theme.text(health.frame, if index == 2 then `+{math.ceil(amount)}` else "+", 18, {
+				TextColor3 = Color3.fromRGB(150, 255, 140),
+				Size = UDim2.fromOffset(50, 20),
+				Position = UDim2.fromScale(0.15 + index * 0.2, -0.2),
+				ZIndex = 5,
+			})
+		Theme.outline(plus, 2)
+		TweenService:Create(plus, TweenInfo.new(0.7), {
+			Position = plus.Position + UDim2.fromOffset(0, -34),
+			TextTransparency = 1,
+		}):Play()
+		task.delay(0.7, plus.Destroy, plus)
+	end
 end
 
 local function drawHealth(now: number, still: boolean)
 	local character = Players.LocalPlayer.Character
 	local human = character and character:FindFirstChildOfClass("Humanoid")
 	local part = if human then math.clamp(human.Health / math.max(human.MaxHealth, 1), 0, 1) else 0
+	if human and part > health.last + 0.02 and health.last > 0 then -- more than the slow healing
+		healed((part - health.last) * human.MaxHealth)
+		health.heal = 1
+	end
+	health.last = part
+	health.words.Text = if human
+		then `{math.ceil(human.Health)} / {math.floor(human.MaxHealth)}`
+		else ""
+	health.jolt *= 0.86
+	health.flash *= 0.84
+	health.heal *= 0.93
+	health.frame.Rotation = if still then 0 else math.sin(now * 58) * health.jolt * 2.6
 	shownHealth += (part - shownHealth) * 0.35
 	if math.abs(part - shownHealth) < 0.002 then
 		shownHealth = part
@@ -315,6 +450,21 @@ local function drawHealth(now: number, still: boolean)
 		health.fill.Color = ColorSequence.new(colors[1])
 		health.frame.BackgroundColor3 = Theme.edge(colors[2])
 		health.back.BackgroundColor3 = colors[2]:Lerp(Theme.Color.Outline, 0.55)
+	end
+	local base = (if hurt then HURT else HEALTHY)[1]
+	health.fill.Color = if health.heal > 0.05 and not still
+		then ColorSequence.new({ -- a sweep of light runs over it
+			ColorSequenceKeypoint.new(0, base),
+			ColorSequenceKeypoint.new(math.clamp(1 - health.heal, 0.02, 0.9), Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(1, base),
+		})
+		else ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), math.min(health.flash, 1)))
+	local pulse = if hurt and part > 0
+		then (0.3 - part) * 1.5 * (if still then 0.7 else 0.6 + 0.4 * math.max(0, math.sin(now * 7)))
+		else 0
+	for side, edge in alarm do
+		alarmLevel[side] *= 0.93
+		edge.BackgroundTransparency = 1 - math.min(math.max(alarmLevel[side], pulse), 0.85)
 	end
 	local beat = if hurt and not still then math.max(0, math.sin(now * 9)) * 6 else 0
 	health.heart.Size = UDim2.fromOffset(22 + beat, 22 + beat)
@@ -351,6 +501,8 @@ local function animate()
 			else 0
 		local pulse = if ready and not still then math.sin(now * 3.4 + order * 1.6) * 0.028 else 0
 		tile.scale.Scale = 1 + pop + pulse * (if tile.big then 1.8 else 1)
+		local no = math.max(0, 1 - (now - tile.noAt) / 0.28)
+		tile.button.Position = UDim2.new(0.5, math.sin(now * 55) * no * 6, 0.5, 0)
 		if still or not ready then
 			tile.sweep.Visible = false
 			continue
@@ -385,11 +537,11 @@ function Battle.start(gui: Instance, touch: boolean)
 	holder = new("Frame", gui, {
 		Name = "Battle",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(410, 118),
+		Size = UDim2.fromOffset(508, 118),
 		AnchorPoint = Vector2.new(0.5, 1),
 	})
 	makeHealth(gui)
-	for slot, key in { one = "Q", two = "E", dash = "Shift", ult = "R" } do
+	for slot, key in { one = "Q", two = "E", block = "C", dash = "Shift", ult = "R" } do
 		tiles[slot] = makeTile(slot, if touch then nil else key)
 	end
 	local function place(slot: string, size: number, right: number, bottom: number)
@@ -417,23 +569,26 @@ function Battle.start(gui: Instance, touch: boolean)
 				place("one", 62, 200, 16)
 				place("two", 62, 190, 90)
 				place("dash", 62, 274, 16)
+				place("block", 62, 264, 90)
 				place("ult", 80, 16, 108)
 				bar(236, 24, UDim.new(1, -16), 198)
 			else
 				place("one", 86, 312, 92)
 				place("two", 86, 292, 194)
 				place("dash", 86, 412, 92)
+				place("block", 86, 392, 194)
 				place("ult", 112, 60, 216)
 				bar(318, 28, UDim.new(1, -60), 338)
 			end
 		else
 			holder.Position = UDim2.new(0.5, 0, 1, -16)
-			place("one", 82, 324, 0)
-			place("two", 82, 226, 0)
+			place("one", 82, 422, 0)
+			place("two", 82, 324, 0)
+			place("block", 82, 226, 0)
 			place("dash", 82, 128, 0)
 			place("ult", 114, 2, 0)
-			-- 77: from the middle of the row to the right side of the dash
-			bar(278, 26, UDim.new(0.5, 77 * scale), 16 + 90 * scale)
+			-- 126: from the middle of the row to the right side of the dash
+			bar(376, 26, UDim.new(0.5, 126 * scale), 16 + 90 * scale)
 		end
 	end)
 	RunService.PreRender:Connect(animate)
