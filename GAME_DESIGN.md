@@ -194,8 +194,9 @@ that reach every fight, move, cage and boss. It keeps its own saves. In the live
 - **Battlegrounds** (owner, 2026-12-30: "I am thinking of shifting the game to a battle grounds type game"): on
   hold (owner, 2026-12-31). The linked hits and the dash serve both kinds of game.
 - **ForgeGUI** is worth using on its free plan (owner, 2026-12-31). Tried on 2026-12-30: only pictures are open; sounds, music and 3D models need a
-  paid plan, and it has no animations for Roblox characters on any plan. Whether free pictures may go into the live
-  game is not settled (its FAQ says yes, another site says no; its terms could not be read), so none are in it.
+  paid plan, and it has no animations for Roblox characters on any plan. Free pictures may go into the live
+  game: its terms set no limit on them and its FAQ gives full commercial rights (read on 2026-12-31). They can
+  become public in its catalog.
 - The crater bosses are our own designs; the owner's reels give the feel, and the designs stay
   original (owner, 2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
   clones) and Bonejaw (a horned tyrant in bone and basalt) each have their own place. No two share an attack; each is
