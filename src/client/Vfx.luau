@@ -231,6 +231,42 @@ function Vfx.slash(
 	end
 end
 
+-- A ring that stands across the way and bursts open: the start of a dash.
+function Vfx.hoop(at: Vector3, way: Vector3, r: number, color: Color3, seconds: number)
+	local count = 18
+	for index = 1, count do
+		local turn = CFrame.lookAlong(at, way) * CFrame.Angles(0, 0, index / count * math.pi * 2)
+		local bar = Vfx.effect(
+			"Part",
+			Vector3.new(math.pi * 2 * r * 0.4 / count, 0.22, 0.22),
+			turn * CFrame.new(0, r * 0.35, 0),
+			color,
+			seconds,
+			0.1
+		)
+		Vfx.tween(bar, seconds, {
+			CFrame = turn * CFrame.new(0, r, 0),
+			Size = Vector3.new(math.pi * 2 * r * 0.7 / count, 0.04, 0.04),
+			Transparency = 1,
+		})
+	end
+end
+
+-- Someone who is hit blinks white.
+function Vfx.blink(who: Model)
+	local line = Instance.new("Highlight")
+	line.FillColor, line.OutlineColor = Color3.new(1, 1, 1), Color3.new(1, 1, 1)
+	line.FillTransparency, line.OutlineTransparency = 0.1, 0.4
+	line.DepthMode = Enum.HighlightDepthMode.Occluded
+	line.Parent = who
+	TweenService:Create(
+		line,
+		TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ FillTransparency = 1, OutlineTransparency = 1 }
+	):Play()
+	task.delay(0.17, line.Destroy, line)
+end
+
 -- One sharp sliver of light, thin at both ends.
 function Vfx.sliver(at: CFrame, size: Vector3, color: Color3, seconds: number): Part
 	local made = Vfx.effect("Part", size, at, color, seconds)

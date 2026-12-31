@@ -1040,14 +1040,19 @@ local ULTS: { [string]: Ult } = {
 
 -- Called by the main script -----------------------------------------------------------------------
 
-local other: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- hand or side
-
--- A plain hit: the body and its light together. `to` is where the foe is, for the wizard's star.
-function Show.attack(style: string, root: BasePart, way: Vector3, size: number, to: Vector3?)
+-- A plain hit: the body and its light together. `step`: which hit of the row (Powers.Combo). `to` is
+-- where the foe is, for the wizard's star.
+function Show.attack(
+	style: string,
+	root: BasePart,
+	way: Vector3,
+	size: number,
+	step: number,
+	to: Vector3?
+)
 	local info = Powers.Styles[style]
 	local character = root.Parent :: Model
-	local back = other[root] == true
-	other[root] = not back
+	local last = step == Powers.Combo.hits
 	if style == "Wizard" then
 		Body.move(character, "Cast", true)
 		task.delay(0.1, function()
@@ -1064,8 +1069,23 @@ function Show.attack(style: string, root: BasePart, way: Vector3, size: number, 
 				Enum.EasingStyle.Linear
 			)
 		end)
+	elseif style == "Giant" and last then -- both fists on the ground
+		Body.move(character, "Hammer", true)
+		task.delay(0.26, function()
+			local ahead = root.Position + way * info.attack.range * 0.5 * size
+			local at = Ground.point(ahead.X, ahead.Z, 0.4)
+			for _, bar in Vfx.ring(at, 2.5 * size, 1.2, info.hot, 0.4) do
+				Vfx.tween(bar, 0.36, {
+					CFrame = bar.CFrame.Rotation + at + (bar.Position - at) * 3.4,
+					Size = bar.Size * Vector3.new(3.4, 1, 0.3),
+					Transparency = 1,
+				})
+			end
+			Vfx.streaks({ hot = info.hot, glow = info.glow }, at, 9 * size, 12)
+			dust(at, 5 * size, 7)
+		end)
 	elseif style == "Giant" then -- one fist, then the other
-		Body.move(character, if back then "PunchLeft" else "PunchRight", true)
+		Body.move(character, if step == 2 then "PunchLeft" else "PunchRight", true)
 		task.delay(0.15, function()
 			local from = root.Position + way * 2 * size + UP * 0.6 * size
 			local hit = from + way * info.attack.range * 0.5 * size
@@ -1077,21 +1097,60 @@ function Show.attack(style: string, root: BasePart, way: Vector3, size: number, 
 			)
 			Vfx.streaks({ hot = info.hot, glow = info.glow }, hit, 6 * size, 8)
 		end)
-	else -- the blade and its light go round together, to and fro
-		local roll = (if math.random() < 0.5 then 1 else -1) * (0.25 + math.random() * 0.4)
-		local turn = CFrame.lookAlong(Vector3.zero, way) * CFrame.Angles(0, 0, roll)
-		Body.swing(character, roll, back)
-		task.delay(Body.Wind, function()
+	else -- the blade and its light go round together
+		local cut = Body.Cuts[step] or Body.Cuts[1]
+		local turn = CFrame.lookAlong(Vector3.zero, way) * CFrame.Angles(0, 0, cut.roll)
+		local wide = Body.Reach - 0.3
+		if cut.spin then -- once round and on: what the blade passes is centred behind the back
+			wide = Body.Reach + math.pi * 2
+			turn *= CFrame.Angles(0, math.pi, 0)
+		end
+		Body.swing(character, step)
+		if last then -- the sign before it: a cross of light at the hand
+			local hand = character:FindFirstChild("RightHand") :: BasePart?
+			local at = if hand then hand.Position else root.Position + way * 2
+			for _, along in { UP, way:Cross(UP) } do
+				local sign = Vfx.sliver(
+					CFrame.lookAlong(at, along),
+					Vector3.new(0.3, 0.3, 0.5) * size,
+					WHITE,
+					0.16
+				)
+				Vfx.tween(sign, 0.14, { Size = Vector3.new(0.05, 0.05, 5) * size })
+			end
+		end
+		task.delay(cut.wind, function()
+			local at = turn + root.Position + UP * 0.8 * size
+			local reach = info.attack.range * 0.7 * size
+			local arc = if cut.back then -wide else wide
+			local pieces = if cut.spin then 34 else nil
+			local thick = (if last then 1.7 else 1.1) * size
+			Vfx.slash(at, reach, arc, thick, info.hot, 0.24, cut.sweep, root, pieces)
+			-- a thin white edge outside it, which stays a little longer
 			Vfx.slash(
-				turn + root.Position + UP * 0.8 * size,
-				info.attack.range * 0.7 * size,
-				if back then -2.4 else 2.4,
-				1.1 * size,
-				info.hot,
-				0.24,
-				Body.Sweep,
-				root
+				at,
+				reach + 0.7 * size,
+				arc,
+				0.35 * size,
+				WHITE,
+				0.34,
+				cut.sweep,
+				root,
+				pieces
 			)
+			if last then
+				task.wait(cut.sweep * 0.7)
+				local spot = root.Position + way * reach
+				Vfx.streaks({ hot = WHITE, glow = info.glow }, spot, 8 * size, 12)
+				local foot = Ground.point(root.Position.X, root.Position.Z, 0.3)
+				for _, bar in Vfx.ring(foot, 3 * size, 0.5, WHITE, 0.35) do -- the ground feels it
+					Vfx.tween(bar, 0.32, {
+						CFrame = bar.CFrame.Rotation + foot + (bar.Position - foot) * 2.6,
+						Size = bar.Size * Vector3.new(2.6, 0.4, 0.3),
+						Transparency = 1,
+					})
+				end
+			end
 		end)
 	end
 end
@@ -1100,7 +1159,60 @@ end
 function Show.swing(data: any)
 	local root = Show.rootOf(data.user)
 	if root and near(root.Position, 140) then
-		Show.attack(data.style, root, Vector3.new(data.dx, 0, data.dz), data.size)
+		Show.attack(data.style, root, Vector3.new(data.dx, 0, data.dz), data.size, data.step)
+	end
+end
+
+-- A dash: a ring where it starts, the body in the wind, thin trails from hands and feet.
+local TRAILED = { "LeftHand", "RightHand", "LeftFoot", "RightFoot" }
+local TRAILED_BLOCKY = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+function Show.dashed(root: BasePart, way: Vector3)
+	local character = root.Parent :: Model
+	Vfx.hoop(root.Position, way, 5, WHITE, 0.3)
+	Body.dash(character, way)
+	for _, name in if character:FindFirstChild("LeftHand") then TRAILED else TRAILED_BLOCKY do
+		local limb = character:FindFirstChild(name)
+		if not limb then
+			continue
+		end
+		local high, low = Instance.new("Attachment"), Instance.new("Attachment")
+		high.Position, low.Position = Vector3.yAxis * 0.16, Vector3.yAxis * -0.16
+		high.Parent, low.Parent = limb, limb
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = high, low
+		trail.FaceCamera = true
+		trail.LightEmission = 0.8
+		trail.Lifetime = 0.22
+		trail.Transparency = NumberSequence.new(0.15, 1)
+		trail.WidthScale = NumberSequence.new(1, 0.1)
+		trail.Parent = limb
+		task.delay(0.26, function()
+			trail.Enabled = false
+		end)
+		for _, each in { high, low, trail } :: { Instance } do
+			task.delay(0.55, each.Destroy, each)
+		end
+	end
+end
+
+-- Someone else's dash.
+function Show.othersDash(data: any)
+	local root = Show.rootOf(data.user)
+	if root and near(root.Position, 140) then
+		Show.dashed(root, Vector3.new(data.dx, 0, data.dz))
+		Sounds.play("Dash", root.Position)
+	end
+end
+
+-- A player hit by the last of a row: everyone sees the body bend, `fly` moves it (only the own).
+function Show.thrown(data: any, fly: (BasePart, Vector3) -> ())
+	local root = Show.rootOf(data.user)
+	if root and near(root.Position, 160) then
+		Vfx.blink(root.Parent :: Model)
+		Body.move(root.Parent :: Model, "Thrown", true)
+		if data.user == Players.LocalPlayer.UserId then
+			fly(root, Vector3.new(data.dx, 0, data.dz))
+		end
 	end
 end
 

@@ -148,6 +148,11 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
 
 - Three styles: Sword Hero (from the start), Giant (level 2 camp; every hit makes you grow), Star
   Wizard (level 3 camp; fights from far). Each has two moves; everybody has a dash.
+- **Plain hits come in rows of four** (2026-12-30, after the owner's reel of linked sword swings): each swing
+  starts where the last one ended, with hips, legs and a step into it. The fourth is a spin (sword) or both
+  fists on the ground (Giant); it hits 1.6 times as hard, throws guards and players, and is followed by a longer
+  wait, so the damage a second stays as it was. The wizard's stars have no row. Numbers: `Powers.Combo`.
+- Whoever is hit blinks white. A dash leans into its way, with a ring and thin trails that everybody sees.
 - Finishing moves: one comes with each style, and Black Sun is the prize for beating the crater. All hit equally hard;
   a rarer one is a better show, not a stronger one. Each has its own short film.
 - **A finishing move is charged slowly, by playing rather than waiting** (owner, 2026-12-27): hits, moves,
@@ -162,7 +167,7 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
 
 ## Screens (owner, 2026-12-27)
 
-Windows are open instead of large black rectangles: their pieces float over the blurred game, each
+The pieces of a window float over the blurred game, each
 shaped like what it is. Moves are hero cards and medals, the
 army is clone badges, the test tools are a clipboard. Arcs are concentric (`Theme.plate`).
 
@@ -186,6 +191,11 @@ that reach every fight, move, cage and boss. It keeps its own saves. In the live
 
 ## Decided for the next steps
 
+- **Battlegrounds** (owner, 2026-12-30: "I am thinking of shifting the game to a battle grounds type game"): on
+  hold (owner, 2026-12-31). The linked hits and the dash serve both kinds of game.
+- **ForgeGUI** is worth using on its free plan (owner, 2026-12-31). Tried on 2026-12-30: only pictures are open; sounds, music and 3D models need a
+  paid plan, and it has no animations for Roblox characters on any plan. Whether free pictures may go into the live
+  game is not settled (its FAQ says yes, another site says no; its terms could not be read), so none are in it.
 - The crater bosses are our own designs; the owner's reels give the feel, and the designs stay
   original (owner, 2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
   clones) and Bonejaw (a horned tyrant in bone and basalt) each have their own place. No two share an attack; each is

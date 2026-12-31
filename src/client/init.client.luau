@@ -25,6 +25,7 @@ local SoundBoard = require(script.SoundBoard)
 local Sounds = require(script.Sounds)
 local TestMenu = require(script.TestMenu)
 local Units = require(script.Units)
+local Vfx = require(script.Vfx)
 local Beasts = require(script.Beasts)
 
 local player = Players.LocalPlayer
@@ -44,7 +45,7 @@ end
 -- Fighting --------------------------------------------------------------------------------
 -- The client shows an attack at once and tells the server, which decides what it hits.
 local style = "Sword" -- also when the state has not come yet
-local swungAt = 0
+local swungAt, swungWait, row = 0, 0, 0 -- the last plain hit, the wait after it, its place in the row
 local dashing = false -- in the middle of a dash cut
 
 -- The player's body, when it may fight: alive, hands free, not in the middle of a film.
@@ -123,21 +124,6 @@ local function sizeOf(): number
 	return if player.Character then math.max(1, player.Character:GetScale()) else 1
 end
 
-local function swing()
-	local root, human = fighter()
-	local attack = Powers.Styles[style].attack
-	if not root or not human or os.clock() - swungAt < attack.cooldown then
-		return
-	end
-	swungAt = os.clock()
-	local way, foe = aimAt(root, attack.range + 5)
-	Show.attack(style, root, way, sizeOf(), foe and Ground.point(foe.x, foe.z, 3))
-	Sounds.play(
-		if style == "Giant" then "GiantSwing" elseif style == "Wizard" then "WizardShot" else "Swing"
-	)
-	act:FireServer("Swing", way)
-end
-
 -- Pushes the player over the ground for a moment.
 local function rush(root: BasePart, way: Vector3, speed: number, seconds: number)
 	local till = os.clock() + seconds
@@ -153,6 +139,34 @@ local function rush(root: BasePart, way: Vector3, speed: number, seconds: number
 		end
 		root.AssemblyLinearVelocity = way * speed + Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
 	end)
+end
+
+local function swing()
+	local root, human = fighter()
+	local attack = Powers.Styles[style].attack
+	local now = os.clock()
+	if not root or not human or now - swungAt < swungWait then
+		return
+	end
+	-- the server counts the row by the same rule
+	row = if style == "Wizard" then 1 else Rules.comboNext(row, now - swungAt, attack.cooldown)
+	swungAt, swungWait = now, Rules.comboWait(row, attack.cooldown)
+	local last = row == Powers.Combo.hits
+	local way, foe = aimAt(root, attack.range + 5)
+	Show.attack(style, root, way, sizeOf(), row, foe and Ground.point(foe.x, foe.z, 3))
+	local far = if foe
+		then (Vector3.new(foe.x, root.Position.Y, foe.z) - root.Position).Magnitude
+		else math.huge
+	if style ~= "Wizard" and far > 5 then -- a step into it, but not into the enemy
+		rush(root, way, if last then 42 else 26, 0.1)
+	end
+	if last then
+		task.delay(Powers.Combo.land, Show.shake, 0.45)
+	end
+	Sounds.play(
+		if style == "Giant" then "GiantSwing" elseif style == "Wizard" then "WizardShot" else "Swing"
+	)
+	act:FireServer("Swing", way)
 end
 
 -- Where the wizard's stars land: under the mouse, or on the nearest guard for a thumb or a gamepad.
@@ -248,8 +262,10 @@ local function press(slot: string)
 			then way.Unit
 			else (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
 		rush(root, way, Powers.Dash.speed, Powers.Dash.seconds)
+		Show.dashed(root, way)
 		Units.puff(root.Position - Vector3.new(0, 2, 0), Color3.fromRGB(150, 245, 240), 7, 1.3)
 		Sounds.play("Dash")
+		act:FireServer("Dash", way)
 		Battle.used(slot, if quick then 0 else Powers.Dash.cooldown)
 		return
 	end
@@ -534,6 +550,16 @@ local FX: { [string]: (any, any?) -> () } = {
 	Power = Battle.setPower,
 	Move = Show.move,
 	Swing = Show.swing,
+	Dash = Show.othersDash,
+	Thrown = function(data)
+		Show.thrown(data, function(root, way)
+			if not dashing and not filming then
+				shake = math.max(shake, 0.8)
+				rush(root, way, Powers.Combo.throw, 0.22)
+				root.AssemblyLinearVelocity += Vector3.new(0, 26, 0)
+			end
+		end)
+	end,
 	Quest = function(data)
 		local quest = Config.Quest
 		task.delay(if data.done then 1.2 else 3, function() -- after the banner of what caused it
@@ -594,11 +620,16 @@ local FX: { [string]: (any, any?) -> () } = {
 	Hits = function(hits, heavy)
 		callArmy()
 		shake = math.max(shake, 0.18)
-		if heavy and not GuiService.ReducedMotionEnabled then
+		if heavy == true and not GuiService.ReducedMotionEnabled then
 			Units.freeze(hits)
 		end
+		Units.struck(hits, heavy == "throw")
 		Sounds.play(if style == "Giant" then "HitPunch" else "Hit")
 		for _, hit in hits do
+			local rival = hit.user and Show.rootOf(hit.user)
+			if rival then
+				Vfx.blink(rival.Parent :: Model)
+			end
 			Hud.pop(
 				tostring(hit.damage),
 				Ground.point(hit.x, hit.z, if hit.big then 12 else 6),

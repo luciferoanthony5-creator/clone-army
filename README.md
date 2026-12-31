@@ -31,6 +31,7 @@ Studio that has it open.
     node scripts/test.js      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode (tour.luau tries everything a tester can, bosses.luau fights the bosses)
     node scripts/steps.js … "record ults 34 @scripts/ults.luau"   films all finishing moves; with a simulated phone the whole picture is seen
+    node scripts/steps.js "client @scripts/combo.luau" "wait 15000" "client return workspace:GetAttribute('BotLog')"   the row of four hits, in Play mode
     node scripts/check.mjs                      format and lint
     powershell scripts/publish.ps1              publish to live players (stop Play and save the place first)
 

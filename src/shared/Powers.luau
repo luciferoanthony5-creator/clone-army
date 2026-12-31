@@ -127,6 +127,19 @@ Powers.Moves = {
 	},
 } :: { [string]: any }
 
+-- Plain hits with a weapon or a fist are linked: each starts where the last one ended, and the last
+-- of the row hits harder and throws its target. `rest` keeps the damage a second as it was.
+Powers.Combo = {
+	hits = 4,
+	keep = 0.75, -- seconds after the waiting time in which the next hit still belongs to the row
+	last = 1.6, -- how much harder the last one hits
+	rest = 1.67, -- and how much longer the wait after it is
+	land = 0.2, -- until the last one lands: the body winds up first
+	push = 9, -- studs a guard flies
+	stun = 0.6, -- seconds it then needs to get up
+	throw = 62, -- the speed at which a player is thrown
+}
+
 Powers.Dash = {
 	name = "Dash",
 	icon = "dash",

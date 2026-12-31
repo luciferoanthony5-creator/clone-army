@@ -546,6 +546,20 @@ local CASES: { [string]: () -> () } = {
 			end
 		end
 	end,
+	["plain hits come in rows of four, and the last costs no damage a second"] = function()
+		local wait = Config.Sword.cooldown
+		check(Rules.comboNext(0, 1e9, wait) == 1)
+		check(Rules.comboNext(1, wait, wait) == 2 and Rules.comboNext(3, wait, wait) == 4)
+		check(Rules.comboNext(4, wait, wait) == 1, "a new row after the last")
+		check(Rules.comboNext(2, wait + Powers.Combo.keep + 0.1, wait) == 1, "too late")
+		local damage, seconds = 0, 0
+		for step = 1, Powers.Combo.hits do
+			damage += if step == Powers.Combo.hits then Powers.Combo.last else 1
+			seconds += Rules.comboWait(step, wait)
+		end
+		local before = 1 / wait
+		check(math.abs(damage / seconds / before - 1) < 0.03, "stronger or weaker than before")
+	end,
 	["unit packets survive the trip"] = function()
 		local list = {
 			{ id = 65000, x = -270.5, z = -715.25, hp = 0.5, anim = 1, hits = 37 },

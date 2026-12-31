@@ -25,6 +25,8 @@ export type State = {
 	freshUntil: number, -- just started: at peace with other players
 	swing: Rules.Swing?, -- the last plain hit with a weapon in the hand
 	restUntil: number, -- no clash before then
+	combo: number, -- which hit of the row the last plain hit was: see Rules.comboNext
+	comboAt: number,
 	armyLeft: number, -- what the clones of others may still take at `armyAt`: see Rules.armyDamage
 	armyAt: number,
 }
@@ -51,6 +53,8 @@ function Fight.new(): State
 		armyAt = 0,
 		swing = nil,
 		restUntil = 0,
+		combo = 0,
+		comboAt = 0,
 	}
 end
 
@@ -90,13 +94,13 @@ local function ready(fight: State, name: string, wait: number): boolean
 	return true
 end
 
--- heavy: the enemies it hits stop for a blink on the player's screen.
+-- heavy: the enemies it hits stop for a blink on the player's screen; "throw": then they fly.
 local function strike(
 	player: Player,
 	units: { Army.Unit },
 	damage: number,
 	push: Vector3 | number,
-	heavy: boolean?
+	heavy: (boolean | string)?
 )
 	local hits, guards = {}, false
 	local leader = Army.leaders[player]
@@ -111,7 +115,13 @@ local function strike(
 			unit.x += (out :: Vector3).X
 			unit.z += (out :: Vector3).Z
 		end
-		table.insert(hits, { x = unit.x, z = unit.z, damage = math.round(damage), big = unit.boss })
+		table.insert(hits, {
+			id = unit.id,
+			x = unit.x,
+			z = unit.z,
+			damage = math.round(damage),
+			big = unit.boss,
+		})
 		Army.hurt(unit, damage, player)
 	end
 	if #hits > 0 then
@@ -163,15 +173,31 @@ local function rivals(player: Player, test: (number, number, number) -> boolean)
 	return found
 end
 
-local function strikeRivals(player: Player, list: { Player }, damage: number, ult: boolean?)
+-- throw: the way they fly.
+local function strikeRivals(
+	player: Player,
+	list: { Player },
+	damage: number,
+	ult: boolean?,
+	throw: Vector3?
+)
 	local hits = {}
 	for _, other in list do
 		local human = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
 		local leader = Army.leaders[other]
 		if human and leader then
 			local taken = Rules.duelDamage(damage, human.MaxHealth, ult)
-			table.insert(hits, { x = leader.x, z = leader.z, damage = math.round(taken) })
+			table.insert(hits, {
+				user = other.UserId,
+				x = leader.x,
+				z = leader.z,
+				damage = math.round(taken),
+			})
 			Army.engage(player, other)
+			if throw then
+				Wire.get("Fx")
+					:FireAllClients("Thrown", { user = other.UserId, dx = throw.X, dz = throw.Z })
+			end
 			Fight.onRivalHit(other, taken, player, ult)
 		end
 	end
@@ -219,7 +245,8 @@ local function swingAtRivals(
 	fight: State,
 	swing: Rules.Swing,
 	damage: number,
-	single: boolean
+	single: boolean,
+	throw: Vector3?
 )
 	task.delay(Config.Clash.wait, function()
 		local me, now = Army.leaders[player], os.clock()
@@ -260,7 +287,7 @@ local function swingAtRivals(
 				return
 			end
 		end
-		strikeRivals(player, list, damage)
+		strikeRivals(player, list, damage, nil, throw)
 	end)
 end
 
@@ -286,38 +313,84 @@ end
 function Fight.swing(player: Player, profile: Rules.Profile, fight: State, direction: any)
 	local way = flat(direction)
 	local attack = Powers.Styles[profile.style].attack
-	if not way or not mayFight(player, fight) or not ready(fight, "attack", attack.cooldown) then
+	local star = attack.range > 30 -- a thrown star: no weapon to clash with, and no row of hits
+	local begun, combo = os.clock(), Powers.Combo
+	local step = if star
+		then 1
+		else Rules.comboNext(fight.combo, begun - fight.comboAt, attack.cooldown)
+	local wait = Rules.comboWait(step, attack.cooldown)
+	if not way or not mayFight(player, fight) or not ready(fight, "attack", wait) then
 		return
 	end
-	local hit =
-		{ user = player.UserId, style = profile.style, dx = way.X, dz = way.Z, size = fight.size }
+	fight.combo, fight.comboAt = step, begun
+	local last = step == combo.hits
+	local hit = {
+		user = player.UserId,
+		style = profile.style,
+		dx = way.X,
+		dz = way.Z,
+		size = fight.size,
+		step = step,
+	}
 	for other in Army.leaders do -- the player's own screen shows it already
 		if other ~= player then
 			Wire.get("Fx"):FireClient(other, "Swing", hit)
 		end
 	end
 	local range = attack.range * (1 + fight.grow * Powers.Grow.size)
-	local units = Army.inFront(player, way.X, way.Z, range)
-	local star = attack.range > 30 -- a thrown star: no weapon to clash with
 	local here = Army.leaders[player]
 	local swing: Rules.Swing =
-		{ at = os.clock(), x = here.x, z = here.z, dx = way.X, dz = way.Z, reach = range }
+		{ at = begun, x = here.x, z = here.z, dx = way.X, dz = way.Z, reach = range }
 	fight.swing = if star then nil else swing
 	fight.freshUntil = 0
-	-- one star is for whoever is nearest, and guards come first
-	if not star or #units == 0 then
-		swingAtRivals(player, fight, swing, damageOf(profile, fight, attack.mult), star)
-	end
-	if star then -- one star, for whoever is nearest
+	local damage = damageOf(profile, fight, attack.mult * (if last then combo.last else 1))
+	local function land()
 		local leader = Army.leaders[player]
-		table.sort(units, function(a, b)
-			return Army.distance(a.x, a.z, leader.x, leader.z)
-				< Army.distance(b.x, b.z, leader.x, leader.z)
-		end)
-		units = { units[1] }
+		if not leader or not leader.alive then
+			return
+		end
+		local units = Army.inFront(player, way.X, way.Z, range)
+		-- one star is for whoever is nearest, and guards come first
+		if not star or #units == 0 then
+			swingAtRivals(player, fight, swing, damage, star, if last then way else nil)
+		end
+		if star then
+			table.sort(units, function(a, b)
+				return Army.distance(a.x, a.z, leader.x, leader.z)
+					< Army.distance(b.x, b.z, leader.x, leader.z)
+			end)
+			units = { units[1] }
+		end
+		local push = way * (if last then combo.push else 2)
+		if strike(player, units, damage, push, if last then "throw" else nil) then
+			gain(profile, fight, Powers.Gain.attack * wait)
+		end
+		if last then
+			for _, unit in units do
+				if not unit.boss and not unit.dead then
+					unit.busy = math.max(unit.busy or 0, os.clock() + combo.stun)
+				end
+			end
+		end
 	end
-	if strike(player, units, damageOf(profile, fight, attack.mult), way * 2) then
-		gain(profile, fight, Powers.Gain.attack * attack.cooldown)
+	if last then
+		task.delay(combo.land, land)
+	else
+		land()
+	end
+end
+
+-- A dash moves only the player's own body; the others get to see it.
+function Fight.dash(player: Player, fight: State, direction: any)
+	local way = flat(direction)
+	if not way or not mayFight(player, fight) or not ready(fight, "dash", Powers.Dash.cooldown) then
+		return
+	end
+	for other in Army.leaders do
+		if other ~= player then
+			Wire.get("Fx")
+				:FireClient(other, "Dash", { user = player.UserId, dx = way.X, dz = way.Z })
+		end
 	end
 end
 

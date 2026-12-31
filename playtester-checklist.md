@@ -7,7 +7,7 @@ Roblox.
 computer or console). A screenshot or a short video helps a lot. "This was boring" and "I didn't know what to do" are
 useful answers too.
 
-This list is for the version published on 2026-12-29, with the new characters, boats, docks, camps, plants and shops.
+This list is for the version published on 2026-12-31, with the new characters, boats, docks, camps, plants and shops.
 
 ## 1. First ten minutes (alone, with a new save, about 10 minutes)
 
@@ -42,6 +42,9 @@ We have not tested on a phone, so this one matters most.
 ## 4. Two players fighting (2 players, about 10 minutes)
 
 - [ ] Fight without clones. Do your hits land when it looks like they should?
+- [ ] (New on 2026-12-31) Hold the attack button: four linked hits, and the fourth throws the other player back.
+  Strong, fair or annoying? Can you still get away from someone who does it again and again?
+- [ ] (New on 2026-12-31) Dash (Shift): does the other player see the lean, the ring and the thin trails?
 - [ ] Swing at the same moment: the swords should clash with sparks and push you both back.
 - [ ] Fight with both armies on Charge. How long does the fight last? Is that too short, too long or right?
 - [ ] One player has a big army, the other is new. Can the new one get away?

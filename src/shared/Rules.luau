@@ -525,6 +525,17 @@ function Rules.meets(swing: Swing?, x: number, z: number, now: number): boolean
 	return far <= swing.reach + 3 and (far < 4 or (dx * swing.dx + dz * swing.dz) / far > 0.25)
 end
 
+-- Which hit of the row comes next: `last` was the one before, `since` seconds ago.
+function Rules.comboNext(last: number, since: number, cooldown: number): number
+	local combo = Powers.Combo
+	return if last >= combo.hits or since > cooldown + combo.keep then 1 else last + 1
+end
+
+-- Seconds until the next hit after this one.
+function Rules.comboWait(step: number, cooldown: number): number
+	return if step >= Powers.Combo.hits then cooldown * Powers.Combo.rest else cooldown
+end
+
 -- How far a spot is from the coast; less than zero on land. Read from the grid in Layout.
 local shores: { number }? = nil
 local ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"

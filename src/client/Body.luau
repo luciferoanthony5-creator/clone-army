@@ -135,6 +135,22 @@ MOVES.PunchLeft = {
 	},
 	{ at = 0.6 },
 }
+MOVES.Hammer = { -- the last of the row: both fists up, then down on the ground
+	{ at = 0 },
+	{ at = 0.12, right = 2.7, re = 0.6, left = 2.7, le = 0.6, lean = -0.35, drop = 0.1 },
+	{ at = 0.18, right = 2.9, re = 0.5, left = 2.9, le = 0.5, lean = -0.4, drop = 0.1 },
+	{ at = 0.26, right = 0.9, left = 0.9, lean = 0.85, drop = 1.1 },
+	{ at = 0.5, right = 0.85, left = 0.85, lean = 0.8, drop = 1.1 },
+	{ at = 0.8 },
+}
+MOVES.Thrown = { -- hit by the last of the row: bent backwards in the air, then caught on bent knees
+	{ at = 0 },
+	{ at = 0.07, right = 1.2, rx = -0.4, left = 1.2, lx = 0.4, lean = -0.7 },
+	{ at = 0.3, right = 1.5, rx = -0.5, left = 1.5, lx = 0.5, lean = -0.8 },
+	{ at = 0.42, right = 0.4, left = 0.5, lean = 0.5, drop = 1.1 },
+	{ at = 0.55, right = 0.3, left = 0.4, lean = 0.4, drop = 0.9 },
+	{ at = 0.75 },
+}
 MOVES.Cast = { -- the staff is drawn in, then pushed at the enemy
 	{ at = 0 },
 	{ at = 0.08, right = 0.5, re = 1.1, left = 0.7, twist = -0.4 },
@@ -278,20 +294,40 @@ local function jointsOf(character: Model): { [string]: any }
 	return joints
 end
 
--- A sword cut along the same arc as its slash of light: `roll` tilts the arc, `back` cuts from left
--- to right. The blade crosses the arc between Body.Wind and Body.Wind + Body.Sweep.
-Body.Wind, Body.Sweep = 0.05, 0.13
-local HOLD, SETTLE = 0.12, 0.16
-local REACH = 2.7 -- how far round the arm goes, in radians
-function Body.swing(character: Model, roll: number, back: boolean)
+-- The four linked sword cuts. `roll` tilts the arc (more than zero: the right end is up), `back` cuts
+-- from left to right, `low` is how deep the lunge goes, `spin` turns the whole body once round on the
+-- way. The blade crosses the arc between `wind` and `wind + sweep`. Each starts where the last ended.
+export type Cut = {
+	roll: number,
+	back: boolean,
+	low: number,
+	wind: number,
+	sweep: number,
+	hold: number,
+	spin: boolean?,
+}
+Body.Cuts = {
+	{ roll = 0.25, back = false, low = 0.7, wind = 0.06, sweep = 0.12, hold = 0.12 },
+	{ roll = 0.4, back = true, low = 0.6, wind = 0.06, sweep = 0.12, hold = 0.12 },
+	{ roll = 1.1, back = false, low = 1, wind = 0.08, sweep = 0.11, hold = 0.12 },
+	{ roll = 0, back = true, low = 1, wind = 0.12, sweep = 0.22, hold = 0.2, spin = true },
+} :: { Cut }
+Body.Reach = 2.7 -- how far round the arm goes, in radians
+local SETTLE = 0.16
+
+function Body.swing(character: Model, step: number)
 	if running[character] then -- a bigger move has the body
 		return
 	end
 	if swinging[character] then
 		swinging[character]:Disconnect()
 	end
+	local cut = Body.Cuts[step] or Body.Cuts[1]
 	local joints = jointsOf(character)
-	local begun, dir = os.clock(), if back then -1 else 1
+	local human = character:FindFirstChildOfClass("Humanoid")
+	local begun, dir = os.clock(), if cut.back then -1 else 1
+	-- the leg on the side the cut ends steps forward
+	local front, rear = if cut.back then "Right" else "Left", if cut.back then "Left" else "Right"
 	local from: { [string]: CFrame }, last: { [string]: CFrame } = {}, {}
 	for name, joint in joints do
 		from[name] = joint.Transform -- a second cut starts where the first one ended
@@ -299,7 +335,7 @@ function Body.swing(character: Model, roll: number, back: boolean)
 	local link: RBXScriptConnection
 	link = RunService.PreSimulation:Connect(function()
 		local now = os.clock() - begun
-		local out = math.clamp((now - Body.Wind - Body.Sweep - HOLD) / SETTLE, 0, 1)
+		local out = math.clamp((now - cut.wind - cut.sweep - cut.hold) / SETTLE, 0, 1)
 		if out >= 1 or not character.Parent or running[character] then
 			link:Disconnect()
 			if swinging[character] == link then
@@ -307,19 +343,21 @@ function Body.swing(character: Model, roll: number, back: boolean)
 			end
 			return
 		end
-		local share = math.clamp((now - Body.Wind) / Body.Sweep, 0, 1)
-		local round = (share - 0.5) * REACH * dir
-		local function set(name: string, to: CFrame)
+		local share = math.clamp((now - cut.wind) / cut.sweep, 0, 1)
+		local round = (share - 0.5) * Body.Reach * dir
+		-- `part`: how much of it shows over the walk
+		local function set(name: string, to: CFrame, part: number?)
 			local joint = joints[name]
 			if not joint then
 				return
 			end
-			if now < Body.Wind then
-				to = from[name]:Lerp(to, now / Body.Wind)
+			local rest = if joint.Transform == last[name] then CFrame.identity else joint.Transform
+			if part then
+				to = rest:Lerp(to, part)
+			end
+			if now < cut.wind then
+				to = from[name]:Lerp(to, now / cut.wind)
 			elseif out > 0 then -- back to the walk, or to rest for a joint that no walk moves
-				local rest = if joint.Transform == last[name]
-					then CFrame.identity
-					else joint.Transform
 				to = to:Lerp(rest, out)
 			end
 			joint.Transform = to
@@ -327,26 +365,93 @@ function Body.swing(character: Model, roll: number, back: boolean)
 		end
 		if not joints.Waist then -- a blocky arm has no wrist, so it hangs lower and the blade cuts flat
 			local turned = CFrame.Angles(0, math.pi / 2, 0)
-			local arm = CFrame.Angles(0, 0, roll)
+			local arm = CFrame.Angles(0, 0, cut.roll)
 				* CFrame.Angles(0, round, 0)
 				* CFrame.Angles(0.45, 0, 0)
 			set("Right Shoulder", turned:Inverse() * arm * turned)
 			return
 		end
-		local twist = round * 0.35 -- the chest turns with the cut
-		set("Waist", CFrame.Angles(-0.12, twist, 0))
-		set("Neck", CFrame.Angles(0.08, -twist * 0.8, 0))
+		local hips, twist = round * 0.22, round * 0.35 -- hips first, then the chest
+		local turn = if cut.spin then dir * share * SPIN else 0
+		-- someone who runs keeps running with the legs; who stands steps into it
+		local step_ = if human and human.MoveDirection.Magnitude > 0.1 then 0.25 else 1
+		local lunge = cut.low * (0.4 + 0.6 * share)
+		local size = character:GetScale()
+		set(
+			"Root",
+			CFrame.new(0, -0.5 * lunge * step_ * size, 0) * CFrame.Angles(0, hips + turn, 0)
+		)
+		set("Waist", CFrame.Angles(-0.12 - 0.2 * cut.low * share, twist, 0))
+		set("Neck", CFrame.Angles(0.08 + 0.12 * cut.low * share, -(twist + hips) * 0.8, 0))
 		set(
 			"RightShoulder",
-			CFrame.Angles(0, -twist, 0)
-				* CFrame.Angles(0, 0, roll)
+			CFrame.Angles(0, -twist - hips, 0)
+				* CFrame.Angles(0, 0, cut.roll)
 				* CFrame.Angles(0, round, 0)
 				* CFrame.Angles(math.pi / 2, 0, 0)
 		)
 		set("RightElbow", CFrame.Angles(0.08, 0, 0))
 		set("RightWrist", CFrame.Angles(-1.4, 0, 0)) -- the blade goes on from the arm
-		set("LeftShoulder", CFrame.Angles(-0.5, 0, -0.35))
-		set("LeftElbow", CFrame.Angles(0.7, 0, 0))
+		set("LeftShoulder", CFrame.Angles(-0.7, 0, -0.45))
+		set("LeftElbow", CFrame.Angles(0.8, 0, 0))
+		set(front .. "Hip", CFrame.Angles(lunge, 0, 0), step_)
+		set(front .. "Knee", CFrame.Angles(-lunge, 0, 0), step_)
+		set(front .. "Ankle", CFrame.identity, step_)
+		set(rear .. "Hip", CFrame.Angles(-0.7 * lunge, 0, 0), step_)
+		set(rear .. "Knee", CFrame.Angles(-0.12, 0, 0), step_)
+		set(rear .. "Ankle", CFrame.Angles(0.6 * lunge, 0, 0), step_)
+	end)
+	swinging[character] = link
+end
+
+-- A dash: the body lies down into the way it goes, arms and legs trail behind.
+local DASH = 0.36
+function Body.dash(character: Model, way: Vector3)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or running[character] then
+		return
+	end
+	if swinging[character] then
+		swinging[character]:Disconnect()
+	end
+	local joints = jointsOf(character)
+	local begun = os.clock()
+	local link: RBXScriptConnection
+	link = RunService.PreSimulation:Connect(function()
+		local now = os.clock() - begun
+		if now >= DASH or not character.Parent or running[character] then
+			link:Disconnect()
+			if swinging[character] == link then
+				swinging[character] = nil
+			end
+			return
+		end
+		-- down at once, up again slowly
+		local part = math.min(1, now / 0.06) * (1 - math.clamp((now - 0.2) / (DASH - 0.2), 0, 1))
+		local own = root.CFrame:VectorToObjectSpace(way)
+		local axis = Vector3.new(own.Z, 0, -own.X) -- across the way, so the head goes first
+		local function set(name: string, to: CFrame)
+			local joint = joints[name]
+			if joint then
+				joint.Transform = joint.Transform:Lerp(to, part)
+			end
+		end
+		if not joints.Waist then
+			set("Right Shoulder", CFrame.Angles(0, 0, -0.9))
+			set("Left Shoulder", CFrame.Angles(0, 0, 0.9))
+			return
+		end
+		-- all the way, not blended: a joint that no walk moves would keep what it was given
+		joints.Root.Transform = CFrame.new(0, -0.5 * part * character:GetScale(), 0)
+			* CFrame.fromAxisAngle(axis, 0.95 * part)
+		set("Waist", CFrame.Angles(-0.15, 0, 0))
+		set("Neck", CFrame.Angles(0.6, 0, 0))
+		set("RightShoulder", CFrame.Angles(-1.1, 0, 0.35))
+		set("LeftShoulder", CFrame.Angles(-1.1, 0, -0.35))
+		set("RightHip", CFrame.Angles(0.5, 0, 0))
+		set("RightKnee", CFrame.Angles(-1.2, 0, 0))
+		set("LeftHip", CFrame.Angles(-0.35, 0, 0))
+		set("LeftKnee", CFrame.Angles(-0.25, 0, 0))
 	end)
 	swinging[character] = link
 end

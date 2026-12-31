@@ -338,6 +338,9 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 	Move = function(player, session, slot, direction, aim)
 		Fight.move(player, session.profile, session.fight, slot, direction, aim)
 	end,
+	Dash = function(player, session, direction)
+		Fight.dash(player, session.fight, direction)
+	end,
 	Ult = function(player, session, direction)
 		Fight.ult(player, session.profile, session.fight, direction)
 	end,

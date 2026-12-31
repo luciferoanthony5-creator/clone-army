@@ -1090,6 +1090,26 @@ function Units.freeze(hits: { any })
 	end
 end
 
+-- Those who were hit blink white, a few at a time; `throw`: they stop for a blink and then fly.
+local BLINKS = 4
+function Units.struck(hits: { any }, throw: boolean)
+	local now, blinks = os.clock(), 0
+	for _, hit in hits do
+		local view = hit.id and views[hit.id]
+		if not view then
+			continue
+		end
+		if view.model and view.model.Parent and not view.beast and blinks < BLINKS then
+			blinks += 1
+			Vfx.blink(view.model)
+		end
+		if throw and not view.info.boss then
+			view.still, view.flash = now + 0.08, 1
+			view.hop = { from = now + 0.08, height = 4.5 }
+		end
+	end
+end
+
 local function step(dt: number)
 	ride(dt)
 	local parts, frames, made = {}, {}, 0
