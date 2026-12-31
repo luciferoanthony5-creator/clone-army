@@ -28,6 +28,8 @@ Studio that has it open.
     python art/sun.py                           paint the Black Sun's crown, then upload-image.js; the ids go in Show.luau
     node scripts/studio-sync.js --dress         put those models on the homes and trees
     blender --background --factory-startup --python art/thumbnail.py -- thumbnail   (or icon) the store pictures, into options/
+    blender --background --factory-startup --python art/store.py -- thumbnail hero <folder>   one layer of the newer store pictures (also boss, army; icon: hero, army), then
+    python art/store_paint.py thumbnail <folder> options/store/thumbnail.png                   puts the layers on the painted sky
     node scripts/test.js      rule tests
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode (tour.luau tries everything a tester can, bosses.luau fights the bosses)
     node scripts/steps.js … "record ults 34 @scripts/ults.luau"   films all finishing moves; with a simulated phone the whole picture is seen

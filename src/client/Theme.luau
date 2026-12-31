@@ -1,8 +1,8 @@
 --!strict
 -- The look of the screens, a cartoon toy box. No window has a box round it: its pieces float over
 -- the blurred game, each in the shape of what it is (a gift, medals, a clipboard, ribbons, pills).
--- Every piece is made the same way: one dark outline, a bright two-colour face, a thin light rim and
--- a darker lip below. Arcs are concentric: an inner corner is the outer one minus the gap (Theme.plate).
+-- Every piece is made the same way: an outline in a dark shade of its own colour, a bright two-colour
+-- face, a thin light rim and a darker lip below. Arcs are concentric: an inner corner is the outer one minus the gap (Theme.plate).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TextService = game:GetService("TextService")
@@ -29,6 +29,7 @@ Theme.Color = {
 	Danger = Color3.fromRGB(232, 50, 63),
 	Outline = Color3.fromRGB(12, 10, 24),
 }
+Theme.Cream = Color3.fromRGB(255, 241, 205) -- the number of coins
 Theme.Line = 3 -- the dark outline of every piece
 Theme.Lip = 5
 
@@ -76,6 +77,11 @@ function Theme.gradient(on: Instance, pair: Pair, rotation: number): UIGradient
 	)
 end
 
+-- The outline of a piece in this colour: plum round pink, dark brown round gold.
+function Theme.edge(color: Color3): Color3
+	return color:Lerp(Theme.Color.Outline, 0.7)
+end
+
 export type Plate = { frame: any, face: any, tint: (Pair) -> (), corner: (number) -> () }
 
 -- One piece of the screen, with everything on it parented to `face`. `radius` is the outer corner;
@@ -120,7 +126,8 @@ function Theme.plate(parent: Instance?, pair: Pair, radius: number, props: { [st
 	plate.frame, plate.face = frame, face
 	plate.tint = function(now)
 		colors.Color = ColorSequence.new(now[1], now[2])
-		lip.BackgroundColor3 = now[2]:Lerp(Theme.Color.Outline, 0.42)
+		lip.BackgroundColor3 = now[2]:Lerp(Theme.Color.Outline, 0.38)
+		frame.BackgroundColor3 = Theme.edge(now[2])
 	end
 	plate.corner = function(size)
 		for index, each in corners do
@@ -161,7 +168,7 @@ function Theme.outline(on: Instance, thickness: number)
 end
 
 -- One white sheet, drawn by art/ui/icon-sheet.js: 8 cells a row, in this order.
-local ICON_SHEET = "rbxassetid://86492329606599"
+local ICON_SHEET = "rbxassetid://110026690198550"
 local CELL = 128
 local ICONS = {
 	"coins",
@@ -192,6 +199,7 @@ local ICONS = {
 	"wave",
 	"flask",
 	"star",
+	"heart",
 }
 
 function Theme.setIcon(image: ImageLabel, name: string)
@@ -205,7 +213,7 @@ function Theme.icon(parent: Instance?, name: string, size: number, color: Color3
 		Name = "Icon",
 		Image = ICON_SHEET,
 		ImageRectSize = Vector2.one * CELL,
-		ImageColor3 = color or Theme.Color.Text,
+		ImageColor3 = color or Color3.new(1, 1, 1),
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -388,7 +396,7 @@ function Theme.hudButton(
 		Size = UDim2.fromScale(1, 1),
 	}, run)
 	Theme.icon(plate.face, icon, 10).Position = UDim2.fromScale(0.5, 0.4)
-	plate.face.Icon.Size = UDim2.fromScale(0.58, 0.58)
+	plate.face.Icon.Size = UDim2.fromScale(0.68, 0.68)
 	plate.face.Icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	Theme.label(plate.face, word, 13, {
 		Name = "Word",

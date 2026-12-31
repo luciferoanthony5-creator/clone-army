@@ -767,6 +767,7 @@ task.spawn(function()
 end)
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) -- Battle draws its own bar
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, UserInputService.KeyboardEnabled)
 end)
 

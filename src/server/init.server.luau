@@ -437,7 +437,9 @@ Army.onPlayerHit = function(player, damage, by)
 	if by and session and Fight.parries(player, by) then
 		return
 	end
-	if human and session and not Fight.isSafe(session.fight) then
+	-- a new character stands in the middle of the map for a moment, among guards, before it is home
+	local fresh = session ~= nil and os.clock() < session.fight.freshUntil
+	if human and session and not fresh and not Fight.isSafe(session.fight) then
 		human:TakeDamage(damage)
 		tell(player, "Hurt", damage)
 		Camps.carrierHit(player)

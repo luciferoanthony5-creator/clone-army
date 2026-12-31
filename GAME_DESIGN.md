@@ -163,7 +163,9 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
   picture, the hit is one blink of negative colours, a star of slivers and a second sky. No blink for
   players who ask their device for less motion.
 - There are no loot boxes. Eggs hold clones, cost coins rather than Robux (owner), and show their odds.
-- Attack buttons use the "VIP" look (owner's pick).
+- The battle screen is "Candy tiles" (owner's pick, 2026-12-31): chunky tiles with an outline in their own
+  colour, white icons, a green health bar with a heart over them and round order buttons. The tiles keep the
+  moving pattern and the sweep of light of the "VIP" look.
 
 ## Screens (owner, 2026-12-27)
 

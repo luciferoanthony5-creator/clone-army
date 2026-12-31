@@ -635,7 +635,12 @@ function Hud.update(now: any)
 	end
 	for name, order in orders do -- the one in use is bright, the others wait
 		local on = name == now.order
-		order.plate.tint(if on then order.pair else Theme.Pair.Slate)
+		order.plate.tint(if on
+			then order.pair
+			else {
+				order.pair[1]:Lerp(Color.Outline, 0.28),
+				order.pair[2]:Lerp(Color.Outline, 0.28),
+			})
 		order.edge.Enabled = on
 	end
 	if not before then -- the saved volumes; from here on the sliders lead
@@ -645,11 +650,11 @@ function Hud.update(now: any)
 	end
 	if before and now.coins > before.coins + 5 then
 		coins.TextColor3 = Color.Coin
-		TweenService:Create(coins, TweenInfo.new(0.5), { TextColor3 = Color3.new(1, 1, 1) }):Play()
+		TweenService:Create(coins, TweenInfo.new(0.5), { TextColor3 = Theme.Cream }):Play()
 	end
 	pressArmy.Visible = now.hint ~= nil
 	Battle.set(now.style, now.ult)
-	Battle.show(not now.carrying and not Theme.anyOpen())
+	Battle.show(not now.carrying and not Theme.anyOpen(), not Theme.anyOpen())
 	PowerWindows.update(now)
 	drawArmy()
 end
@@ -659,7 +664,10 @@ local function makeScreen(touch: boolean)
 	local purse = new("Frame", gui, { Name = "Purse", BackgroundTransparency = 1 })
 	Theme.fits(purse)
 	local pill = Theme.plate(purse, Theme.Pair.Blue, 999, {})
-	coins = Theme.label(pill.face, "0", 28, { TextXAlignment = Enum.TextXAlignment.Left })
+	coins = Theme.label(pill.face, "0", 28, {
+		TextColor3 = Theme.Cream,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
 	local tag = Theme.plate(purse, Theme.Pair.Green, 999, { ZIndex = 2 })
 	income = Theme.label(tag.face, "", 14)
 	local coin = Theme.shape(purse, "coin", 60)
@@ -759,14 +767,14 @@ local function makeScreen(touch: boolean)
 	Theme.fits(bottom)
 	new("UIListLayout", bottom, {
 		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 8),
+		Padding = UDim.new(0, 12),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 	for index, order in
 		{
-			{ "follow", "Follow", Theme.Pair.Green },
+			{ "follow", "Follow", Theme.Pair.Blue },
 			{ "charge", "Charge!", Theme.Pair.Red },
-			{ "retreat", "Retreat", Theme.Pair.Violet },
+			{ "retreat", "Retreat", Theme.Pair.Green },
 		} :: { any }
 	do
 		local made, slot, plate = Theme.hudButton(
@@ -779,6 +787,11 @@ local function makeScreen(touch: boolean)
 				Hud.onOrder(order[1])
 			end
 		)
+		-- round, with the word on the lower edge
+		plate.corner(999)
+		made:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
+		plate.face.Icon.Position = UDim2.fromScale(0.5, 0.46)
+		plate.face.Word.Position = UDim2.new(0, -6, 1, 9)
 		orders[order[1]] = {
 			slot = slot,
 			plate = plate,
@@ -789,7 +802,7 @@ local function makeScreen(touch: boolean)
 		if not touch then
 			Theme.label(plate.face, tostring(index), 13, {
 				Name = "Key",
-				Position = UDim2.new(1, -20, 0, 2),
+				Position = UDim2.new(1, -12, 0, -4),
 				Size = UDim2.fromOffset(16, 15),
 			})
 		end
@@ -874,7 +887,7 @@ local function makeScreen(touch: boolean)
 		label:GetPropertyChangedSignal("Text"):Connect(fitText)
 	end
 
-	Theme.onScreen(function(scale, compact)
+	Theme.onScreen(function(_, compact)
 		edge = if compact then 8 else 16
 		big, bar = if compact then 46 else 60, if compact then 36 else 46
 		purse.Position = UDim2.fromOffset(16, edge)
@@ -892,14 +905,14 @@ local function makeScreen(touch: boolean)
 		ribbon.Size = UDim2.fromOffset(10, if compact then 34 else 42)
 		fitText()
 		for _, order in orders do
-			order.slot.Size = if compact then UDim2.fromOffset(56, 50) else UDim2.fromOffset(88, 72)
+			order.slot.Size = if compact then UDim2.fromOffset(52, 52) else UDim2.fromOffset(74, 74)
 		end
 		if not touch then
-			bottom.Position = UDim2.new(0, 16, 1, -16)
+			bottom.Position = UDim2.new(0, 16, 1, -22)
 		end
 		carryBar.Position = if touch
 			then UDim2.new(0.5, if compact then -20 else 0, 1, -12) -- clear of the hit button
-			else UDim2.new(0.5, 0, 1, -16 - 76 * scale)
+			else UDim2.new(0.5, 0, 1, -16) -- the health bar is over it
 		if hit then
 			hit.Size = if compact then UDim2.fromOffset(76, 76) else UDim2.fromOffset(100, 100)
 			hit.Position = if compact
@@ -933,7 +946,7 @@ local function makeScreen(touch: boolean)
 		showGoal()
 		bottom.Visible, rail.Visible = not on, not on
 		top.Position = if on then UDim2.new(0.5, 0, 1, -64) else UDim2.new(0.5, 0, 0, edge)
-		Battle.show(not on and not (state and state.carrying))
+		Battle.show(not on and not (state and state.carrying), not on)
 		if hit then
 			hit.Visible = not on
 		end
