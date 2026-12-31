@@ -166,6 +166,8 @@ Powers.Air = {
 	lift = 21, -- the speed a hit in the air gives both: each one ends a little higher than the last
 	spike = -95,
 	bounce = 34, -- off the ground after a spike, once
+	hurl = 24, -- studs a Giant throws the one it grabs at the end of a row in the air
+	hurlMult = 1.3,
 	most = 8, -- hits on one guard before it can no longer be kept up
 	rise = 0.35, -- seconds a guard needs to get up
 	reach = 9, -- how much higher or lower than the player a blade still meets
@@ -177,6 +179,7 @@ Powers.Air = {
 
 -- Defence. perfect, dodge: seconds after the key in which a blow is turned away altogether.
 Powers.Guard = {
+	back = 2, -- an arrow turned back hits the archer this many times as hard
 	perfect = 0.25,
 	again = 0.6, -- a block sooner than this after the last one is never perfect
 	keeps = 0.7, -- the share of the damage a block takes away

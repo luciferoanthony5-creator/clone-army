@@ -123,7 +123,8 @@ end
 -- How a blow treats those it hits.
 -- push: studs away from the player, or a way. heavy: they stop for a blink on the player's screen.
 -- throw: the last of a row. launch: up into the air. lift: only those who are up there already.
--- spike: down from there. counter: after a perfect block or dodge.
+-- spike: down from there. hurl: the first of them is grabbed and thrown that way.
+-- counter: after a perfect block or dodge.
 type Blow = {
 	push: (Vector3 | number)?,
 	heavy: boolean?,
@@ -131,6 +132,7 @@ type Blow = {
 	launch: number?,
 	lift: number?,
 	spike: boolean?,
+	hurl: Vector3?,
 	counter: boolean?,
 }
 
@@ -184,6 +186,11 @@ local function strike(player: Player, units: { Army.Unit }, damage: number, blow
 			if typeof(out) == "number" then
 				local way = Vector3.new(unit.x - leader.x, 0, unit.z - leader.z)
 				out = if way.Magnitude > 0.1 then way.Unit * out else Vector3.zero
+			end
+			if blow.hurl and unit == units[1] and high > 0.5 then
+				out = blow.hurl
+				amount *= air.hurlMult
+				more.hurl = true
 			end
 			more.wall = fling(unit, out :: Vector3)
 			if (out :: Vector3).Magnitude > 6 then -- whoever stands where it lands is hit too
@@ -644,6 +651,13 @@ function Fight.swing(
 			end)
 			units = { units[1] }
 		end
+		local grabs = kind == "spike" and profile.style == "Giant"
+		if grabs then -- whoever is nearest
+			table.sort(units, function(a, b)
+				return Army.distance(a.x, a.z, leader.x, leader.z)
+					< Army.distance(b.x, b.z, leader.x, leader.z)
+			end)
+		end
 		local plain = last and not special.launch and not special.spike
 		if
 			strike(player, units, damage, {
@@ -653,6 +667,7 @@ function Fight.swing(
 				launch = special.launch,
 				lift = if kind == "air" then Powers.Air.lift else nil,
 				spike = special.spike,
+				hurl = if grabs then way * Powers.Air.hurl else nil,
 				counter = counter or nil,
 			})
 		then
@@ -745,6 +760,14 @@ function Fight.defend(
 		if unit and not unit.boss then
 			unit.busy = math.max(unit.busy or 0, now + rule.stun)
 			fx:FireAllClients("Dizzy", { id = unit.id, seconds = rule.stun })
+			if unit.kind == "Archer" then -- the arrow flies back; not in the middle of the army's own turn
+				fx:FireAllClients("ArrowBack", { user = player.UserId, id = unit.id })
+				task.delay(0.15, function()
+					if not unit.dead and Army.units[unit.id] and Army.leaders[player] then
+						strike(player, { unit }, damage * rule.back, { heavy = true })
+					end
+				end)
+			end
 			fling(unit, if way.Magnitude > 0.1 then way.Unit * 4 else Vector3.zero)
 		elseif rival then
 			fx:FireAllClients("Thrown", {

@@ -3,7 +3,7 @@
 The owner's friend asked for 100 ways to make fighting livelier, then for 1000. This list counts only what a player can
 really notice, one line each, so that the number stays honest. `[x]` is built, `[ ]` is open.
 
-Built: **112** of 126 found so far (99 of the first 100).
+Built: **115** of 126 found so far (all of the first 100).
 
 ## The first 100
 
@@ -17,7 +17,7 @@ Built: **112** of 126 found so far (99 of the first 100).
   [x] 29 roll [x] 30 long jump out of a dash [x] 31 slide (dash while blocking) [x] 32 wall kick (buildings, not mountains)
   [x] 33 lean [x] 34 skid [x] 35 running pose [x] 36 late jump over an edge
 - **In the air** [x] 37 uppercut [x] 38 jump after them [x] 39 row of hits [x] 40 each hit higher [x] 41 spike [x] 42 bounce
-  [x] 43 thrown enemies hurt each other [x] 44 thrown against a wall [ ] 45 the Giant grabs one and throws it
+  [x] 43 thrown enemies hurt each other [x] 44 thrown against a wall [x] 45 the Giant grabs one and throws it
   [x] 46 the Wizard floats [x] 47 dive [x] 48 a limit
 - **Keys** [x] 49 early presses count [x] 50 dash out of a hit [x] 51 moves out of a hit (was there before) [x] 52 hold for a
   heavy hit [x] 53 three kinds of fourth hit [x] 54 dash strike [x] 55 leap out of a run [x] 56 block [x] 57 perfect block
@@ -50,13 +50,13 @@ Built: **112** of 126 found so far (99 of the first 100).
 - [x] 112 Lines rise round a player who gathers a heavy hit
 - [x] 113 The screen edge flashes on the side a blow came from
 - [ ] 114 Shields of Tanks break off after enough hits
-- [ ] 115 Hit an arrow in the air to send it back
+- [x] 115 A block just in time sends an arrow back to the archer
 - [ ] 116 Archers fall over when hit from behind
 - [ ] 117 A flag or barrel in a camp can be knocked at enemies
 - [ ] 118 Clones catch their owner after a hard throw
 - [ ] 119 Each finishing move has its own last picture of the enemy
 - [ ] 120 Guards look up at a player in the air and step back before a slam
-- [ ] 121 Own sound for each rank of the hit counter
+- [x] 121 The ring of a new rank sounds higher each time
 - [ ] 122 Two players of a party hit the same enemy at once for a joint blow
 - [ ] 123 A camp's last guard runs away and can be caught
 - [ ] 124 A practice dummy at home that shows damage a second

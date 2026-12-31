@@ -391,6 +391,10 @@ local FX: { [string]: (any, any?) -> () } = {
 				kill = hit.kill,
 				strong = strong,
 			})
+			if hit.hurl then
+				Streak.call("GIANT THROW!", Color3.fromRGB(255, 150, 60))
+				Vfx.hoop(at, way, 5, Color3.new(1, 1, 1), 0.3)
+			end
 			if hit.counter and index == 1 then
 				Streak.call("COUNTER!", Color3.fromRGB(150, 240, 255))
 			end
@@ -466,6 +470,23 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Dizzy = function(data)
 		Impact.dizzy(data.id, data.seconds)
+	end,
+	ArrowBack = function(data)
+		local root, view = Show.rootOf(data.user), Units.views[data.id]
+		if root and view then
+			local from, to = root.Position + Vector3.yAxis, Ground.point(view.x, view.z, 3)
+			local arrow = Vfx.sliver(
+				CFrame.lookAt(from, to),
+				Vector3.new(0.4, 0.4, 5),
+				Color3.fromRGB(150, 240, 255),
+				0.3
+			)
+			Vfx.tween(arrow, 0.15, { CFrame = CFrame.lookAt(to, to + (to - from)) })
+		end
+		if data.user == player.UserId then
+			Fighter.kind = "arrow"
+			Streak.call("ARROW BACK!", Color3.fromRGB(150, 240, 255))
+		end
 	end,
 	GuardBreak = function(data)
 		local root = Show.rootOf(data.user)
@@ -649,11 +670,11 @@ Leaps.onFlip = function()
 	Tips.used("Flip")
 end
 -- A new rank of the row: a ring in its colour runs out from the player.
-Streak.onRank = function(_, color)
+Streak.onRank = function(rank, color)
 	local root = rootPart()
 	if root and not Eye.filming then
 		Vfx.hoop(root.Position - Vector3.yAxis * 2, Vector3.yAxis, 8, color, 0.4)
-		Sounds.play("Perfect", nil, 0.2, 1.3)
+		Sounds.play("Perfect", nil, 0.2, 0.9 + rank * 0.12) -- each rank rings higher
 	end
 end
 Units.onSpiked = function(at)
