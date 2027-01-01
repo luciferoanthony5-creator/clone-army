@@ -104,14 +104,70 @@ local CASES: { [string]: () -> () } = {
 		check(Config.isNamedTester(game.CreatorId))
 		check(not Config.isNamedTester(1) and not Config.isNamedTester(0))
 	end,
-	["the starting coins buy exactly three clones"] = function()
+	["the starting coins buy exactly the first clones, and nothing else before them"] = function()
 		local profile = Rules.newProfile()
-		for _ = 1, 3 do
+		check(not Rules.buyUpgrade(profile, "Sword") and not Rules.buyUpgrade(profile, "Health"))
+		for _ = 1, Config.FirstClones do
 			check(Rules.buyClone(profile, "Brawler"))
 		end
 		check(profile.coins == 0, "coins left: " .. profile.coins)
 		check(not Rules.buyClone(profile, "Brawler"))
-		check(#profile.clones == 3)
+		check(#profile.clones == 2 and not Rules.sell(profile, 1), "both are needed")
+		local stuck = Rules.newProfile() -- a save from before that spent its coins on other things
+		stuck.coins = 3
+		Rules.repair(stuck)
+		check(Rules.buyClone(stuck, "Brawler") and Rules.buyClone(stuck, "Brawler"))
+		stuck.best, stuck.coins, stuck.clones = 1, 3, {}
+		Rules.repair(stuck)
+		check(stuck.coins == 3, "only before the first camp")
+	end,
+	["a boat is needed for the camps that count across the sea, and clones keep out of the water"] = function()
+		for level = 1, #Config.Camps do
+			check(Rules.overSea(level) == (level >= 4), level)
+		end
+		local profile = Rules.newProfile()
+		profile.best, profile.step, profile.coins = 3, "done", 0
+		for _, need in (Journey.chapter(4) :: Journey.Chapter).ready do
+			profile.levels[need.upgrade] = need.level
+		end
+		check(string.find(Rules.nextStep(profile), "boat"), Rules.nextStep(profile))
+		profile.coins = Config.BoatPrice
+		check(not string.find(Rules.nextStep(profile), "boat"))
+		check(
+			Config.BoatPrice * 2 < Config.Camps[4].clear,
+			"a camp over there pays for the way there and back"
+		)
+		for index, dock in Rules.docks() do
+			local other = Rules.docks()[if index % 2 == 1 then index + 1 else index - 1]
+			local tip, middle = dock.at + dock.way * Config.Dock, dock.at:Lerp(other.at, 0.5)
+			check(Rules.dry(tip.X, tip.Z) and not Rules.dry(middle.X, middle.Z), index)
+			check(Rules.landOf(dock.at.X, dock.at.Z) ~= Rules.landOf(other.at.X, other.at.Z))
+		end
+		for _, home in Config.Homes do
+			check(Rules.dry(home.x, home.z) and Rules.landOf(home.x, home.z) == 0)
+		end
+		for _, place in Config.Places do
+			check(Rules.dry(place.x, place.z), `camp at {place.x}, {place.z} in the sea`)
+		end
+	end,
+	["every camp is tougher than the one before, and only the last beast counts"] = function()
+		local last = { hp = 0, damage = 0, heal = 0 }
+		for level = 1, #Config.Camps do
+			local now = Rules.guardStats(level, "Brawler")
+			check(now.hp > last.hp and now.damage > last.damage and now.heal > last.heal, level)
+			last = now
+		end
+		local counting = 0
+		for _, name in Config.Beasts do
+			counting += if Rules.counts(name) then 1 else 0
+			check(Rules.bossStats(name).hp <= Rules.bossStats(Config.LastBeast).hp, name)
+		end
+		check(counting == 1 and Rules.counts(nil))
+		check(Rules.bossHeal(0, 1) == 1 and Rules.bossHeal(99, 9) == Config.BossHeal.least)
+		check(
+			Rules.bossHeal(18, 1) < Rules.bossHeal(15, 1)
+				and Rules.bossHeal(0, 4) <= Rules.bossHeal(15, 1)
+		)
 	end,
 	["locked types cannot be bought"] = function()
 		local profile = Rules.newProfile()
@@ -124,22 +180,22 @@ local CASES: { [string]: () -> () } = {
 	["clones fill the army, then work, then are refused without charge"] = function()
 		local profile = Rules.newProfile()
 		profile.coins = 1e6
-		for _ = 1, 7 do
+		for _ = 1, 8 do
 			check(Rules.buyClone(profile, "Brawler"))
 		end
-		check(Rules.count(profile, "army") == 4 and Rules.count(profile, "work") == 3)
+		check(Rules.count(profile, "army") == 5 and Rules.count(profile, "work") == 3)
 		local coins = profile.coins
 		check(not Rules.buyClone(profile, "Brawler") and profile.coins == coins)
 	end,
 	["jobs respect the slots"] = function()
 		local profile = Rules.newProfile()
 		profile.coins = 1e6
-		for _ = 1, 6 do
+		for _ = 1, 7 do
 			Rules.buyClone(profile, "Brawler")
 		end
 		profile.clones[2].mut = "Golden"
-		check(Rules.setJob(profile, 6, "army"), "a full army makes room")
-		check(Rules.count(profile, "army") == 4 and profile.clones[2].job == "army")
+		check(Rules.setJob(profile, 7, "army"), "a full army makes room")
+		check(Rules.count(profile, "army") == 5 and profile.clones[2].job == "army")
 		check(Rules.setJob(profile, 2, "work"))
 		check(not Rules.setJob(profile, 3, "work"), "work should be full")
 		check(not Rules.setJob(profile, 99, "army"))
@@ -170,7 +226,7 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["buying and selling never makes money, and one clone always stays"] = function()
 		local profile = Rules.newProfile()
-		profile.coins = 1000
+		profile.coins, profile.best = 1000, 1
 		Rules.buyClone(profile, "Brawler")
 		check(not Rules.sell(profile, 1))
 		for _ = 1, 5 do
@@ -184,7 +240,7 @@ local CASES: { [string]: () -> () } = {
 		local profile = Rules.newProfile()
 		profile.clones = { { id = 9, kind = "Dragon", mut = "Odd", job = "army" } }
 		profile.levels = { Army = 99 } :: any
-		profile.coins = -5
+		profile.coins, profile.best = -5, 1
 		Rules.repair(profile)
 		check(profile.clones[1].kind == "Brawler" and profile.clones[1].mut == "Normal")
 		check(profile.levels.Army == Config.Upgrades.Army.max and profile.levels.Sword == 0)
@@ -261,6 +317,7 @@ local CASES: { [string]: () -> () } = {
 		-- whoever follows the words gets through all of it
 		local profile, guard = Rules.newProfile(), 0
 		profile.step = "done"
+		profile.coins = Config.BoatPrice
 		while profile.best < #Config.Camps do
 			guard += 1
 			check(guard < 100)
@@ -273,6 +330,13 @@ local CASES: { [string]: () -> () } = {
 				)
 				profile.levels[need.upgrade] += 1
 			else
+				if profile.best == #Config.Camps - 1 then
+					check(string.find(words, "Lava fighters: 0/18", 1, true), words)
+					for _ = 1, 18 do
+						Rules.addClone(profile, "Brawler", "Lava")
+					end
+					words = Rules.nextStep(profile)
+				end
 				check(string.find(words, "Beat", 1, true), words)
 				profile.best += 1
 			end
@@ -362,10 +426,15 @@ local CASES: { [string]: () -> () } = {
 	["the goal walks through the loop"] = function()
 		local profile = Rules.newProfile()
 		check(Rules.goal(profile, false) == "machine")
-		for _ = 1, 3 do
+		for _ = 1, Config.FirstClones do
 			Rules.buyClone(profile, "Brawler")
 		end
+		check(Rules.goal(profile, false) == "camp", "both fight in the first camp")
+		profile.best = 1
+		check(Rules.goal(profile, false) == "camp", "its cage")
+		Rules.addClone(profile, "Brawler", "Normal")
 		check(Rules.goal(profile, false) == "work", "the guide shows how coins are earned")
+		profile.best = 0
 		check(Rules.income(profile) == 0)
 		check(Rules.setJob(profile, (Rules.shouldWork(profile) :: Rules.Clone).id, "work"))
 		check(Rules.income(profile) == Config.IncomePerWorker and not Rules.shouldWork(profile))
@@ -405,7 +474,7 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["the guide shows once how a strong worker becomes a fighter"] = function()
 		local profile = Rules.newProfile()
-		for _ = 1, 5 do
+		for _ = 1, 6 do
 			Rules.addClone(profile, "Brawler", "Normal")
 		end
 		profile.best, profile.step = 1, "quest"
@@ -556,23 +625,23 @@ local CASES: { [string]: () -> () } = {
 			check(math.abs(seen[each.mut] / tries * 100 - each.chance) < 0.1, each.mut)
 		end
 		local profile = Rules.newProfile()
-		for _ = 1, 7 do
+		for _ = 1, 8 do
 			Rules.addClone(profile, "Brawler", "Normal")
 		end
 		profile.coins = 1e6
 		local got = check(Rules.buyEgg(profile, 0, 0))
-		check(got.out == "Normal Brawler" and #profile.clones == 7)
-		check(Rules.count(profile, "army") == 4 and Rules.count(profile, "work") == 3)
+		check(got.out == "Normal Brawler" and #profile.clones == 8)
+		check(Rules.count(profile, "army") == 5 and Rules.count(profile, "work") == 3)
 		for _ = 1, 9 do
 			check(Rules.buyEgg(profile, 0, 0))
 		end
 		local before = profile.coins
 		got = check(Rules.buyEgg(profile, 0, 0)) -- full of clones just as good
-		check(not got.out and got.coins > 0 and profile.coins < before and #profile.clones == 7)
+		check(not got.out and got.coins > 0 and profile.coins < before and #profile.clones == 8)
 		for _, clone in profile.clones do
 			check(clone.mut == "Slimy")
 		end
-		check(Rules.count(profile, "army") == 4)
+		check(Rules.count(profile, "army") == 5)
 	end,
 	["the shop hub is the only safe place, and no hit on a player is too hard"] = function()
 		check(Rules.inTown(Config.Town.x, Config.Town.z + 50))

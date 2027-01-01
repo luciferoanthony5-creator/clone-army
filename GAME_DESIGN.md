@@ -4,7 +4,7 @@
 
 ## The loop (one to three minutes)
 
-1. **Clone.** Press E at the machine. Your copies wear the class that fights the way they do. The starting coins buy exactly three.
+1. **Clone.** Press E at the machine. Your copies wear the class that fights the way they do. The starting coins buy exactly two, and the first camp takes both.
 2. **March.** Walk to a camp. Its sign shows what is frozen inside before you fight.
 3. **Smash.** Fight beside your clones. Orders: follow, charge, retreat.
    - **Charge** is the only order in which clones fight: guards, and the player you are fighting.
@@ -13,8 +13,8 @@
 4. **Carry.** Grab the frozen pod. You are slow and cannot fight, chasers come, your clones cover you.
 5. **Grow.** At home the pod opens and that clone joins you. Spend coins, try a harder camp.
 
-**The first minutes, one thing at a time** (owner, 2026-12-28): clone three times; put a clone to work, because
-workers earn the coins; beat a camp and take its cage home; quest: beat 3 camps; its reward buys an egg, and the
+**The first minutes, one thing at a time** (owner, 2026-12-28 and 2027-01-01): clone twice; beat a camp with both and take its cage
+home; put the third clone, from the cage, to work, because workers earn the coins; quest: beat 3 camps; its reward buys an egg, and the
 arrow leads to it.
 
 **Starting strength** (owner, 2026-12-28): a new player is weak, 5 damage a hit and 100 health, and reaches 14 and
@@ -32,7 +32,7 @@ ones are as before. Saves from before keep their strength.
 | 2 Log Fort | Giant Strength in the shop | hits 3, workers 1, health 4, army 1, clones 1 |
 | 3 Rock Towers | War Hammer in the shop, Tank clones | workers 2, army 2, clones 2, hits 5, health 5 |
 | 4 Troll Tents | Magic Staff in the shop | workers 3, army 4, clones 3, hits 7, health 7 |
-| 5 Beast Crater | Black Sun | workers 4, army 5, clones 5, hits 9, health 9 |
+| 5 Beast Crater | Black Sun | workers 4, army 6, clones 5, hits 9, health 9 |
 
 - Every level gives something; a weapon and the clones that fight like it come together.
 - After the first egg the ribbon names one next step at a time (`Rules.nextStep`): an upgrade, or the camp. After
@@ -40,6 +40,35 @@ ones are as before. Saves from before keep their strength.
 - The Path window (J) shows all of it as stepping stones.
 - The Wizard moved from level 3 to level 4. Saves that had it keep it (`Rules.keepClasses`).
 - How long it all takes: `progression.xlsx`, made by `scripts/pace.py` from the real rules.
+
+## How hard it is (owner, 2027-01-01)
+
+What the owner set:
+- **The first camp cannot be beaten without the tutorial clones.** A player starts with coins for 2 and has room for 5 fighters.
+- **Each next level takes better gear**, not one upgrade for one fight, but always rising.
+- **Old Kaboom in the crater is the last fight**, just impossible without the largest army. A few other players can stand in for it.
+- **A boat costs money, a new one for each crossing.** A player alone can swim over; clones only come by boat.
+
+How it works (Claude's decisions, not yet judged by the owner):
+- **Guards win back health during a fight** (`heal` in `Config.Camps`). Whoever hits too weakly never gets one down, however well they
+  dodge. Players who fight together share it, and against one player without any clone it is 2.5 times as fast
+  (`Config.AloneHeal`), so that no skill makes up for an army. The game says so: "They heal too fast for you alone! Bring your clones".
+- **A boss heals less the more stand against it** (`Config.BossHeal`): numbers count, not only strength. A friend counts as 6 clones, so
+  4 players without clones can do it.
+- **King Gloop (45%) and Bonejaw (75%) are steps on the way**: weaker, with Lava cages. Only Old Kaboom finishes level 5 and has Galaxy cages.
+- A boat is 200 coins each way; a level 4 camp pays 1,360. Clones without a boat wait at the shore. Those left across the sea are back home
+  after 30 seconds, also on Retreat.
+- Nobody can lock themselves out: before the first camp, no upgrade can be bought with the clones' coins, and a save without them gets them.
+
+`scripts/fights.luau` plays every match-up many times with the real fight code. On 2027-01-01, share of fights won:
+
+| Level | Too weak | As the path wants it |
+| --- | --- | --- |
+| 1 | alone 0%, also for an expert who is never hit | 2 clones 100% |
+| 2 | 5 clones without upgrades 0% | 6 clones 90% |
+| 3 | gear of level 2: 0% | 8 clones 100% |
+| 4 | gear of level 3: 7% | 12 clones 100% |
+| 5, the crater | 15 of the best clones 20%, 15 usual ones 0%; alone with everything 0% | 18 clones 50%, better trained 80%, all Lava 100%; 4 players without clones 100% |
 
 ## The five classes
 
@@ -191,10 +220,10 @@ as fighters, archers and tanks, all as tough as the tanks beside the other bosse
 **Travel time** (owner: 2 to 3 minutes from home to the far end without stopping): the farthest boss is
 2:16 from the nearest home and 2:49 from the farthest, boat included. `scripts/layout.py` prints this.
 
-**Boats** are free at every dock. The player steers; the clones stand on deck and a carried cage comes
+**Boats** are bought at every dock, 200 coins for each crossing (see "How hard it is"). The player steers; the clones stand on deck and a carried cage comes
 along. A crossing takes about 15 seconds. The boat keeps off land and docks by itself; a jump beside a dock
-steps onto it. Nobody fights at sea. Chasers stop at the shore and give up. An empty boat is put away
-after a minute. The arrow leads to the dock and then to the best dock on the other side.
+steps onto it. Nobody fights at sea. Chasers stop at the shore and give up. A boat is gone once it has
+landed on the other side; an empty one at sea after a minute. The arrow leads to the dock and then to the best dock on the other side.
 
 Mountains are too steep to climb. Water can be swum, slowly. The border is an invisible wall out in the
 sea. `scripts/layout.py` places everything; `Rules.gapTo` measures the distance to a barrier and

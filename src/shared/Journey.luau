@@ -70,7 +70,7 @@ Journey.Chapters = {
 		unlocks = { { kind = "ult", name = "BlackSun" } },
 		ready = {
 			need("Work", 4),
-			need("Army", 5),
+			need("Army", 6),
 			need("Training", 5),
 			need("Sword", 9),
 			need("Health", 9),

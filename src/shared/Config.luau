@@ -22,7 +22,8 @@ function Config.isTester(player: Player): boolean
 	return Config.isTest() or Config.isNamedTester(player.UserId)
 end
 
-Config.StartCoins = 60 -- exactly three clones
+Config.FirstClones = 2 -- the first camp cannot be beaten without them (owner, 2027-01-01)
+Config.StartCoins = 40 -- exactly those
 
 -- Clone types. Same income for all; type only decides how a clone fights. When a player gets them is in
 -- Journey.luau.
@@ -69,7 +70,9 @@ Config.Mutations = {
 	Galaxy = { mult = 6, color = Color3.fromRGB(165, 90, 255) },
 }
 
--- Camps by level. `pods` lists what the frozen pod can hold; the camp's sign shows which it is
+-- Camps by level. `heal`: health each guard wins back every second of a fight, shared out among the players who
+-- fight there: whoever hits too weakly never gets one down, however well they dodge. That takes clones, better
+-- gear or friends. Balanced with scripts/fights.luau. `pods` lists what the frozen pod can hold; the camp's sign shows which it is
 -- before anyone fights for it, so nothing is a hidden roll.
 -- `folk` says who stands guard there (client/Bodies.luau has their looks).
 Config.Camps = {
@@ -78,8 +81,9 @@ Config.Camps = {
 		folk = "Raider",
 		style = "RaiderTents",
 		guards = 3,
-		hp = 45,
-		damage = 5,
+		hp = 36,
+		damage = 4,
+		heal = 12,
 		clear = 40,
 		kill = 4,
 		pods = { "Normal", "Slimy" },
@@ -89,9 +93,10 @@ Config.Camps = {
 		name = "Log Fort",
 		folk = "Raider",
 		style = "LogFort",
-		guards = 7, -- three fresh clones lose here: upgrades and an egg or two come first
-		hp = 200,
+		guards = 7, -- fresh clones lose here: upgrades and an egg or two come first
+		hp = 170,
 		damage = 12,
+		heal = 18,
 		clear = 120,
 		kill = 8,
 		pods = { "Slimy", "Golden" },
@@ -104,6 +109,7 @@ Config.Camps = {
 		guards = 7,
 		hp = 270,
 		damage = 16,
+		heal = 40,
 		clear = 350,
 		kill = 18,
 		pods = { "Golden", "Frozen" },
@@ -114,8 +120,9 @@ Config.Camps = {
 		folk = "Troll",
 		style = "TrollTents",
 		guards = 9,
-		hp = 450,
+		hp = 480,
 		damage = 21,
+		heal = 85,
 		clear = 1000,
 		kill = 40,
 		pods = { "Frozen", "Lava" },
@@ -128,11 +135,12 @@ Config.Camps = {
 		guards = 8,
 		hp = 500,
 		damage = 24,
+		heal = 110,
 		clear = 4000,
 		kill = 80,
 		pods = { "Galaxy" },
 		kinds = { "Tank" },
-		boss = { hp = 6500, damage = 60, scale = 2.6 },
+		boss = { hp = 20000, damage = 60, heal = 1500, scale = 2.6 },
 	},
 }
 
@@ -143,6 +151,19 @@ Config.BeastPlaces = {
 	["King Gloop"] = "JungleRuin",
 	["Bonejaw"] = "FrozenBowl",
 }
+-- Guards heal this many times as fast against one player without a clone at their side: no skill makes up for an army.
+Config.AloneHeal = 2.5
+-- A boss heals less the more stand against it: not at all with `crowd` fighters, and never less than `least` of it.
+-- So the size of an army matters, not only its strength; a player who helps counts as `friend` clones.
+Config.BossHeal = { crowd = 22, least = 0.2, friend = 6 }
+-- Only this one ends the journey (owner, 2027-01-01). The others are weaker by `share` (health, damage, healing and
+-- the coins for it) and have cages of their own, so the strongest clones are not got before the last fight.
+Config.LastBeast = "Old Kaboom"
+Config.BeastPower = {
+	["Old Kaboom"] = { share = 1 },
+	["King Gloop"] = { share = 0.45, pods = { "Lava" } },
+	["Bonejaw"] = { share = 0.75, pods = { "Lava" } },
+} :: { [string]: { share: number, pods: { string }? } }
 -- Who stands beside a beast, where it is not the usual guards of its level. `like`: all of them are
 -- as tough and hit as hard as this kind, so the fight is not easier than at the other beasts.
 Config.BeastGuards = {
@@ -282,7 +303,7 @@ Config.Upgrades = {
 		price = 90,
 		growth = 2.3,
 		max = 6,
-		values = { 4, 6, 8, 10, 12, 15, 18 },
+		values = { 5, 6, 8, 10, 12, 15, 18 },
 	},
 	Work = {
 		name = "More workers",
@@ -387,6 +408,8 @@ Config.Lands = {
 Config.Bridge = { half = 16, over = 4.3 } -- half its width, and how high it lies over the water
 Config.SwimSpeed = 12 -- so a bridge or a boat is worth the walk
 Config.Dock = 46 -- how far a dock reaches out from the shore
+Config.BoatPrice = 200 -- for one crossing (owner, 2027-01-01: a new one each time)
+Config.Lost = 30 -- seconds until clones that cannot get home over the sea are back there
 Config.Boat = { speed = 48, back = 14, turn = 1.1, wide = 16, long = 38, deck = 2.6, alone = 60 } -- deck: over the water; alone: seconds until an empty one is put away
 
 -- The model of the fist that the Giant's "Big fist" drops from the sky.

@@ -196,6 +196,10 @@ local COMMANDS: { [string]: Command } = {
 		help = "adds coins",
 		run = function(_, session, words)
 			local amount = math.clamp(math.floor(tonumber(words[1]) or 10000), 0, 1e9)
+			if words[1] == "0" then
+				session.profile.coins = 0
+				return "No coins"
+			end
 			session.profile.coins += amount
 			return `+{amount} coins`
 		end,
@@ -252,6 +256,47 @@ local COMMANDS: { [string]: Command } = {
 			game_.dress(player, session) -- the staff may be another one now
 			refreshClones(player, session)
 			return "Upgrades set"
+		end,
+	},
+	ready = {
+		use = "/ready 5",
+		help = "as the path wants you for a camp level; /ready 5 15: with 15 fighters, /ready 5 0: alone",
+		run = function(player, session, words)
+			local level = math.clamp(math.floor(tonumber(words[1]) or 1), 1, #Config.Camps)
+			local profile = session.profile
+			profile.best = level - 1
+			profile.xp = Rules.xpFor(({ 1, 3, 6, 10, 17 })[level])
+			for name in Config.Upgrades :: any do
+				profile.levels[name] = 0
+			end
+			for each = 1, level do
+				for _, need in (Journey.chapter(each) :: Journey.Chapter).ready do
+					profile.levels[need.upgrade] = need.level
+				end
+			end
+			if level > 1 then
+				profile.step, profile.worked, profile.taught = "done", true, true
+				Rules.giveStyle(profile, "Sword")
+			end
+			local most = if level == 1 then Config.FirstClones else Rules.slots(profile, "army")
+			local pods = if level == 1 then { "Normal" } else (Config.Camps :: any)[level - 1].pods
+			local kinds = {}
+			for _, kind in { "Brawler", "Archer", "Tank" } do
+				if Rules.unlocked(profile, kind) then
+					table.insert(kinds, kind)
+				end
+			end
+			profile.clones = {}
+			for index = 1, math.clamp(math.floor(tonumber(words[2]) or most), 0, most) do
+				Rules.addClone(
+					profile,
+					kinds[index % #kinds + 1],
+					pods[(index // #kinds) % #pods + 1]
+				)
+			end
+			game_.dress(player, session)
+			refreshClones(player, session)
+			return `Ready for level {level} with {#profile.clones} fighters`
 		end,
 	},
 	army = {

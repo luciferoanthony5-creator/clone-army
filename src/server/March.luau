@@ -1,12 +1,10 @@
 --!strict
 -- Long marches of clones: home when their player says retreat, and back to the player afterwards.
--- They keep to the roads, passes and bridges. The way is worked out here, beside the game, so that
+-- They keep to the roads, passes and bridges, and wait on a dock where the way goes over the sea. The way is worked out here, beside the game, so that
 -- a first look at the big map never stops the server.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Paths = require(ReplicatedStorage.Shared.Paths)
-local Rules = require(ReplicatedStorage.Shared.Rules)
 local Army = require(script.Parent.Army)
 
 local FAR = 150 -- nearer than this, clones run straight to their player
@@ -53,27 +51,6 @@ function March.back(points: { Vector3 }, at: Vector3): Vector3?
 	return points[math.max(1, best - 1)]
 end
 
--- A clone that steps off a dock on its way over the sea: where it comes ashore on the other side.
--- Its player may be the one with the boat, so it needs none itself.
-function March.over(at: Vector3, way: Vector3): Vector3?
-	if Rules.gapTo(Config.Sea, at.X, at.Z) > -8 then
-		return nil
-	end
-	local docks = Rules.docks()
-	local best, least = nil, 160
-	for index, dock in docks do
-		local far = (dock.at - at).Magnitude
-		if far < least and (way - at):Dot(dock.way) > 0 then
-			best, least = index, far
-		end
-	end
-	if not best then
-		return nil
-	end
-	local other = docks[if best % 2 == 1 then best + 1 else best - 1] -- they stand in pairs
-	return other.at - other.way * 10
-end
-
 local function plan(leader: Army.Leader, squad: { Army.Unit }, places: { Paths.Walled })
 	local gate = leader.gate
 	if not gate then
@@ -98,11 +75,6 @@ local function plan(leader: Army.Leader, squad: { Army.Unit }, places: { Paths.W
 		elseif (here - at).Magnitude > FAR then
 			points = points or wayHome(here, home, places)
 			way = March.back(points :: { Vector3 }, at)
-		end
-		local shore = way and way ~= at and March.over(at, way)
-		if shore then
-			unit.x, unit.z = shore.X + math.random(-5, 5), shore.Z + math.random(-5, 5)
-			way = nil
 		end
 		unit.way = way
 	end

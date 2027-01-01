@@ -40,6 +40,10 @@ Studio that has it open.
                                                 a save that loads as slowly as in the live game: the guards must still show. Never send
                                                 "Ready" by hand in this test, it hides the fault. Set SlowSave to nil afterwards
     node scripts/check.mjs                      format and lint
+    node scripts/st.js lua Edit scripts/fights.luau   who beats which camp: the real fight code, many times over (15 s). Run it after any change to
+                                                health, damage, healing, prices of the path or clones; TUNE in it tries numbers
+    node scripts/steps.js play "wait 4000" "bot scripts/trial.luau 300" stop   the same in real fights in Play
+    node scripts/steps.js play "wait 4000" "bot scripts/sea.luau 150" stop   boats, clones at the shore, the way home (PART = "swim": the swim)
     node scripts/steps.js "bot scripts/looks.luau"   measures whether every class shows right on the avatar, in Play mode (15 s); block.luau does the block
     node scripts/steps.js "bot scripts/energy.luau 40"   checks energy, the double jump and mastery (start it in a fresh game)
     node scripts/steps.js "bot scripts/climb.luau 85"   tries to get over the mountains with the double jump and a dash (75 s)

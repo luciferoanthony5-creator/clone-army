@@ -13,6 +13,10 @@ local ok, answer = pcall(function()
 	for index, home in Config.Homes do
 		local camps = {}
 		for _, place in Config.Places do
+			if not Rules.counts(place.beast) then
+				camps[place.beast] = { math.sqrt((home.x - place.x) ^ 2 + (home.z - place.z) ^ 2) * 1.15 }
+				continue
+			end
 			camps[place.level] = camps[place.level] or {}
 			table.insert(camps[place.level], math.sqrt((home.x - place.x) ^ 2 + (home.z - place.z) ^ 2) * 1.15) -- roads bend
 		end
@@ -59,8 +63,8 @@ local ok, answer = pcall(function()
 			end
 		end
 		-- seconds to beat a camp, or nil when it would be lost
-		local function fight(level)
-			local camp = Config.Camps[level]
+		local function fight(level, beast)
+			local camp, share = Config.Camps[level], if beast then Config.BeastPower[beast].share else 1
 			local hp, damage = 0, 0
 			for _, clone in profile.clones do
 				if clone.job == "army" then
@@ -76,7 +80,11 @@ local ok, answer = pcall(function()
 				theirs += camp.boss.hp
 				hurt += camp.boss.damage * 2.5 -- its big moves
 			end
-			local seconds = theirs / damage
+			-- what they win back: those that are being hit at the same time (compare with scripts/fights.luau)
+			local heal = camp.heal * math.min(camp.guards * 0.5, 3.5) + (if camp.boss then camp.boss.heal * Rules.bossHeal(Rules.count(profile, "army"), 1) else 0)
+			theirs *= share hurt *= share heal *= share
+			if damage <= heal * 1.02 then return nil end
+			local seconds = theirs / (damage - heal)
 			-- they fall one by one, so on average half of them still hit back
 			local lost = hurt * seconds * 0.55
 			if lost > (hp + Rules.health(profile) * 0.7) * 0.8 then return nil end
@@ -157,14 +165,13 @@ local ok, answer = pcall(function()
 
 		pass(25) -- finding out how to move and where the machine is
 		unlocks(0)
-		for _ = 1, 3 do
+		for _ = 1, Config.FirstClones do
 			Rules.buyClone(profile, "Brawler")
 			pass(2)
 		end
 		got("Clone", "Brawler", 20)
 		got("Mutation", "Normal")
 		sort()
-		pass(15) -- the army window for the first time
 		local turn, lost, done = 0, 0, false
 		local early = {} -- by level: seconds in which the path says "go" and the fight would be lost
 		while now < HOURS * 3600 and not done do
@@ -179,7 +186,13 @@ local ok, answer = pcall(function()
 			local level = nil
 			for try = math.min(profile.best + 1, #Config.Camps), 1, -1 do
 				-- someone who keeps to the path first buys what it names
-				if (try <= profile.best or not Journey.missing(profile.levels, try)) and fight(try) then level = try break end
+				if (try <= profile.best or not Journey.missing(profile.levels, try)) and (not Rules.overSea(try) or profile.coins >= Config.BoatPrice) and fight(try) then level = try break end
+			end
+			local beast = nil
+			if profile.best >= 4 and level ~= 5 then
+				for _, name in { "Bonejaw", "King Gloop" } do
+					if fight(5, name) and (name == "King Gloop" or profile.coins >= Config.BoatPrice) then level, beast = 5, name break end
+				end
 			end
 			if not level then
 				pass(10)
@@ -194,14 +207,16 @@ local ok, answer = pcall(function()
 				early[next_] = now - early[next_]
 			end
 			turn += 1
-			local list = camps[level]
+			local list = camps[beast or level]
 			local far = list[(turn - 1) % math.min(#list, 3) + 1]
 			pass(far / Config.RunSpeed * Spare)
-			pass((fight(level) :: number) * Spare)
+			local boats = if Rules.overSea(level) and beast ~= "King Gloop" then 2 else 0
+			profile.coins -= boats * Config.BoatPrice -- there and back; the camp pays before the way back
+			pass((fight(level, beast) :: number) * Spare)
 			local camp = Config.Camps[level]
-			profile.coins += camp.clear + camp.guards * camp.kill + (if camp.boss then camp.kill * 10 else 0)
+			profile.coins += camp.clear * (if beast then Config.BeastPower[beast].share else 1) + camp.guards * camp.kill + (if camp.boss then camp.kill * 10 else 0)
 			runs[level] = (runs[level] or 0) + 1
-			if level > profile.best then
+			if beast then got("Boss", beast) elseif level > profile.best then
 				profile.best = level
 				got("Camp", camp.name)
 				unlocks(level)
@@ -210,8 +225,11 @@ local ok, answer = pcall(function()
 			if profile.step == "egg" then got("Quest", "First quest") end
 			pass(far / Config.CarryFree * Spare + 2)
 			profile.pods += 1
-			addClone(camp.kinds[random:NextInteger(1, #camp.kinds)], camp.pods[random:NextInteger(1, #camp.pods)])
-			if Rules.startQuest(profile) then got("Quest", "First cage home") end
+			addClone(camp.kinds[random:NextInteger(1, #camp.kinds)], if beast then "Lava" else camp.pods[random:NextInteger(1, #camp.pods)])
+			if Rules.startQuest(profile) then
+				got("Quest", "First cage home")
+				pass(15) -- the army window for the first time: the third clone goes to work
+			end
 			done = true
 			for name, upgrade in Config.Upgrades do
 				if profile.levels[name] < upgrade.max then done = false end
@@ -292,6 +310,7 @@ local ok, answer = pcall(function()
 	end
 	about["Egg|First mystery egg"] = { "a random special clone", `{Config.Egg.price} coins; the quest pays the first` }
 	about["Quest|First quest"] = { `{Config.Quest.reward} coins, for the egg`, `beat {Config.Quest.camps} camps` }
+	for name, power in Config.BeastPower do about["Boss|" .. name] = { if power.pods then "a Lava cage and coins" else "", `a boss with {math.round(power.share * 100)}% of the crater's strength` } end
 	local chapters = {}
 	for _, chapter in Journey.Chapters do
 		local needs = {}
@@ -308,7 +327,7 @@ local ok, answer = pcall(function()
 		end
 	end
 	for _, name in Config.Beasts do
-		table.insert(extra, { kind = "Boss", name = name, gives = "a Galaxy cage and the crater's coins", how = "one of the level 5 places", level = 4 })
+		if not times["Boss|" .. name] and name ~= Config.LastBeast then table.insert(extra, { kind = "Boss", name = name, gives = "a Galaxy cage and the crater's coins", how = "one of the level 5 places", level = 4 }) end
 	end
 	return game:GetService("HttpService"):JSONEncode({ weapons = weapons, fists = fists, extra = extra, items = out, camps = homes[1], runs = all[1], early = soon, about = about, chapters = chapters })
 end)

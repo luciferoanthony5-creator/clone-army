@@ -1,5 +1,5 @@
--- The way of a new player: clone, put one to work, the quest, the egg. Then the orders: retreat
--- marches home, follow comes back, also from an island. In Play mode (about 100 s, the orders alone 70 s):
+-- The way of a new player: clone, the first camp, put one to work, the quest, the egg. Then the orders: retreat
+-- marches home, follow comes back. The sea has its own test: scripts/sea.luau. In Play mode (about 100 s, the orders alone 70 s):
 --   node scripts/steps.js play "wait 4000" "bot scripts/start.luau 170" stop
 local PART = "all" -- or "path" or "orders" alone
 local player = game.Players.LocalPlayer
@@ -37,12 +37,15 @@ task.spawn(function()
 		if PART ~= "orders" then
 			test("reset") task.wait(1)
 			check("starts at the machine", function() return state.goal == "machine", state.goalText end)
-			for _ = 1, 3 do act:FireServer("Clone", "Brawler") task.wait(0.5) end
-			check("then work", function() return state.goal == "work" and state.hint ~= nil, state.goalText end)
+			act:FireServer("Upgrade", "Sword") task.wait(0.4)
+			check("no upgrade before the clones", function() return state.coins == 40 and state.levels.Sword == 0, state.coins end)
+			for _ = 1, 2 do act:FireServer("Clone", "Brawler") task.wait(0.5) end
+			check("then the camp, with both", function() return state.goal == "camp" and #state.clones == 2 and state.coins == 0, state.goalText end)
+			test("cage normal brawler") test("quest")
+			check("a third one: then work", function() return state.goal == "work" and state.hint ~= nil, state.goalText end)
 			act:FireServer("Job", state.hint, "work")
 			check("a worker earns", function() return state.income >= 1, state.income end)
-			check("then the camp", function() return state.goal == "camp", state.goalText end)
-			test("quest") check("the quest", function() return string.find(state.goalText, "beat 3") ~= nil, state.goalText end)
+			check("the quest", function() return string.find(state.goalText, "beat 3") ~= nil, state.goalText end)
 			test("coins 100") check("then the first weapon", function() return state.goal == "shop", state.goalText end)
 			act:FireServer("BuyStyle", "Sword") check("bought, and the quest goes on", function() return state.classes.Sword and state.goal == "none", state.goalText end)
 			for round = 1, 3 do
@@ -80,20 +83,6 @@ task.spawn(function()
 		act:FireServer("Order", "follow") task.wait(3)
 		check("follow: they march back", function() local most = far(spot()) return most > 150 and most < out - 60, most end)
 		check("follow: all are here again", function() local most = far(spot()) return most < 40, `{most} away, {math.floor(os.clock() - went)} s` end, 45)
-		test("boss kaboom") task.wait(3)
-		act:FireServer("Order", "retreat")
-		local sea = require(game.ReplicatedStorage.Shared.Config).Sea
-		local gapTo = require(game.ReplicatedStorage.Shared.Rules).sideOf
-		local side = gapTo(sea, spot().X, spot().Z) > 0
-		local function on(want) -- how many clones are on that side of the sea
-			local n, all = 0, 0
-			for id in mine do all += 1 if (gapTo(sea, at[id].X, at[id].Z) > 0) == want then n += 1 end end
-			return n == all and all > 0, `{n} of {all}`
-		end
-		went = os.clock()
-		check("retreat over the sea", function() local good, n = on(not side) return good, `{n}, {math.floor(os.clock() - went)} s` end, 45)
-		act:FireServer("Order", "follow") went = os.clock()
-		check("and back over it", function() local good, n = on(side) return good, `{n}, {math.floor(os.clock() - went)} s` end, 45)
 	end)
 	if not ok then note("ERROR " .. tostring(why)) end
 	note(`{passed} passed, {failed} failed`) note("end")

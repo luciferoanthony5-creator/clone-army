@@ -30,6 +30,9 @@ export type Unit = {
 	hp: number,
 	maxHp: number,
 	damage: number,
+	heal: number?, -- a guard: health it gets back each second of a fight
+	hurtFrom: number?, -- a guard: since when, and when last, it is being hit
+	hurtAt: number?,
 	range: number,
 	rate: number,
 	speed: number,
@@ -41,6 +44,9 @@ export type Unit = {
 	working: boolean,
 	way: Vector3?, -- the next point of a long march (see March)
 	aboard: boolean?, -- on the deck of its owner's boat
+	dryX: number?, -- a clone: where it last stood on land, since nobody walks through the sea
+	dryZ: number?,
+	lost: number?, -- seconds it has been cut off from home and from its player by the sea
 	turn: number?, -- the way the owner's home faces, for workers
 	target: Unit?,
 	camp: any,
@@ -70,6 +76,7 @@ export type Leader = {
 	rival: Player?, -- the player they fight with
 	rivalUntil: number?,
 	boat: CFrame?, -- the deck they are on; no fighting there
+	deck: CFrame?, -- of their boat, also while they are not on it
 	up: number, -- how high the feet are over the ground
 	peak: number, -- the highest of the jump they are in, or just came down from
 	peakAt: number,
@@ -91,6 +98,10 @@ Army.onBeastTurn = function(_unit: Unit, _x: number, _z: number): boolean
 	return false
 end
 Army.onDamage = function(_unit: Unit, _by: Player?) end
+-- A clone that the sea keeps from its player and from home has waited long enough.
+Army.onLost = function(_unit: Unit) end
+-- A guard wins back more than is done to it: these players hit it, with clones of theirs or without.
+Army.onTooStrong = function(_player: Player, _unit: Unit) end
 -- A boss loses a part of its bar.
 Army.onBroken = function(_unit: Unit, _left: number) end
 
@@ -217,6 +228,14 @@ function Army.hurt(unit: Unit, damage: number, by: Player?)
 		return
 	end
 	unit.hp -= damage
+	if by and unit.camp then
+		local now = os.clock()
+		unit.camp.hitAt[by] = now
+		if now - (unit.hurtAt or 0) > 4 then
+			unit.hurtFrom = now
+		end
+		unit.hurtAt = now
+	end
 	Army.onDamage(unit, by)
 	if unit.boss and unit.hp > 0 then
 		local parts = Powers.Broken.parts
@@ -349,7 +368,7 @@ local function stepDeck(boat: CFrame, squad: { Unit })
 	end)
 	for index, unit in squad do
 		local spot = boat * Rules.deckSpot(index)
-		unit.aboard, unit.target = true, nil
+		unit.aboard, unit.target, unit.dryX, unit.lost = true, nil, nil, nil
 		unit.x, unit.z = spot.X, spot.Z
 	end
 end
@@ -390,6 +409,28 @@ local function stepSquad(
 			)
 		end
 		stepDeck(leader.boat, crew)
+		squad = rest
+	else -- they get off with their player, and stay on deck while that one swims or is gone
+		local off = leader.alive and Rules.dry(leader.x, leader.z)
+		local crew, rest = {}, {}
+		for _, unit in squad do
+			local near = off and distance(unit.x, unit.z, leader.x, leader.z) < 110
+			if unit.aboard and not near then
+				if leader.deck then
+					table.insert(crew, unit)
+				else -- the boat is gone
+					unit.lost = math.huge
+				end
+			else
+				if unit.aboard then -- onto the dock, where their player stands
+					unit.dryX, unit.dryZ = leader.x, leader.z
+				end
+				table.insert(rest, unit)
+			end
+		end
+		if leader.deck then
+			stepDeck(leader.deck, crew)
+		end
 		squad = rest
 	end
 	if leader.order == "retreat" and leader.gate then
@@ -461,8 +502,79 @@ local function stepSquad(
 	spread(squad, 2.8)
 end
 
+-- Clones cross the sea only on a boat (owner, 2027-01-01). Without one they wait at the shore. Those who are cut
+-- off on the other side, from home and from their player, are back home after a while.
+local function stepShore(leader: Leader, unit: Unit, dt: number)
+	if unit.aboard and unit.lost ~= math.huge then
+		return
+	end
+	if Rules.dry(unit.x, unit.z) then
+		unit.dryX, unit.dryZ = unit.x, unit.z
+	elseif unit.dryX then
+		unit.x, unit.z = unit.dryX, unit.dryZ :: number
+	end
+	local land = Rules.landOf(unit.x, unit.z)
+	local cut = (land ~= 0 or not unit.dryX)
+		and not leader.boat
+		and (leader.order == "retreat" or not unit.dryX or Rules.landOf(leader.x, leader.z) ~= land)
+	unit.lost = if unit.lost == math.huge
+		then unit.lost
+		elseif cut then (unit.lost or 0) + dt
+		else nil
+	if unit.lost and unit.lost > Config.Lost then
+		Army.onLost(unit)
+	end
+end
+
+-- How many players have hit a guard of this camp just now.
+local function fightersAt(camp: any, now: number): number
+	local n = 0
+	for _, at in camp.hitAt do
+		if now - at < 6 then
+			n += 1
+		end
+	end
+	return math.max(n, 1)
+end
+
+-- The share of its healing a guard has left: see Config.Camps and Config.BossHeal.
+local function healing(unit: Unit, clones: { Unit }, now: number): number
+	local players, near = fightersAt(unit.camp, now), 0
+	for _, clone in clones do
+		if
+			not clone.dead
+			and distance(clone.x, clone.z, unit.camp.x, unit.camp.z) < Config.CampLeash
+		then
+			near += 1
+		end
+	end
+	if not unit.boss then
+		return if players == 1 and near == 0 then Config.AloneHeal else 1 / players
+	end
+	return Rules.bossHeal(near, players)
+end
+
 local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 	unit.cool -= dt
+	-- whoever hits too weakly never gets it down, however well they dodge: that takes clones, gear or friends
+	if unit.heal and not unit.chase then
+		local now = os.clock()
+		unit.hp = math.min(unit.maxHp, unit.hp + unit.heal * healing(unit, clones, now) * dt)
+		local since = unit.hurtFrom
+		if
+			since
+			and now - (unit.hurtAt or 0) < 1
+			and now - since > 8
+			and unit.hp > unit.maxHp * 0.6
+		then
+			unit.hurtFrom = now -- once more after the same time
+			for player, at in unit.camp.hitAt do
+				if now - at < 2 then
+					Army.onTooStrong(player, unit)
+				end
+			end
+		end
+	end
 	local slide = unit.slide
 	if slide then
 		local share = math.clamp((os.clock() - slide.from) / (slide.till - slide.from), 0, 1)
@@ -660,6 +772,7 @@ function Army.step(dt: number)
 			stepSquad(leader, squad, guards, clones, dt)
 			for _, unit in squad do -- no clones in the arena: they look on from outside
 				unit.x, unit.z = Rules.outOfArena(unit.x, unit.z)
+				stepShore(leader, unit, dt)
 			end
 		end
 	end

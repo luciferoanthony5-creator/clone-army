@@ -14,7 +14,8 @@ This list is for the version published on 2026-12-31, with the new characters, b
 Best with someone who has never played. Don't help them.
 
 - [ ] Do you know what to do without asking? Where did you stop and wonder?
-- [ ] Clone yourself three times, put a clone to work, and beat a level 1 camp (Raider Tents).
+- [ ] Clone yourself twice and beat a level 1 camp (Raider Tents) with both. Then put the clone from the cage to work.
+- [ ] (New) Try that camp alone first. Is it clear why you cannot win?
 - [ ] Carry the cage home. Is it clear that you are slow and cannot fight while you carry it?
 - [ ] Finish the quest and open an egg.
 - [ ] You start weak: bare fists, weak hits and 100 health. Does it feel fair, too hard or too easy? How often did you die?
@@ -27,7 +28,7 @@ We have not tested on a phone, so this one matters most.
 - [ ] Can you reach and read every button? Does anything overlap?
 - [ ] Walk, fight and turn the camera at the same time.
 - [ ] Beat a camp with your army on Charge. Is it smooth, or does it stutter?
-- [ ] Steer a boat.
+- [ ] Buy and steer a boat.
 - [ ] Does the game get slower, or the phone hot, after ten minutes? Which phone is it?
 
 - [ ] (New) Tap anywhere to attack, rest a finger for a heavy hit. Does it ever hit
@@ -75,6 +76,8 @@ We have not tested on a phone, so this one matters most.
 ## 5. Boats and docks (1 or 2 players, about 10 minutes)
 
 - [ ] Walk onto the dock and the boat. Do you fall through, get stuck, or float above the wood?
+- [ ] (New) A boat costs 200 coins for each crossing. Too much, too little or right?
+- [ ] (New) Swim over alone. Do your clones stay on the shore?
 - [ ] Cross the sea with your clones on board. Does one get left behind or fall off?
 - [ ] One steers, the other rides along and walks about on deck.
 - [ ] Take a cage across the sea.
@@ -86,6 +89,7 @@ Old Kaboom is on his volcano, King Gloop in his jungle, and Bonejaw in the Froze
 
 - [ ] Can you see where a big attack will land, and is there time to get out?
 - [ ] When you die, do you know what hit you?
+- [ ] (New) Old Kaboom should take your full army of 18, or about three friends. Did it? King Gloop and Bonejaw are easier.
 - [ ] Fight a boss together. Does everyone see the same thing?
 - [ ] Old Kaboom has a new body. Do his feet stay on the ground when he walks and turns? Does his neck stay joined to the
   shell when he bites and roars? Do the rocks above the crater fly up when he erupts?
@@ -99,7 +103,7 @@ Old Kaboom is on his volcano, King Gloop in his jungle, and Bonejaw in the Froze
   Magic Staff. Which do you like best? Was one too expensive, or too cheap?
 - [ ] (New) Did you find the shop by yourself, and did the first sword feel like a reward?
 - [ ] Press Path. Is it clear what you get next and what to buy first? Write down when you beat each level: we expect about
-  1, 6, 12, 22 and 42 minutes.
+  1, 9, 15, 32 and 80 minutes.
 - [ ] Walk, run, jump, climb, swim, sail and carry a cage as each class. Does an arm, a leg or a weapon look wrong?
 - [ ] Play with a friend: does each of you see the other's class and attacks?
 - [ ] Try both moves and the finishing move of each. Does one feel weak, or far too strong?

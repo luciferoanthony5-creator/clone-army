@@ -1,5 +1,5 @@
 --!strict
--- Free boats at every dock. The owner steers from the helm (client/Boat moves it), their clones
+-- Boats at every dock, paid for each crossing (owner, 2027-01-01). The owner steers from the helm (client/Boat moves it), their clones
 -- stand on deck and a carried cage comes along. An empty boat is put away after a while.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -14,14 +14,25 @@ local SEA = Config.Sea
 local SIZE = Config.Boat
 local HELM = CFrame.new(0, 2.2, 12.5)
 
-type Boat = { model: Model, deck: BasePart, seat: VehicleSeat, emptyAt: number? }
+type Boat = {
+	model: Model,
+	deck: BasePart,
+	seat: VehicleSeat,
+	emptyAt: number?,
+	from: Rules.Dock,
+	over: number?,
+}
 local boats: { [Player]: Boat } = {}
 
 local Boats = {}
 -- Set by the game: a line for one player.
 Boats.tell = function(_player: Player, _line: string) end
+-- Takes the price from a player; false when they cannot pay.
+Boats.pay = function(_player: Player): boolean
+	return true
+end
 
-local function build(owner: Player, at: CFrame): Boat
+local function build(owner: Player, at: CFrame, from: Rules.Dock): Boat
 	local model = Instance.new("Model")
 	model.Name = "Boat"
 	model:SetAttribute("Owner", owner.UserId)
@@ -97,7 +108,7 @@ local function build(owner: Player, at: CFrame): Boat
 	end)
 	CollectionService:AddTag(model, "Boat")
 	model.Parent = workspace
-	return { model = model, deck = deck, seat = seat, emptyAt = os.clock() }
+	return { model = model, deck = deck, seat = seat, emptyAt = os.clock(), from = from }
 end
 
 -- Someone who leaves the helm beside a dock steps onto it.
@@ -118,6 +129,13 @@ local function ashore(player: Player, boat: Boat)
 				- dock.way * 9
 				+ Vector3.new(0, SEA.water + Config.Bridge.over + 3.2, 0)
 			character:PivotTo(CFrame.lookAlong(spot, -dock.way))
+			if dock ~= boat.from then -- that was the crossing; the way back takes a new one
+				boat.over = os.clock() + 5
+				local steer = boat.seat:FindFirstChildOfClass("ProximityPrompt")
+				if steer then
+					steer:Destroy()
+				end
+			end
 			return
 		end
 	end
@@ -137,6 +155,19 @@ function Boats.take(player: Player, dock: Rules.Dock)
 	if not human or human.Health <= 0 or human.SeatPart then
 		return
 	end
+	local mine = boats[player]
+	if
+		mine
+		and not mine.over
+		and mine.from == dock
+		and ((mine.deck.Position - dock.at) * Vector3.new(1, 0, 1)).Magnitude < 120
+	then -- paid for and still here
+		mine.seat:Sit(human)
+		return
+	end
+	if not Boats.pay(player) then
+		return
+	end
 	Boats.remove(player)
 	local tip = dock.at + dock.way * (Config.Dock + SIZE.long / 2 + 5)
 	local across = dock.way:Cross(Vector3.yAxis)
@@ -154,7 +185,7 @@ function Boats.take(player: Player, dock: Rules.Dock)
 		end
 	end
 	local deckAt = Vector3.new(berth.X, SEA.water + SIZE.deck - 0.5, berth.Z)
-	local boat = build(player, CFrame.lookAlong(deckAt, dock.way))
+	local boat = build(player, CFrame.lookAlong(deckAt, dock.way), dock)
 	boats[player] = boat
 	boat.seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local rider = boat.seat.Occupant
@@ -186,7 +217,8 @@ function Boats.start(ground: Instance)
 	for index, dock in Rules.docks() do
 		local bell = (ground:FindFirstChild("Dock" .. index) :: Instance):FindFirstChild("Bell")
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText, prompt.ObjectText = "Take a boat", "Free boats"
+		prompt.ActionText, prompt.ObjectText =
+			"Buy a boat", `{Config.BoatPrice} coins, one crossing`
 		prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 22, false
 		prompt.Parent = bell
 		prompt.Triggered:Connect(function(player)
@@ -202,7 +234,7 @@ end
 function Boats.step()
 	for player, leader in Army.leaders do
 		local boat = boats[player]
-		leader.boat = nil
+		leader.boat, leader.deck = nil, boat and boat.deck.CFrame
 		if boat and leader.alive then
 			local root = (player.Character :: any):FindFirstChild("HumanoidRootPart") :: BasePart?
 			local at = root and boat.deck.CFrame:PointToObjectSpace(root.Position)
@@ -216,7 +248,9 @@ function Boats.step()
 				leader.boat = boat.deck.CFrame
 			end
 		end
-		if boat then
+		if boat and boat.over and os.clock() > boat.over then
+			Boats.remove(player)
+		elseif boat then
 			if leader.boat then
 				boat.emptyAt = nil
 			else

@@ -103,7 +103,7 @@ task.spawn(function()
 				local d = (each:GetAttribute("At").Position - root.Position).Magnitude
 				local status = each:GetAttribute("State")
 				if (status == "open" and d < 70) then camp, far = each, -1
-				elseif status == "guarded" and each:GetAttribute("Level") == (if state.best < 5 and Journey.missing(state.levels, state.best + 1) then math.max(state.best, 1) else state.goalLevel) and d < far then camp, far = each, d end
+				elseif status == "guarded" and Rules.counts(each:GetAttribute("Beast")) and each:GetAttribute("Level") == (if state.best < 5 and Journey.missing(state.levels, state.best + 1) then math.max(state.best, 1) else state.goalLevel) and d < far then camp, far = each, d end
 			end
 			if camp then
 				if state.coins > 1e5 and inside and #state.clones < 30 then continue end -- rich test player: fill up first

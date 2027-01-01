@@ -252,6 +252,9 @@ function Rules.repair(profile: Profile)
 		end
 		profile.nextId = math.max(profile.nextId, clone.id + 1)
 	end
+	-- the first camp takes clones, so nobody may be left without the coins for them
+	profile.coins =
+		math.max(profile.coins, Rules.lacking(profile) * Rules.clonePrice(profile, "Brawler"))
 end
 
 -- Returns whether it was a known slider and a real number.
@@ -288,6 +291,11 @@ function Rules.freeJob(profile: Profile): string?
 		end
 	end
 	return nil
+end
+
+-- How many of the first clones are still missing, for who has not beaten a camp yet.
+function Rules.lacking(profile: Profile): number
+	return if profile.best > 0 then 0 else math.max(0, Config.FirstClones - #profile.clones)
 end
 
 -- The first three clones cost the base price, so a new player has a squad within seconds.
@@ -347,6 +355,10 @@ function Rules.buyUpgrade(profile: Profile, name: string): (boolean, string?)
 	if not price then
 		return false, "Already the best"
 	end
+	local lacking = Rules.lacking(profile)
+	if lacking > 0 and profile.coins - price < lacking * Rules.clonePrice(profile, "Brawler") then
+		return false, "Clone yourself first!" -- or nobody could ever beat the first camp
+	end
 	if profile.coins < price then
 		return false, `You need {price} coins`
 	end
@@ -386,8 +398,10 @@ end
 
 -- The clone to put to work, for a player who has never done it: nothing earns coins until then.
 function Rules.shouldWork(profile: Profile): Clone?
-	if profile.worked or Rules.count(profile, "work") > 0 or Rules.count(profile, "army") < 2 then
+	if profile.worked or Rules.count(profile, "work") > 0 then
 		return nil
+	elseif Rules.count(profile, "army") <= Config.FirstClones then
+		return nil -- both are needed for the first camp; its cage brings the one to spare
 	end
 	return weakest(profile, "army")
 end
@@ -420,8 +434,9 @@ end
 
 -- Removing a clone pays back half of a new one, and never leaves the player with none.
 function Rules.sell(profile: Profile, id: number): (number?, string?)
-	if #profile.clones <= 1 then
-		return nil, "Keep at least one clone"
+	if #profile.clones <= (if profile.best > 0 then 1 else Config.FirstClones) then
+		return nil,
+			if profile.best > 0 then "Keep at least one clone" else "You need them for a camp"
 	end
 	for index, clone in profile.clones do
 		if clone.id == id then
@@ -447,6 +462,35 @@ function Rules.income(profile: Profile): number
 		end
 	end
 	return total
+end
+
+export type Foe = { hp: number, damage: number, heal: number }
+-- A guard of a camp level. Types keep their shape: tanks tougher and gentler, archers frailer.
+function Rules.guardStats(level: number, kind: string, beast: string?): Foe
+	local camp = (Config.Camps :: any)[level]
+	local share = if beast then Config.BeastPower[beast].share else 1
+	return {
+		hp = camp.hp * (if kind == "Tank" then 1.5 elseif kind == "Archer" then 0.7 else 1) * share,
+		damage = camp.damage * (if kind == "Tank" then 0.8 else 1) * share,
+		heal = camp.heal * share,
+	}
+end
+
+function Rules.bossStats(beast: string): Foe
+	local boss, share = (Config.Camps :: any)[#Config.Camps].boss, Config.BeastPower[beast].share
+	return { hp = boss.hp * share, damage = boss.damage * share, heal = boss.heal * share }
+end
+
+-- The share of its healing a boss has left against so many clones and players.
+function Rules.bossHeal(clones: number, players: number): number
+	local rule = Config.BossHeal
+	local fighters = clones + rule.friend * math.max(players - 1, 0)
+	return math.max(rule.least, 1 - fighters / rule.crowd)
+end
+
+-- Whether beating it is a step of the journey: of the beasts only the last one is.
+function Rules.counts(beast: string?): boolean
+	return beast == nil or beast == Config.LastBeast
 end
 
 function Rules.cloneStats(profile: Profile, clone: Clone): (number, number)
@@ -905,6 +949,46 @@ function Rules.docks(): { Dock }
 	return docks
 end
 
+-- On the planks of a dock, or the way onto them.
+function Rules.onDock(x: number, z: number): boolean
+	for _, dock in docks do
+		local off = Vector3.new(x - dock.at.X, 0, z - dock.at.Z)
+		local out = off:Dot(dock.way)
+		if out > -12 and out < Config.Dock + 2 then
+			local across = off:Dot(dock.way:Cross(Vector3.yAxis))
+			if math.abs(across) < Config.Bridge.half + 2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Where clones can stand without a boat: everywhere but in the sea.
+function Rules.dry(x: number, z: number): boolean
+	return Rules.gapTo(Config.Sea, x, z) > -8 or Rules.onDock(x, z)
+end
+
+-- Which land a spot belongs to: 0 the one with the homes, 1 the one across the sea, 2 and more an isle.
+function Rules.landOf(x: number, z: number): number
+	for index, isle in Config.Sea.isles or {} do
+		if Rules.loopGap(isle, x, z) < 8 then
+			return index + 1
+		end
+	end
+	return if Rules.sideOf(Config.Sea, x, z) > 0 then 1 else 0
+end
+
+-- Whether the camps of a level that count lie across the sea.
+function Rules.overSea(level: number): boolean
+	for _, place in Config.Places :: any do
+		if place.level == level and Rules.counts(place.beast) then
+			return Rules.sideOf(Config.Sea, place.x, place.z) > 0
+		end
+	end
+	return false
+end
+
 -- How much room a boat has before it touches land, a dock or the border; less than zero: none.
 function Rules.boatRoom(x: number, z: number, angle: number): number
 	local size, least = Config.Boat, math.huge
@@ -994,12 +1078,8 @@ end
 function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
 	if carrying then
 		return "home", "Run home with the cage!"
-	elseif
-		#profile.clones < 3
-		and profile.best == 0
-		and profile.coins >= Rules.clonePrice(profile, "Brawler")
-	then
-		return "machine", `Clone yourself! {#profile.clones}/3`
+	elseif Rules.lacking(profile) > 0 and profile.coins >= Rules.clonePrice(profile, "Brawler") then
+		return "machine", `Clone yourself! {#profile.clones}/{Config.FirstClones}`
 	elseif #profile.clones == 0 then
 		return "machine", "Clone yourself!"
 	end
@@ -1044,6 +1124,19 @@ function Rules.nextStep(profile: Profile): string
 			return `{name} {profile.levels[missing.upgrade]}/{missing.level}, then {Journey.campName(
 				level
 			)}`
+		end
+		local slots, strong = Rules.slots(profile, "army"), 0
+		for _, clone in profile.clones do
+			strong += if clone.job == "army"
+					and multOf(clone) >= Config.Mutations.Frozen.mult
+				then 1
+				else 0
+		end
+		if level == #Config.Camps and strong < slots then -- the last fight takes the best army there is
+			return `Frozen or Lava fighters: {strong}/{slots}, then {Journey.campName(level)}`
+		end
+		if Rules.overSea(level) and profile.coins < Config.BoatPrice then
+			return `Save {Config.BoatPrice} coins for a boat to {Journey.campName(level)}`
 		end
 		return `Beat {Journey.campName(level)}: get {Journey.words(level)}`
 	end

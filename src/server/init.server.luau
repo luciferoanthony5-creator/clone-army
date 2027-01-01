@@ -483,6 +483,35 @@ Army.onKnockedOut = function(unit, by)
 	Camps.knockedOut(unit)
 end
 
+Army.onLost = function(unit)
+	local session = unit.owner and sessions[unit.owner]
+	Army.remove(unit, "swap")
+	if session and unit.cloneId then
+		session.units[unit.cloneId] = nil
+		muster(unit.owner :: Player, session)
+	end
+end
+
+local warned: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+Army.onTooStrong = function(player, unit)
+	local session = sessions[player]
+	if not session or os.clock() - (warned[player] or -math.huge) < 25 then
+		return
+	end
+	warned[player] = os.clock()
+	local helped = false
+	for _, mine in session.units do
+		helped = helped or (not mine.working and Army.distance(mine.x, mine.z, unit.x, unit.z) < 60)
+	end
+	tell(
+		player,
+		"Say",
+		if helped
+			then "They heal too fast! Get better gear, more clones or friends"
+			else "They heal too fast for you alone! Bring your clones"
+	)
+end
+
 Army.onBroken = function(unit, left)
 	fx:FireAllClients("Broken", { id = unit.id, x = unit.x, z = unit.z, left = left })
 end
@@ -523,11 +552,15 @@ end
 Camps.onCleared = function(camp, player)
 	local session = sessions[player]
 	if session then
+		local beast = Camps.beastOf(camp)
 		local coins = (Config.Camps :: any)[camp.level].clear
+			* (if beast then Config.BeastPower[beast].share else 1)
 		session.profile.coins += coins
 		Fight.charge(session.profile, session.fight, Powers.Gain.camp)
-		local first = camp.level > session.profile.best
-		session.profile.best = math.max(session.profile.best, camp.level)
+		local first = camp.level > session.profile.best and Rules.counts(beast)
+		if first then
+			session.profile.best = camp.level
+		end
 		session.dirty = true
 		tell(player, "Cleared", {
 			level = camp.level,
@@ -823,6 +856,22 @@ for name, upgrade in Config.Upgrades :: any do
 end
 Boats.tell = function(player, line)
 	tell(player, "Say", line)
+end
+Boats.pay = function(player)
+	local session = sessions[player]
+	if not session then
+		return false
+	elseif session.profile.coins < Config.BoatPrice then
+		tell(
+			player,
+			"No",
+			`A boat costs {Config.BoatPrice} coins. You can swim, but your clones cannot!`
+		)
+		return false
+	end
+	session.profile.coins -= Config.BoatPrice
+	session.dirty = true
+	return true
 end
 Boats.start(Valley.get():FindFirstChild("Ground") :: Instance)
 Camps.start()

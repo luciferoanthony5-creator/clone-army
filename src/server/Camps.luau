@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Army = require(script.Parent.Army)
 local Valley = require(script.Parent.Valley)
 
@@ -17,6 +18,7 @@ export type Camp = {
 	state: string, -- "guarded" | "open" | "carried" | "dropped" | "empty"
 	guards: number,
 	fighters: { [Player]: boolean },
+	hitAt: { [Player]: number }, -- when each player, or a clone of theirs, last hit a guard: see Army
 	kind: string,
 	mut: string,
 	pod: Model?,
@@ -167,14 +169,15 @@ function Camps.setState(camp: Camp, state: string, seconds: number?)
 	camp.model:SetAttribute("State", state)
 end
 
+function Camps.beastOf(camp: Camp): string?
+	return if camp.beast then Config.Beasts[camp.beast] else nil
+end
+
 local function guard(camp: Camp, x: number, z: number, extra: any?): Army.Unit
 	local info = (Config.Camps :: any)[camp.level]
 	local own = camp.beast and (Config.BeastGuards :: any)[Config.Beasts[camp.beast]]
 	local kind = pick(if own then own.kinds else info.kinds)
-	-- types keep their shape: tanks tougher and gentler, archers frailer
-	local like = if own then own.like else kind
-	local tough = if like == "Tank" then 1.5 elseif like == "Archer" then 0.7 else 1
-	local hard = if like == "Tank" then 0.8 else 1
+	local stats = Rules.guardStats(camp.level, if own then own.like else kind, Camps.beastOf(camp))
 	local fields = {
 		kind = kind,
 		folk = if own then own.folk else info.folk,
@@ -182,8 +185,9 @@ local function guard(camp: Camp, x: number, z: number, extra: any?): Army.Unit
 		camp = camp,
 		x = x,
 		z = z,
-		hp = info.hp * tough,
-		damage = info.damage * hard,
+		hp = stats.hp,
+		damage = stats.damage,
+		heal = stats.heal,
 		speed = Config.GuardSpeed,
 	}
 	for key, value in extra or {} do
@@ -197,15 +201,16 @@ function Camps.fill(camp: Camp)
 	if camp.pod then
 		camp.pod:Destroy()
 	end
-	camp.fighters = {}
+	camp.fighters, camp.hitAt = {}, {}
 	camp.carrier = nil
 	camp.kind = pick(info.kinds)
-	camp.mut = pick(info.pods)
-	camp.pod = makePod(camp)
-	stand(camp)
 	if info.boss then
 		camp.beast = table.find(Config.Beasts, camp.model:GetAttribute("Beast") :: string)
 	end
+	local beast = Camps.beastOf(camp)
+	camp.mut = pick(beast and Config.BeastPower[beast].pods or info.pods)
+	camp.pod = makePod(camp)
+	stand(camp)
 	setSign(camp)
 	camp.guards = 0
 	local own = camp.beast and (Config.BeastGuards :: any)[Config.Beasts[camp.beast]]
@@ -226,15 +231,17 @@ function Camps.fill(camp: Camp)
 		end
 		camp.guards += 1
 	end
-	if info.boss then
+	if beast then
+		local stats = Rules.bossStats(beast)
 		local at = camp.frame * CFrame.new(0, 0, 6)
 		guard(camp, at.X, at.Z, {
 			kind = "Brawler",
 			boss = true,
-			beast = Config.Beasts[camp.beast :: number],
+			beast = beast,
 			scale = info.boss.scale,
-			hp = info.boss.hp,
-			damage = info.boss.damage,
+			hp = stats.hp,
+			damage = stats.damage,
+			heal = stats.heal,
 			rate = 1.6,
 		})
 		camp.guards += 1
@@ -268,6 +275,7 @@ function Camps.start()
 			state = "empty",
 			guards = 0,
 			fighters = {},
+			hitAt = {},
 			kind = "Brawler",
 			mut = "Normal",
 			hitsLeft = 0,

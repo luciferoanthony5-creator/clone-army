@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Journey = require(ReplicatedStorage.Shared.Journey)
 local Powers = require(ReplicatedStorage.Shared.Powers)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Theme = require(script.Parent.Theme)
 
 local PathWindow = {}
@@ -155,6 +156,9 @@ draw = function()
 	card.line.Text = (if won then "Unlocked: " else "Unlocks: ") .. Journey.words(level)
 	card.hint.Text = if won or #chapter.ready == 0
 		then (if won then "Beaten! Weapons are in the shop." else "Bring your clones and charge!")
+		elseif
+			Rules.overSea(level)
+		then `Have these first. A boat costs {Config.BoatPrice} coins each way.`
 		else "Have these first. Buy them at home or in town."
 	local missing = Journey.missing(state.levels, level)
 	local gifts = if won or #chapter.ready == 0 then giftsOf(chapter) else {}

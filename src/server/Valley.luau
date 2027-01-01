@@ -618,7 +618,7 @@ local SIGNS = {
 	["Green Mountains"] = "LEVEL 2\nAutumn Woods",
 	["Mirror Lake"] = "LEVEL 2\nMirror Lake",
 	["Red River"] = "LEVEL 3\nRed Canyon",
-	["The Sea"] = "THE GREAT SEA\nTake a boat!",
+	["The Sea"] = "THE GREAT SEA\nBuy a boat!",
 	["Frozen Wall"] = "LEVEL 4\nFrozen Peaks",
 	["Crater Rim"] = "LEVEL 5\nThe Crater",
 }
