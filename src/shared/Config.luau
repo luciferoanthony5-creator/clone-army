@@ -181,6 +181,53 @@ Config.BeastGuards = {
 		angles = { 48, 72, 96, 120 },
 	},
 }
+-- Raids (see server/Dungeon). A beast listed here waits behind its gate instead of in the open.
+-- prize: the kind of soldier in its crate, for everybody who took part.
+Config.Dungeons =
+	{
+		["King Gloop"] = { hp = 9000, damage = 40, prize = "Lava", coins = 1000, xp = 400 },
+	} :: { [string]: { hp: number, damage: number, prize: string, coins: number, xp: number } }
+Config.Raid = {
+	players = 4,
+	wait = 15, -- seconds at the gate for friends to join
+	key = 3, -- crates of camps from this level on open a gate
+	first = 3, -- so many the first time, later `again`
+	again = 1,
+	near = 30,
+	up = 2, -- so often a player gets up again
+	seconds = 45, -- from the fall of the beast until the place falls in
+	most = 8, -- raids at the same time
+	level = 3, -- its enemies are measured by the guards of this level
+	high = 20,
+	long = 80,
+	wide = 64,
+	boss = 86, -- the last room, both ways
+	gap = 18,
+	out = 70,
+	-- hp and damage: times those of a guard
+	rooms = {
+		{ { kind = "Brawler", folk = "Raider", count = 9, hp = 0.5, damage = 0.5 } },
+		{
+			{ kind = "Tank", folk = "Dark", count = 1, hp = 3, damage = 1.6, scale = 1.5 },
+			{ kind = "Archer", folk = "Dark", count = 3, hp = 1, damage = 0.8 },
+		},
+		{
+			{ kind = "Tank", folk = "Troll", count = 2, hp = 1.6, damage = 1.4, scale = 1.3 },
+			{ kind = "Brawler", folk = "Dark", count = 4, hp = 0.9, damage = 0.8 },
+		},
+	} :: {
+		{
+			{
+				kind: string,
+				folk: string,
+				count: number,
+				hp: number,
+				damage: number,
+				scale: number?,
+			}
+		}
+	},
+}
 Config.BeastRest = 3.5 -- seconds of ordinary biting between big moves
 -- Each beast has its own moves, in turn. shape: "circle" round itself, "fan" before it, "line" it runs
 -- along, "cracks" that run out from it in several lines, "leap" onto someone, "ring" that is safe close to it, "rain" where people stand.

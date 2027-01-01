@@ -12,6 +12,7 @@ local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Army = require(script.Parent.Army)
 local Camps = require(script.Parent.Camps)
+local Dungeon = require(script.Parent.Dungeon)
 local Valley = require(script.Parent.Valley)
 
 local Tester = {}
@@ -37,27 +38,6 @@ local function find(list: { [any]: any }, word: string?): any
 	return nil
 end
 
-local function goTo(player: Player, at: Vector3, face: Vector3)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not character or not root then
-		return
-	end
-	Camps.drop(player)
-	root.Anchored = true -- until the ground there has loaded
-	character:PivotTo(CFrame.lookAlong(at + Vector3.new(0, 6, 0), face))
-	pcall(player.RequestStreamAroundAsync, player, at, 8)
-	task.wait(0.3)
-	root.Anchored = false
-	local leader = Army.leaders[player]
-	for _, unit in Army.units do -- the army comes along
-		if leader and unit.owner == player and not unit.working then
-			unit.x, unit.z = at.X + math.random(-6, 6), at.Z + math.random(-6, 6)
-			unit.target = nil
-		end
-	end
-end
-
 local function nearestCamp(player: Player, test: (Camps.Camp) -> boolean): Camps.Camp?
 	local leader = Army.leaders[player]
 	local best, least = nil, math.huge
@@ -72,7 +52,7 @@ end
 
 local function goCamp(player: Player, camp: Camps.Camp)
 	local outside = camp.frame * CFrame.new(0, 0, Rules.campRadius(camp.level) + 26)
-	goTo(player, outside.Position, outside.LookVector)
+	Dungeon.goTo(player, outside.Position, outside.LookVector)
 end
 
 local function refreshClones(player: Player, session: any)
@@ -400,12 +380,12 @@ local COMMANDS: { [string]: Command } = {
 		run = function(player, session, words)
 			if words[1] == "arena" then
 				local gate = Valley.arenaGate()
-				goTo(player, gate.Position, gate.LookVector)
+				Dungeon.goTo(player, gate.Position, gate.LookVector)
 				return "Arena"
 			end
 			local level = tonumber(words[1])
 			if not level then
-				goTo(
+				Dungeon.goTo(
 					player,
 					(session.homeAt * CFrame.new(0, 0, -6)).Position,
 					-session.homeAt.LookVector
@@ -441,6 +421,32 @@ local COMMANDS: { [string]: Command } = {
 			Camps.refill(camp)
 			goCamp(player, camp)
 			return Config.Beasts[which] .. " is waiting"
+		end,
+	},
+	raid = {
+		use = "/raid",
+		help = "starts King Gloop's raid at once; /raid next: beats the room you are in; /raid gate: to his gate",
+		run = function(player, session, words)
+			local run = Dungeon.of(player)
+			if words[1] == "gate" then
+				local gate = Dungeon.gates[1]
+				Dungeon.goTo(player, gate.at, Vector3.xAxis)
+				session.profile.keys = math.max(session.profile.keys, Config.Raid.first)
+				return "At the gate, with enough crates"
+			elseif words[1] == "next" then
+				for _, unit in table.clone(Army.units) do
+					if run and unit.camp and unit.camp.run == run and not unit.chase then
+						Army.hurt(unit, unit.hp, player)
+					end
+				end
+				return "Room beaten"
+			elseif run then
+				Dungeon.leave(player, true)
+				return "Out again"
+			end
+			return if Dungeon.begin("King Gloop", { player })
+				then "Good luck"
+				else "Every raid is full"
 		end,
 	},
 	clear = {

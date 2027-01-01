@@ -123,6 +123,13 @@ local function goalAt(root: BasePart): Vector3?
 		local at = home and home:GetAttribute("At") :: CFrame?
 		return at and at.Position
 	end
+	if state.goal == "gate" then
+		for _, camp in (map :: any).Camps:GetChildren() do
+			if camp:GetAttribute("State") == "gate" then
+				return (camp:GetAttribute("At") :: CFrame).Position
+			end
+		end
+	end
 	for _, pod in workspace:GetChildren() do -- a pod to grab right here comes first
 		local grab = pod.Name == "FrozenPod"
 			and pod:FindFirstChild("Grab", true) :: ProximityPrompt?
@@ -650,6 +657,29 @@ local FX: { [string]: (any, any?) -> () } = {
 	Dropped = function()
 		Sounds.play("Drop")
 		Hud.say(`Crate dropped! Anybody can take it. {Config.DropSeconds} seconds!`, RED, 4)
+	end,
+	Raid = function(data)
+		Sounds.play(if data.bad then "Drop" else "Grab")
+		Eye.shake(0.4)
+		Hud.banner(data.title, data.text, if data.bad then RED else YELLOW)
+	end,
+	RaidWon = function(data)
+		Sounds.play("Cleared")
+		Units.cheer(player.UserId)
+		Hud.banner(
+			"RAID WON!",
+			string.format(
+				"%d:%02d min  +%d coins",
+				data.seconds // 60,
+				data.seconds % 60,
+				data.coins
+			),
+			YELLOW
+		)
+	end,
+	Key = function(data)
+		Sounds.play("Cleared")
+		Hud.banner("CRATE AT THE GATE!", `You have {data.keys} for raids`, GREEN)
 	end,
 	Trained = function()
 		Sounds.play("Upgraded")

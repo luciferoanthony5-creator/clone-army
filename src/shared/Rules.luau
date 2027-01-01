@@ -38,6 +38,8 @@ export type Profile = {
 	shop: boolean, -- see Rules.keepWeapons
 	xp: number, -- all experience so far; the level follows from it
 	mastery: { [string]: number }, -- blows landed with the weapon of each class
+	keys: number, -- crates brought to a gate
+	raids: { [string]: { wins: number, best: number } }, -- by beast
 }
 
 local Rules = {}
@@ -64,6 +66,8 @@ function Rules.newProfile(): Profile
 		shop = true,
 		xp = 0,
 		mastery = {},
+		keys = 0,
+		raids = {},
 	}
 end
 
@@ -225,6 +229,8 @@ function Rules.repair(profile: Profile)
 		profile.mastery[name] = math.max(0, tonumber(landed) or 0)
 	end
 	profile.taught = profile.taught == true
+	profile.keys = math.max(0, math.floor(tonumber(profile.keys) or 0))
+	profile.raids = if type(profile.raids) == "table" then profile.raids else {}
 	if type(profile.did) ~= "table" then
 		profile.did = Rules.newProfile().did
 	end
@@ -997,12 +1003,20 @@ function Rules.onDock(x: number, z: number): boolean
 end
 
 -- Where clones can stand without a boat: everywhere but in the sea.
+-- Raids lie far out beyond the sea: see server/Dungeon.
+function Rules.inRaid(z: number): boolean
+	return math.abs(z) > Config.Deep + 150
+end
+
 function Rules.dry(x: number, z: number): boolean
-	return Rules.gapTo(Config.Sea, x, z) > -8 or Rules.onDock(x, z)
+	return Rules.inRaid(z) or Rules.gapTo(Config.Sea, x, z) > -8 or Rules.onDock(x, z)
 end
 
 -- Which land a spot belongs to: 0 the one with the homes, 1 the one across the sea, 2 and more an isle.
 function Rules.landOf(x: number, z: number): number
+	if Rules.inRaid(z) then
+		return 99
+	end
 	for index, isle in Config.Sea.isles or {} do
 		if Rules.loopGap(isle, x, z) < 8 then
 			return index + 1
@@ -1107,8 +1121,35 @@ end
 -- to ("none" hides it), the words (none hide the card) and the level of the next camp.
 -- The arrow only leads up to the first cage and to the first egg. After that the words name the next
 -- step of the journey, one at a time.
-function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
+-- How many crates a raid costs its starter.
+function Rules.raidPrice(profile: Profile, beast: string): number
+	return if profile.raids[beast] then Config.Raid.again else Config.Raid.first
+end
+
+-- Writes a won raid down; the best time in seconds.
+function Rules.raidWon(profile: Profile, beast: string, seconds: number)
+	local now = profile.raids[beast] or { wins = 0, best = math.huge }
+	profile.raids[beast] = { wins = now.wins + 1, best = math.min(now.best, math.floor(seconds)) }
+end
+
+-- The raid that is next on the way: after the camps whose crates open it, until it is won.
+local function nextRaid(profile: Profile): string?
+	return if profile.best >= Config.Raid.key and not profile.raids["King Gloop"]
+		then "King Gloop"
+		else nil
+end
+
+-- carried: the level of the camp whose crate the player carries.
+function Rules.goal(
+	profile: Profile,
+	carrying: boolean,
+	carried: number?
+): (string, string, number?)
 	if carrying then
+		local raid = nextRaid(profile)
+		if raid and (carried or 0) >= Config.Raid.key and profile.keys < Config.Raid.first then
+			return "gate", `To {raid}'s gate with it! {profile.keys}/{Config.Raid.first}`
+		end
 		return "home", "Run home with the crate!"
 	end
 	local level = math.min(profile.best + 1, #Config.Camps)
@@ -1146,6 +1187,12 @@ function Rules.nextStep(profile: Profile): string
 			return `{name} {profile.levels[missing.upgrade]}/{missing.level}, then {Journey.campName(
 				level
 			)}`
+		end
+		local raid = nextRaid(profile)
+		if raid then
+			return if profile.keys >= Config.Raid.first
+				then `Beat {raid}: start the raid at his gate!`
+				else `Beat {raid}: crates to his gate {profile.keys}/{Config.Raid.first}`
 		end
 		if Rules.overSea(level) and profile.coins < Config.BoatPrice then
 			return `Save {Config.BoatPrice} coins for a boat to {Journey.campName(level)}`

@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Paths = require(ReplicatedStorage.Shared.Paths)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Army = require(script.Parent.Army)
 
 local FAR = 150 -- nearer than this, clones run straight to their player
@@ -53,7 +54,10 @@ end
 
 local function plan(leader: Army.Leader, squad: { Army.Unit }, places: { Paths.Walled })
 	local gate = leader.gate
-	if not gate then
+	if not gate or Rules.inRaid(leader.z) then
+		for _, unit in squad do
+			unit.way = nil
+		end
 		return
 	end
 	local home = flat(gate.Position)

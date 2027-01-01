@@ -665,7 +665,9 @@ local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 		end
 	else
 		walk(unit, unit.postX, unit.postZ, 0.5, dt)
-		unit.hp = math.min(unit.maxHp, unit.hp + unit.maxHp * 0.1 * dt)
+		if not unit.camp.run then -- in a raid they stay as hurt as they are
+			unit.hp = math.min(unit.maxHp, unit.hp + unit.maxHp * 0.1 * dt)
+		end
 	end
 end
 

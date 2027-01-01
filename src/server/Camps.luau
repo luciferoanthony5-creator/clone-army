@@ -28,10 +28,12 @@ export type Camp = {
 	safeUntil: number,
 	beast: number?, -- which of Config.Beasts lives here
 	at: number, -- when the state times out
+	run: any, -- the raid its crate belongs to: see Dungeon
 }
 
 local Camps = {}
 Camps.list = {} :: { Camp }
+Camps.gates = {} :: { [string]: Model } -- places of beasts that wait behind a gate: see Dungeon
 Camps.onCleared = function(_camp: Camp, _player: Player) end
 Camps.onGrabbed = function(_camp: Camp, _player: Player) end
 Camps.onDropped = function(_camp: Camp, _player: Player) end
@@ -267,6 +269,12 @@ function Camps.start()
 	for _, model in (Valley.get():FindFirstChild("Camps") :: Instance):GetChildren() do
 		local at = (model :: Model):GetPivot()
 		model:SetAttribute("At", at) -- clients need it before the parts stream in
+		local behind = model:GetAttribute("Beast") :: string?
+		if behind and Config.Dungeons[behind] then
+			Camps.gates[behind] = model :: Model
+			model:SetAttribute("State", "gate")
+			continue
+		end
 		local camp: Camp = {
 			model = model :: Model,
 			level = model:GetAttribute("Level") :: number,
@@ -285,6 +293,49 @@ function Camps.start()
 		} :: any
 		table.insert(Camps.list, camp)
 		Camps.fill(camp)
+	end
+end
+
+-- A crate without a camp, ready to be grabbed: what a beast in a raid leaves behind.
+function Camps.crate(fields: any): Camp
+	local camp: Camp = {
+		x = fields.frame.X,
+		z = fields.frame.Z,
+		state = "open",
+		guards = 0,
+		hitAt = {},
+		kind = "Brawler",
+		hitsLeft = 0,
+		safeUntil = 0,
+		at = math.huge,
+	} :: any
+	for key, value in fields do
+		(camp :: any)[key] = value
+	end
+	camp.pod = makePod(camp)
+	stand(camp)
+	setPrompt(camp, true)
+	table.insert(Camps.list, camp)
+	return camp
+end
+
+-- Takes such a crate away again.
+function Camps.forget(camp: Camp)
+	if camp.carrier then
+		Camps.drop(camp.carrier)
+	end
+	for _, unit in table.clone(Army.units) do
+		if unit.camp == camp then
+			Army.remove(unit, "left")
+		end
+	end
+	if camp.pod then
+		camp.pod:Destroy()
+		camp.pod = nil
+	end
+	local index = table.find(Camps.list, camp)
+	if index then
+		table.remove(Camps.list, index)
 	end
 end
 
@@ -451,13 +502,13 @@ function Camps.finish(camp: Camp): (string, string)
 end
 
 function Camps.step()
-	for _, camp in Camps.list do
+	for _, camp in table.clone(Camps.list) do
 		if os.clock() >= camp.at then
 			if camp.state == "dropped" then -- slides back to its stand, still up for grabs
 				callOff(camp)
 				camp.dropped = nil
 				stand(camp)
-				Camps.setState(camp, "open", Config.CampReset)
+				Camps.setState(camp, "open", if camp.run then nil else Config.CampReset)
 			elseif camp.state == "open" or camp.state == "empty" then
 				Camps.fill(camp)
 			end

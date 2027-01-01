@@ -17,6 +17,7 @@ local Boats = require(script.Boats)
 local Camps = require(script.Camps)
 local Data = require(script.Data)
 local Dress = require(script.Dress)
+local Dungeon = require(script.Dungeon)
 local Fight = require(script.Fight)
 local Land = require(script.Land)
 local March = require(script.March)
@@ -86,9 +87,14 @@ local function push(player: Player, session: Session)
 	for name in Config.Upgrades :: any do
 		upgrades[name] = Rules.upgradePrice(profile, name) or -1
 	end
-	local carrying = Camps.carriedBy(player) ~= nil
+	local carried = Camps.carriedBy(player)
+	local carrying = carried ~= nil
 	player:SetAttribute("Carrying", carrying or nil) -- the others see full hands
-	local goal, text, level = Rules.goal(profile, carrying)
+	local goal, text, level = Rules.goal(profile, carrying, carried and carried.level)
+	local raid = Dungeon.text(player)
+	if raid then
+		goal, text = "none", raid
+	end
 	local level_, levelPart = Rules.level(profile)
 	state:FireClient(player, {
 		coins = math.floor(profile.coins),
@@ -159,6 +165,10 @@ end
 
 -- Makes the units in the world match the profile: adds missing ones, moves those at home to the benches.
 local function muster(player: Player, session: Session, from: Vector3?)
+	local leader = Army.leaders[player]
+	if Dungeon.of(player) and leader then -- in a raid they get up where their player is
+		from = Vector3.new(leader.x, 0, leader.z)
+	end
 	local wanted = {}
 	for _, clone in session.profile.clones do
 		wanted[clone.id] = true
@@ -508,7 +518,11 @@ Army.onKnockedOut = function(unit, by)
 			own = Fight.landing == by, -- by the player's own hand, not a clone's
 		})
 	end
-	Camps.knockedOut(unit)
+	if unit.camp.run then
+		Dungeon.knockedOut(unit)
+	else
+		Camps.knockedOut(unit)
+	end
 end
 
 Army.onLost = function(unit)
@@ -715,6 +729,7 @@ local function onCharacter(player: Player, character: Model)
 		session.fellInArena = nil
 		spot = Valley.arenaGate() * CFrame.new(0, 4, 0)
 	end
+	spot = Dungeon.spot(player) or spot
 	character:PivotTo(spot)
 	task.spawn(pcall, player.RequestStreamAroundAsync, player, spot.Position, 5) -- what is there loads first
 	wear(player, session, character)
@@ -722,6 +737,7 @@ local function onCharacter(player: Player, character: Model)
 		local at = Army.leaders[player]
 		session.fellInArena = at ~= nil and Rules.inArena(at.x, at.z)
 		Camps.drop(player)
+		Dungeon.fell(player)
 	end)
 end
 
@@ -788,6 +804,7 @@ end
 
 local function leave(player: Player)
 	Camps.drop(player)
+	Dungeon.leave(player)
 	waiting[player] = nil
 	local session = sessions[player]
 	if session then
@@ -922,7 +939,54 @@ Boats.pay = function(player)
 end
 Boats.start(Valley.get():FindFirstChild("Ground") :: Instance)
 Camps.start()
+Dungeon.tell = tell
+Dungeon.profile = function(player)
+	local session = sessions[player]
+	return session and session.profile
+end
+Dungeon.onChange = function(player)
+	local session = sessions[player]
+	if session then
+		session.dirty = true
+	end
+end
+Dungeon.rest = function(player)
+	local session = sessions[player]
+	if session then
+		session.down = {}
+		for _, unit in session.units do
+			unit.hp = unit.maxHp
+		end
+		muster(player, session)
+	end
+end
+Dungeon.onWon = function(player, beast, seconds)
+	local session = sessions[player]
+	if session then
+		local prize = Config.Dungeons[beast]
+		local kinds = {}
+		for kind in Config.Kinds :: any do
+			if Rules.unlocked(session.profile, kind) then
+				table.insert(kinds, kind)
+			end
+		end
+		Rules.raidWon(session.profile, beast, seconds)
+		session.profile.coins += prize.coins
+		session.profile.pods += 1
+		learn(player, session, prize.xp)
+		tell(
+			player,
+			"RaidWon",
+			{ beast = beast, coins = prize.coins, seconds = math.floor(seconds) }
+		)
+		openCage(player, session, kinds[math.random(#kinds)], prize.prize)
+	end
+end
+Dungeon.start()
 local walled = {}
+for _, model in Camps.gates do
+	table.insert(walled, { frame = model:GetPivot(), radius = Rules.campRadius(#Config.Camps) })
+end
 for _, home in freeHomes do
 	local frame = home:GetPivot() * CFrame.Angles(0, math.pi, 0) -- a home's open front is -Z
 	table.insert(walled, { frame = frame, radius = Config.HomeSize / 2 })
@@ -993,6 +1057,7 @@ while true do
 	Boats.step()
 	Army.step(dt)
 	Camps.step()
+	Dungeon.step()
 	second += dt
 	local tick = second >= 1
 	if tick then
@@ -1009,8 +1074,18 @@ while true do
 		Fight.step(player, session.profile, session.fight, dt)
 		local camp = Camps.carriedBy(player)
 		Army.leaders[player].carrying = camp ~= nil
-		if camp and atHome(player, session, 0) then
+		if camp and camp.run then
+			if Dungeon.isOut(player) then
+				Dungeon.won(camp.run)
+			end
+		elseif camp and atHome(player, session, 0) then
 			deliver(player, session, camp)
+		elseif camp and Dungeon.takes(player, camp) then
+			Camps.finish(camp)
+			session.profile.keys += 1
+			session.profile.pods += 1
+			session.dirty = true
+			tell(player, "Key", { keys = session.profile.keys })
 		end
 		for id, at in session.down do
 			if os.clock() >= at then

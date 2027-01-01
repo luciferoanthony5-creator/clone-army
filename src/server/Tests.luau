@@ -442,6 +442,36 @@ local CASES: { [string]: () -> () } = {
 		Rules.keepClasses(low)
 		check(low.classes == nil)
 	end,
+	["a raid costs three crates, then one, and its record is kept"] = function()
+		local profile = Rules.newProfile()
+		profile.best, profile.step, profile.classes.Sword = Config.Raid.key, "done", true
+		check(Rules.goal(profile, true, 1) == "home", "a small crate goes home")
+		check(Rules.goal(profile, true, Config.Raid.key) == "gate")
+		check(Rules.raidPrice(profile, "King Gloop") == 3)
+		Rules.raidWon(profile, "King Gloop", 300.7)
+		Rules.raidWon(profile, "King Gloop", 400)
+		Rules.repair(profile)
+		local record = profile.raids["King Gloop"]
+		check(record.wins == 2 and record.best == 300)
+		check(Rules.raidPrice(profile, "King Gloop") == 1)
+		check(Rules.goal(profile, true, Config.Raid.key) == "home", "the way to it is shown once")
+	end,
+	["raids lie on dry land of their own, where positions can still be sent"] = function()
+		local z = Config.Deep + 350
+		check(Rules.inRaid(z) and Rules.inRaid(-z) and not Rules.inRaid(Config.Deep))
+		check(
+			Rules.dry(0, z)
+				and Rules.landOf(0, z) == Rules.landOf(900, -z)
+				and Rules.landOf(0, z) ~= 0
+		)
+		check(z + Config.Raid.boss < 2700)
+		for _, room in Config.Raid.rooms do
+			check(
+				math.sqrt(Config.Raid.long ^ 2 + Config.Raid.wide ^ 2) / 2 < Config.CampLeash
+					and #room > 0
+			)
+		end
+	end,
 	["the goal walks through the loop"] = function()
 		local profile = Rules.newProfile()
 		local goal, _, level = Rules.goal(profile, false)
