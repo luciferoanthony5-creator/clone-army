@@ -28,7 +28,7 @@ task.spawn(function()
 	local walls = {}
 	for _, home in workspace.Map.Homes:GetChildren() do table.insert(walls, { frame = home:GetAttribute("At") * CFrame.Angles(0, math.pi, 0), radius = Config.HomeSize / 2 }) end
 	for _, camp in workspace.Map.Camps:GetChildren() do table.insert(walls, { frame = camp:GetAttribute("At"), radius = Rules.campRadius(camp:GetAttribute("Level")) }) end
-	local strong, out = "", 0
+	local strong, out, stuck = "", 0, 0
 	while os.clock() - started < LAST do
 		task.wait(0.15)
 		local character = player.Character
@@ -54,7 +54,19 @@ task.spawn(function()
 		local arrow = workspace:FindFirstChild("GuideArrow") -- the way round walls and mountains
 		local function follow() if arrow then human:MoveTo(arrow.Position) end end
 		local quest = string.find(state.goalText, "Quest") ~= nil
-		if root.AssemblyLinearVelocity.Magnitude < 1 and not inside then human.Jump = true end
+		stuck = if root.AssemblyLinearVelocity.Magnitude < 1 and not inside then stuck + 1 else 0
+		if stuck > 0 then human.Jump = true end
+		if stuck > 8 then -- pushing against a post of a camp: round by its open front
+			stuck = 0
+			local best, least = nil, 70
+			for _, each in workspace.Map.Camps:GetChildren() do
+				local d = (each:GetAttribute("At").Position - root.Position).Magnitude
+				if d < least then best, least = each, d end
+			end
+			local out_ = root.CFrame * CFrame.new(if math.random() < 0.5 then 9 else -9, 0, 9)
+			human:MoveTo(out_.Position) task.wait(0.6)
+			if best then human:MoveTo((best:GetAttribute("At") * CFrame.new(0, 0, 20)).Position) task.wait(1.6) end
+		end
 		if state.goal == "machine" and inside then
 			act:FireServer("Clone", "Brawler")
 			task.wait(0.8)

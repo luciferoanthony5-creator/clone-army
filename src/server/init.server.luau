@@ -812,6 +812,10 @@ end)
 for name, upgrade in Config.Upgrades :: any do
 	local goods = town:FindFirstChild("Goods_" .. name)
 	if goods then
+		local title = goods:FindFirstChildWhichIsA("TextLabel", true)
+		if title then
+			title.Text = upgrade.name -- the saved place may still have an older one
+		end
 		addPrompt(goods, "Buy", upgrade.name, function(player, session)
 			buyUpgrade(player, session, name)
 		end)

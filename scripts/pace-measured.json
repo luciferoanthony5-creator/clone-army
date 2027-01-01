@@ -1,11 +1,11 @@
 {
-	"note": "The real run was played by scripts/bot.luau on 2026-12-31: it buys what the path names, hits without special moves and never pauses, so it is quicker than people are.",
+	"note": "The real run was played by scripts/bot.luau on 2027-01-01, with weapons from the shop: it buys what the path names, hits without special moves and never pauses, so it is quicker than people are. It stopped after 8.8 minutes, on the way to Rock Towers.",
 	"times": {
 		"Camp|Raider Tents": 0.3,
 		"Quest|First cage home": 0.6,
-		"Quest|First quest": 2.6,
-		"Egg|First mystery egg": 2.8,
-		"Camp|Log Fort": 5.5,
-		"Camp|Rock Towers": 8.1
+		"Weapon|Long Sword": 1.3,
+		"Quest|First quest": 2.3,
+		"Egg|First mystery egg": 2.4,
+		"Camp|Log Fort": 5.0
 	}
 }
