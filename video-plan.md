@@ -65,7 +65,7 @@ We have and the video does not show: a clone army, blocking, air rows, heavy hit
 
 Points 1 to 7 are live since 2027-01-01, 03:10 UTC.
 
-## Built after that (2026-12-31, night)
+## Built after that (2026-12-31, night, live since 2027-01-01, 04:18 UTC)
 
 - Ground dash with streaks and sand, air dash with ring, lines and a longer glide. All of step 4 (feel of hits), the raised
   fists, and the two small lines for coins and experience at the top.
