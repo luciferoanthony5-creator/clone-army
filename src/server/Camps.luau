@@ -388,7 +388,7 @@ function Camps.grab(camp: Camp, player: Player)
 	weld.Name = "Carry"
 	weld.Part0, weld.Part1 = root, base
 	weld.Parent = base
-	human.WalkSpeed = Config.CarrySpeed
+	human.WalkSpeed = Config.WalkSpeed * Config.CarryPace
 	camp.dropped = nil
 	Camps.setState(camp, "carried")
 	setSign(camp, "EGG STOLEN!")

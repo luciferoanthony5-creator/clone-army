@@ -16,7 +16,7 @@ end)
 task.spawn(function()
 	local state
 	game.ReplicatedStorage.Remotes.State.OnClientEvent:Connect(function(now) state = now end)
-	act:FireServer("Ready")
+	act:FireServer("Ready") act:FireServer("Hand", "fists") -- the hands start empty
 	repeat task.wait() until state
 	for level = state.goalLevel, state.goalLevel do
 		for _, camp in workspace.Map.Camps:GetChildren() do

@@ -4,6 +4,7 @@
 local Storage = game.ReplicatedStorage
 local TUNE = nil -- { [level] = { hp =, damage =, heal =, guards =, boss = {...} } } tries numbers without changing the game
 local TRIES = 12
+local HERO = nil -- instead of Config.Hero
 local ONLY = nil -- a level
 local box = Instance.new("Folder")
 box.Name = "FightLab"
@@ -31,6 +32,18 @@ local ok, answer = pcall(function()
 		end
 	end
 	local Army = require(box.Army) require(box.Beasts) Army.start()
+	HERO = HERO or Config.Hero or 1
+	-- how much of the damage to the enemies is the players' own
+	local own, all, hitting = 0, 0, false
+	local hurt = Army.hurt
+	Army.hurt = function(unit, damage, by)
+		if not unit.owner and not unit.dead then
+			local real = math.min(damage, unit.hp)
+			all += real
+			if hitting then own += real end
+		end
+		return hurt(unit, damage, by)
+	end
 
 	-- clones: { mutation = how many }. evade: the share of blows a player gets out of. moves: what moves add to plain hits.
 	local OX, OZ = -1000, 0 -- on dry land, far from the sea
@@ -104,9 +117,11 @@ local ok, answer = pcall(function()
 				if person.cool <= 0 and away < 14 then
 					person.step = person.step % Powers.Combo.hits + 1
 					person.cool = Rules.comboWait(person.step, Config.Sword.cooldown) + 0.08 -- nobody is perfect
+					hitting = true
 					for _, unit in Army.inFront(player, dx / away, dz / away, Config.Sword.range) do
-						Army.hurt(unit, person.damage * (if person.step == Powers.Combo.hits then Powers.Combo.last else 1), player)
+						Army.hurt(unit, HERO * person.damage * (if person.step == Powers.Combo.hits then Powers.Combo.last else 1), player)
 					end
+					hitting = false
 				end
 			end
 			if living == 0 then return false, clock.now - began, clones end
@@ -124,18 +139,21 @@ local ok, answer = pcall(function()
 	local M = 1.5 -- a weapon's moves
 	-- want: the share of fights that should be won, at least (">") or at most ("<")
 	local ROWS = {
-		{ 1, "alone", "<0.02", { levels = {}, fists = true } },
-		{ 1, "alone, a master at dodging", "<0.02", { levels = {}, fists = true, moves = 1.9, evade = 0.97 } },
-		{ 1, "1 clone", "<0.5", { levels = {}, fists = true, clones = { Normal = 1 } } },
+		{ 1, "alone", ">0.6", { levels = {}, fists = true } },
+		{ 1, "alone, a master at dodging", ">0.9", { levels = {}, fists = true, moves = 1.9, evade = 0.97 } },
+		{ 1, "1 clone", ">0.9", { levels = {}, fists = true, clones = { Normal = 1 } } },
 		{ 1, "the 2 first clones", ">0.9", { levels = {}, fists = true, clones = { Normal = 2 } } },
 		{ 2, "no upgrades, sword, 5 clones", "<0.1", { levels = {}, level = 2, moves = M, clones = { Normal = 3, Slimy = 1, Golden = 1 } } },
-		{ 2, "alone, upgraded", "<0.05", { levels = gear(2), level = 3, moves = M, evade = 0.75 } },
+		{ 2, "alone, an average player", "<0.05", { levels = gear(2), level = 3, moves = M } },
+		{ 2, "alone, good at dodging", "<0.7", { levels = gear(2), level = 3, moves = M, evade = 0.75 } },
 		{ 2, "upgraded, 6 clones", ">0.9", { levels = gear(2), level = 3, moves = M, clones = { Normal = 2, Slimy = 3, Golden = 1 } } },
 		{ 3, "gear of level 2, 6 clones", "<0.1", { levels = gear(2), level = 5, moves = M, kinds = { "Brawler", "Archer" }, clones = { Slimy = 2, Golden = 4 } } },
-		{ 3, "alone, upgraded", "<0.05", { levels = gear(3), level = 6, moves = M, evade = 0.75 } },
+		{ 3, "alone, an average player", "<0.05", { levels = gear(3), level = 6, moves = M } },
+		{ 3, "alone, good at dodging", "<0.7", { levels = gear(3), level = 6, moves = M, evade = 0.75 } },
 		{ 3, "upgraded, 8 clones", ">0.9", { levels = gear(3), level = 6, moves = M, kinds = { "Brawler", "Archer" }, clones = { Slimy = 3, Golden = 5 } } },
 		{ 4, "gear of level 3, 8 clones", "<0.1", { levels = gear(3), level = 9, moves = M, kinds = kinds, clones = { Golden = 3, Frozen = 5 } } },
-		{ 4, "alone, upgraded", "<0.05", { levels = gear(4), level = 10, moves = M, evade = 0.75 } },
+		{ 4, "alone, an average player", "<0.05", { levels = gear(4), level = 10, moves = M } },
+		{ 4, "alone, good at dodging", "<0.7", { levels = gear(4), level = 10, moves = M, evade = 0.75 } },
 		{ 4, "upgraded, 12 clones", ">0.9", { levels = gear(4), level = 10, moves = M, kinds = kinds, clones = { Golden = 6, Frozen = 6 } } },
 		{ 5, "Gloop: gear of level 4, 12 clones", "<0.3", { beast = "King Gloop", levels = gear(4), level = 12, moves = M, kinds = kinds, clones = { Golden = 2, Frozen = 10 } } },
 		{ 3, "what one has by then, 8 clones", ">0.5", { levels = gear(3), level = 6, moves = M, kinds = { "Brawler", "Archer" }, clones = { Normal = 2, Slimy = 3, Golden = 3 } } },
@@ -162,6 +180,7 @@ local ok, answer = pcall(function()
 	for _, row in ROWS do
 		if ONLY and ONLY ~= row[1] then continue end
 		local won, seconds, left = 0, 0, 0
+		own, all = 0, 0
 		for _ = 1, TRIES do
 			local good, took, clones = fight(row[1], row[4])
 			seconds += took
@@ -169,7 +188,7 @@ local ok, answer = pcall(function()
 		end
 		local share, want = won / TRIES, tonumber(row[3]:sub(2))
 		local fine = if row[3]:sub(1, 1) == ">" then share >= want else share <= want
-		table.insert(out, string.format("%s level %d, %-36s won %3.0f%% (want %s), %3.0f s, %.1f clones left", if fine then "ok " else "BAD", row[1], row[2], share * 100, row[3], seconds / TRIES, left / math.max(won, 1)))
+		table.insert(out, string.format("%s level %d, %-36s won %3.0f%% (want %s), %3.0f s, %.1f clones left, players did %.0f%%", if fine then "ok " else "BAD", row[1], row[2], share * 100, row[3], seconds / TRIES, left / math.max(won, 1), own / math.max(all, 1) * 100))
 		task.wait()
 	end
 	table.insert(out, string.format("%.0f s", os.clock() - began))

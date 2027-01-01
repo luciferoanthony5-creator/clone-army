@@ -17,7 +17,7 @@ game.ReplicatedStorage.Remotes.Fx.OnClientEvent:Connect(function(name, data)
 end)
 local controls = player.PlayerScripts:FindFirstChild("PlayerModule")
 if controls then require(controls):GetControls():Disable() end
-act:FireServer("Ready")
+act:FireServer("Ready") act:FireServer("Hand", "fists") -- the hands start empty
 task.spawn(function()
 	repeat task.wait() until state
 	local lastGoal = ""

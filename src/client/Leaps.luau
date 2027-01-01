@@ -281,7 +281,7 @@ function Leaps.fast(way: Vector3)
 	fastAt, fastWay = os.clock(), way
 end
 
-local lastWay, skidAt, stepAt = Vector3.zero, 0, 0
+local stepAt = 0
 local function step(dt: number)
 	local character, human, root = parts()
 	if human and human ~= wired then
@@ -311,22 +311,7 @@ local function step(dt: number)
 	if not grounded then
 		peak = math.max(peak, root.Position.Y)
 	end
-	-- running one way and suddenly another, or not at all: the heels dig in
-	local way, speed = human.MoveDirection, root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
-	local sharp = lastWay.Magnitude > 0.5
-		and speed.Magnitude > 24
-		and (way.Magnitude < 0.1 or way.Unit:Dot(lastWay.Unit) < -0.4)
-	if
-		sharp
-		and grounded
-		and Leaps.free()
-		and os.clock() - skidAt > 0.6
-		and not Body.doing(character)
-	then
-		skidAt = os.clock()
-		pose(character, "Skid", lastWay)
-		Impact.ground(root.Position + lastWay * 2, 2, 6)
-	end
+	local speed = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	-- the open run kicks up a little of the ground
 	if
 		grounded
@@ -337,7 +322,6 @@ local function step(dt: number)
 		stepAt = os.clock()
 		Impact.ground(root.Position - speed.Unit * 1.5, 0.8, 2)
 	end
-	lastWay = lastWay:Lerp(way, math.min(1, dt * 14))
 end
 
 function Leaps.start()

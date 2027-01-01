@@ -1,0 +1,85 @@
+-- The loop of the game, played by a script: town, the first camp alone, its egg to the nest, the first soldier, then
+-- King Gloop's raid with three soldiers, his egg out. In Play mode (about 150 s):
+--   node scripts/steps.js play "wait 5000" "bot scripts/loop.luau 200" stop
+local PART = "all" -- or "camp" or "raid" alone
+local player = game.Players.LocalPlayer
+local remotes = game.ReplicatedStorage.Remotes
+local Wire = require(game.ReplicatedStorage.Shared.Wire)
+local Config = require(game.ReplicatedStorage.Shared.Config)
+local act = remotes.Act
+local log, state, foes, seen, began = {}, nil, {}, {}, os.clock()
+local function note(line) table.insert(log, string.format("%.0fs %s", os.clock() - began, line)) workspace:SetAttribute("BotLog", table.concat(log, "\n")) end
+remotes.State.OnClientEvent:Connect(function(now) state = now end)
+remotes.Units.OnClientEvent:Connect(function(list) for _, u in list do if u.owner == 0 then foes[u.id] = Vector3.new(u.x, 0, u.z) end end end)
+remotes.Gone.OnClientEvent:Connect(function(id) foes[id] = nil end)
+remotes.Move.OnClientEvent:Connect(function(packed) for _, u in Wire.unpack(packed) do if foes[u.id] then foes[u.id] = Vector3.new(u.x, 0, u.z) end end end)
+remotes.Fx.OnClientEvent:Connect(function(name, data)
+	seen[name] = (seen[name] or 0) + 1
+	if name == "Raid" or name == "Opened" or name == "Grabbed" or name == "Dropped" or name == "RaidWon" or name == "Cleared" or name == "No" or name == "Say" then
+		note(name .. " " .. (if type(data) == "table" then game.HttpService:JSONEncode(data) else tostring(data)))
+	end
+end)
+local controls = player.PlayerScripts:FindFirstChild("PlayerModule")
+if controls then require(controls):GetControls():Disable() end
+local function parts() local c = player.Character return c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid") end
+local function flat(v) return v * Vector3.new(1, 0, 1) end
+local last = ""
+local function step() -- one look: walks, fights, steals
+	local root, human = parts()
+	if state.goalText ~= last then last = state.goalText note(`{state.goal}: {last} (health {human and math.floor(human.Health)}, soldiers {#state.clones}, coins {state.coins})`) end
+	if not root or human.Health <= 0 then return end
+	if state.carrying then return root, human end
+	for _, egg in workspace:GetChildren() do
+		local prompt = egg.Name == "StolenEgg" and egg:FindFirstChild("Grab", true)
+		if prompt and prompt.Enabled and (egg:GetPivot().Position - root.Position).Magnitude < 110 then
+			human:MoveTo(egg:GetPivot().Position)
+			if (egg:GetPivot().Position - root.Position).Magnitude < 10 then prompt:InputHoldBegin() task.wait(0.7) prompt:InputHoldEnd() end
+			return
+		end
+	end
+	local best, least = nil, 70
+	for _, at in foes do local d = (at - flat(root.Position)).Magnitude if d < least then best, least = at, d end end
+	if best then
+		human:MoveTo(Vector3.new(best.X, root.Position.Y, best.Z))
+		if least < 9 then act:FireServer("Swing", (best - flat(root.Position)).Unit) end
+		return
+	end
+	return root, human
+end
+act:FireServer("Ready")
+task.spawn(function()
+	local ok, why = pcall(function()
+		repeat task.wait() until state
+		if PART ~= "raid" then
+			act:FireServer("Test", "reset") task.wait(1.5)
+			act:FireServer("Hand", "fists")
+			local root = parts()
+			note(`start: {math.floor((flat(root.Position) - Vector3.new(Config.Town.x, 0, Config.Town.z)).Magnitude)} from the middle of the town, {#state.clones} soldiers, {state.coins} coins`)
+			local till = os.clock() + 120
+			while os.clock() < till and #state.clones == 0 do
+				local free, human = step()
+				local arrow = workspace:FindFirstChild("GuideArrow")
+				if free and arrow then human:MoveTo(arrow.Position) end
+				task.wait(0.12)
+			end
+			task.wait(2)
+			note(if #state.clones == 1 and seen.Opened then `ok the first soldier: level {state.clones[1].level}, hit {state.clones[1].hit}, health {state.clones[1].hp}; next: {state.goal} {state.goalText}` else "FAILED no soldier")
+		end
+		if PART ~= "camp" then
+			act:FireServer("Test", "ready 4") task.wait(1)
+			act:FireServer("Hand", "weapon")
+			act:FireServer("Test", "raid") task.wait(2)
+			local till = os.clock() + 170
+			while os.clock() < till and not seen.RaidWon and (seen.Raid or 0) > 0 do
+				local free, human = step()
+				if free then human:MoveTo(free.Position + Vector3.new(60, 0, if math.abs(free.Position.Z % 50) > 1 then math.sign(math.sign(free.Position.Z) * (Config.Deep + 350) - free.Position.Z) * 8 else 0)) end
+				task.wait(0.12)
+			end
+			task.wait(2.5)
+			note(if seen.RaidWon then `ok raid won, soldiers {#state.clones}` else "FAILED raid: " .. state.goalText)
+		end
+	end)
+	if not ok then note("FAILED " .. tostring(why)) end
+	note("through") workspace:SetAttribute("BotLog", table.concat(log, "\n") .. "\nend")
+end)
+return "started"

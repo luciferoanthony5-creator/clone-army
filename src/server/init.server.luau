@@ -98,7 +98,9 @@ local function push(player: Player, session: Session)
 	local level_, levelPart = Rules.level(profile)
 	state:FireClient(player, {
 		coins = math.floor(profile.coins),
-		hit = Rules.swordDamage(profile) * Powers.plain(profile.style, session.fight.hand).mult, -- a plain hit now
+		hit = Rules.swordDamage(profile)
+			* Powers.plain(profile.style, session.fight.hand).mult
+			* Config.Hero, -- a plain hit now
 		level = level_,
 		levelPart = levelPart,
 		mastery = profile.mastery,
@@ -927,10 +929,9 @@ local function setPace(player: Player)
 	local near = Army.danger(player, Config.Danger)
 	near = near or sessions[player].fight.arena ~= nil -- in the arena they fight, not race
 	local speed
+	speed = if near then Config.WalkSpeed else Config.RunSpeed
 	if Camps.carriedBy(player) then
-		speed = Config.CarrySpeed
-	else
-		speed = if near then Config.WalkSpeed else Config.RunSpeed
+		speed *= Config.CarryPace
 	end
 	local fight = sessions[player].fight
 	if fight.blockAt or os.clock() < fight.brokenUntil then

@@ -120,6 +120,8 @@ local CASES: { [string]: () -> () } = {
 		for _, need in (Journey.chapter(4) :: Journey.Chapter).ready do
 			profile.levels[need.upgrade] = need.level
 		end
+		check(string.find(Rules.nextStep(profile), "King Gloop"), "his raid comes before the sea")
+		Rules.raidWon(profile, "King Gloop", 300)
 		check(string.find(Rules.nextStep(profile), "boat"), Rules.nextStep(profile))
 		profile.coins = Config.BoatPrice
 		check(not string.find(Rules.nextStep(profile), "boat"))
@@ -138,10 +140,12 @@ local CASES: { [string]: () -> () } = {
 		end
 	end,
 	["every camp is tougher than the one before, and only the last beast counts"] = function()
+		-- the last camp is harder through its boss, not its guards
 		local last = { hp = 0, damage = 0, heal = 0 }
-		for level = 1, #Config.Camps do
+		for level = 1, #Config.Camps - 1 do
 			local now = Rules.guardStats(level, "Brawler")
-			check(now.hp > last.hp and now.damage > last.damage and now.heal > last.heal, level)
+			-- the first camp is long and gentle, so that it can be won alone
+			check((level == 2 or now.hp > last.hp) and now.damage > last.damage, level)
 			last = now
 		end
 		local counting = 0

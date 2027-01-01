@@ -486,7 +486,7 @@ local COMMANDS: { [string]: Command } = {
 				session.profile[key] = value
 			end
 			session.profile.volume = volume
-			session.fight.hand = "fists"
+			session.fight.hand = "empty"
 			game_.dress(player, session)
 			session.fight.quick, session.fight.safe = false, false
 			player:SetAttribute("NoWait", nil)

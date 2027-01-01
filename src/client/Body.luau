@@ -750,19 +750,6 @@ local ACTS: { [string]: Act } = {
 			})
 		end,
 	},
-	Skid = { -- a sharp stop: leans back on the heels
-		seconds = 0.28,
-		ease = 0.3,
-		pose = function(_, axis)
-			return with(legs(0.4), {
-				Root = CFrame.new(0, -0.35, 0) * CFrame.fromAxisAngle(axis, -0.4),
-				LeftHip = A(0.8, 0, 0),
-				LeftKnee = A(-0.2, 0, 0),
-				LeftShoulder = A(0.7, 0, -0.5),
-				RightShoulder = A(-0.6, 0, 0.5),
-			})
-		end,
-	},
 	Slide = { -- feet first, under every blade
 		seconds = 0.45,
 		ease = 0.18,

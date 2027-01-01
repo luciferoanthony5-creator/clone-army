@@ -556,7 +556,7 @@ end
 local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 	unit.cool -= dt
 	-- whoever hits too weakly never gets it down, however well they dodge: that takes clones, gear or friends
-	if unit.heal then
+	if unit.heal and unit.heal > 0 then
 		local now = os.clock()
 		unit.hp = math.min(unit.maxHp, unit.hp + unit.heal * healing(unit, clones, now) * dt)
 		local since = unit.hurtFrom

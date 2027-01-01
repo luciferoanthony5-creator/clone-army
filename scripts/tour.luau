@@ -48,6 +48,7 @@ task.spawn(function()
 	-- as a new player: nothing is open yet
 	test("reset") task.wait(0.4)
 	check("reset", function() return state.coins < 1000 and (seen.lastPower or 0) == 0 and state.style == "Sword" and count(state.ults) == 0 end)
+	check("the hands start empty", function() return player:GetAttribute("Hand") == "empty" end)
 	act:FireServer("Style", "Giant") act:FireServer("Hand", "weapon") act:FireServer("PickUlt", "BlackSun") act:FireServer("BuyStyle", "Sword") act:FireServer("Move", 1, Vector3.zAxis) task.wait(0.6)
 	check("locked things stay locked", function() return count(state.classes) == 0 and count(state.ults) == 0 and seen.Move == nil and player:GetAttribute("Hand") == "fists" and #player.Character.Gear:GetChildren() == 0 end)
 	test("coins 1200") check("coins", function() return state.coins >= 1200 end)
@@ -125,8 +126,9 @@ task.spawn(function()
 	test("god")
 	local plain, armoured, walled = blow("Sword"), blow("Tank"), blow("Tank", true)
 	note(string.format("a guard's blow: Swordsman %.1f, Tank %.1f, behind the iron wall %.1f", plain, armoured, walled))
-	local function right(blow, share) -- a level 3 guard hits for 16, a Tank among them for 0.8 of that
-		return math.abs(blow - 16 * share) < 0.15 or math.abs(blow - 12.8 * share) < 0.15
+	local function right(blow, share) -- a level 3 guard, or a Tank among them
+		local hit = require(game.ReplicatedStorage.Shared.Rules).guardStats(3, "Brawler").damage
+		return math.abs(blow - hit * share) < 0.15 or math.abs(blow - hit * 0.8 * share) < 0.15
 	end
 	check("armour", function() return right(plain, 1) and right(armoured, 0.67) and right(walled, 0.67 * 0.25) end)
 	test("god")
