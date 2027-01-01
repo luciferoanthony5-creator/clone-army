@@ -3,6 +3,7 @@
 --!optimize 2
 -- Pure rules: no instances, no services. Everything here is covered by server/Tests.luau.
 local Config = require(script.Parent.Config)
+local Journey = require(script.Parent.Journey)
 local Powers = require(script.Parent.Powers)
 
 export type Clone = { id: number, kind: string, mut: string, job: string }
@@ -16,6 +17,7 @@ export type Profile = {
 	volume: { [string]: number }, -- the Music and Effects sliders, 0 to 1
 	style: string, -- a key of Powers.Styles
 	ult: string, -- the chosen finishing move
+	classes: { [string]: boolean }, -- classes a player had before the journey put them later
 	ults: { [string]: boolean }, -- finishing moves given by testers, or found in the old loot boxes
 	power: number, -- how full the finishing move is, 0 to 100
 	step: string, -- "first" (guided to a cage), "quest", "egg" (guided to an egg), then "done"
@@ -23,6 +25,7 @@ export type Profile = {
 	worked: boolean, -- has put a clone to work once
 	scale: number, -- see Rules.rescale
 	taught: boolean, -- has made a worker a fighter once
+	journey: number, -- see Rules.keepClasses
 }
 
 local Rules = {}
@@ -38,6 +41,7 @@ function Rules.newProfile(): Profile
 		volume = { Music = 1, Effects = 1, Shake = 1 },
 		style = "Sword",
 		ult = "SkyCut",
+		classes = {},
 		ults = {},
 		power = 0,
 		step = "first",
@@ -45,6 +49,7 @@ function Rules.newProfile(): Profile
 		worked = false,
 		taught = false,
 		scale = 2,
+		journey = 1,
 	}
 end
 
@@ -64,6 +69,18 @@ function Rules.rescale(saved: any)
 	end
 end
 
+-- The Wizard used to come after level 3 and now comes after level 4. Whoever had it keeps it.
+-- Must see the save before missing keys are filled in.
+function Rules.keepClasses(saved: any)
+	if saved.journey == 1 then
+		return
+	end
+	saved.journey = 1
+	if (tonumber(saved.best) or 0) >= 3 then
+		saved.classes = { Wizard = true }
+	end
+end
+
 -- Repairs a loaded save: unknown types and mutations fall back, numbers stay in range.
 function Rules.repair(profile: Profile)
 	profile.coins = math.max(0, math.floor(tonumber(profile.coins) or 0))
@@ -79,6 +96,7 @@ function Rules.repair(profile: Profile)
 		end
 	end
 	profile.ults = if type(profile.ults) == "table" then profile.ults else {}
+	profile.classes = if type(profile.classes) == "table" then profile.classes else {}
 	profile.power = math.clamp(tonumber(profile.power) or 0, 0, 100)
 	profile.worked = profile.worked == true or Rules.count(profile, "work") > 0
 	profile.taught = profile.taught == true
@@ -157,7 +175,7 @@ function Rules.clonePrice(profile: Profile, kind: string): number
 end
 
 function Rules.unlocked(profile: Profile, kind: string): boolean
-	return profile.best >= (Config.Kinds :: any)[kind].unlock
+	return profile.best >= (Journey.levelOf("clone", kind) or 0)
 end
 
 function Rules.addClone(profile: Profile, kind: string, mut: string): Clone?
@@ -176,7 +194,7 @@ function Rules.buyClone(profile: Profile, kind: string): (Clone?, string?)
 		return nil, "No such clone"
 	end
 	if not Rules.unlocked(profile, kind) then
-		return nil, `Beat a level {(Config.Kinds :: any)[kind].unlock} camp first`
+		return nil, `Beat a level {Journey.levelOf("clone", kind)} camp first`
 	end
 	local price = Rules.clonePrice(profile, kind)
 	if profile.coins < price then
@@ -337,11 +355,11 @@ function Rules.health(profile: Profile): number
 	return Rules.strengthAt("Health", profile.levels.Health)
 end
 
--- Styles and finishing moves ---------------------------------------------------------
+-- Classes and finishing moves ---------------------------------------------------------
 
 function Rules.hasStyle(profile: Profile, name: any): boolean
-	local style = if type(name) == "string" then Powers.Styles[name] else nil
-	return style ~= nil and profile.best >= style.unlock
+	local level = if type(name) == "string" then Journey.levelOf("class", name) else nil
+	return level ~= nil and (profile.best >= level or profile.classes[name] == true)
 end
 
 function Rules.hasUlt(profile: Profile, name: any): boolean
@@ -349,8 +367,9 @@ function Rules.hasUlt(profile: Profile, name: any): boolean
 	if not ult then
 		return false
 	end
+	local level = Journey.levelOf("ult", name)
 	return profile.ults[name] == true
-		or (ult.unlock ~= nil and profile.best >= ult.unlock)
+		or (level ~= nil and profile.best >= level)
 		or (ult.style ~= nil and Rules.hasStyle(profile, ult.style))
 end
 
@@ -750,7 +769,8 @@ end
 
 -- The single thing to do next, shown on the goal card and by the floor arrow: what the arrow leads
 -- to ("none" hides it), the words (none hide the card) and the level of the next camp.
--- The guide only speaks up to the first cage and for the first egg.
+-- The arrow only leads up to the first cage and to the first egg. After that the words name the next
+-- step of the journey, one at a time.
 function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
 	if carrying then
 		return "home", "Run home with the cage!"
@@ -784,7 +804,38 @@ function Rules.goal(profile: Profile, carrying: boolean): (string, string, numbe
 		end
 		return "none", `Save {Config.Egg.price} coins for an egg`, level
 	end
-	return "none", "", level
+	return "none", Rules.nextStep(profile), level
+end
+
+-- The next step of the journey: the upgrades that make the next camp possible, then the camp, and
+-- after the crater the last things there are to want.
+function Rules.nextStep(profile: Profile): string
+	local level = profile.best + 1
+	if level <= #Config.Camps then
+		local missing = Journey.missing(profile.levels, level)
+		if missing then
+			local name = (Config.Upgrades :: any)[missing.upgrade].name
+			return `{name} {profile.levels[missing.upgrade]}/{missing.level}, then {Journey.campName(
+				level
+			)}`
+		end
+		return `Beat {Journey.campName(level)}: get {Journey.words(level)}`
+	end
+	local slots, galaxy = Rules.slots(profile, "army"), 0
+	for _, clone in profile.clones do
+		if clone.job == "army" and clone.mut == "Galaxy" then
+			galaxy += 1
+		end
+	end
+	if galaxy < slots then
+		return `Galaxy fighters: {galaxy}/{slots}`
+	end
+	local done, all = 0, 0
+	for name, upgrade in Config.Upgrades :: any do
+		done += profile.levels[name]
+		all += upgrade.max
+	end
+	return if done < all then `Every upgrade: {done}/{all}` else ""
 end
 
 return Rules

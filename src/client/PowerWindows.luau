@@ -1,8 +1,9 @@
 --!strict
--- The "Moves" window: a hero card for each fighting style, and a medal for every finishing move.
+-- The "Class" window: a hero card for each player class, and a medal for every finishing move.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Journey = require(ReplicatedStorage.Shared.Journey)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
@@ -108,7 +109,7 @@ local function ring(on: any, radius: number): any
 end
 
 local function makeMoves()
-	moves = Theme.window("Moves", "Moves", Theme.Pair.Red, 680, 460, "StyleSword")
+	moves = Theme.window("Moves", "Your class", Theme.Pair.Red, 760, 460, "StyleSword")
 	local body = moves.body
 	local cards = new("Frame", body, { BackgroundTransparency = 1 })
 	local medals = new("Frame", body, {
@@ -152,19 +153,19 @@ local function makeMoves()
 			edge = ring(card, 24),
 		}
 		Theme.onScreen(function(_, compact)
-			card.Position = UDim2.fromScale((style.order - 0.5) / 3, 0.5)
-			card.Size = UDim2.new(1 / 3, -14, 1, -14)
+			card.Position = UDim2.fromScale((style.order - 0.5) / 5, 0.5)
+			card.Size = UDim2.new(1 / 5, -10, 1, -14)
 			if compact then
-				icon.Position, icon.Size = UDim2.new(0, 34, 0.32, 0), UDim2.fromOffset(46, 46)
+				icon.Position, icon.Size = UDim2.new(0.5, 0, 0, 28), UDim2.fromOffset(42, 42)
 				title.Position, title.Size, title.TextSize =
-					UDim2.fromOffset(58, 0), UDim2.new(1, -62, 0.64, 0), 17
-				strip.Position, strip.Size = UDim2.new(0, 8, 1, -42), UDim2.new(1, -16, 0, 34)
-				line.TextSize = 12
+					UDim2.new(0, 0, 1, -66), UDim2.new(1, 0, 0, 22), 15
+				strip.Position, strip.Size = UDim2.new(0, 6, 1, -42), UDim2.new(1, -12, 0, 36)
+				line.TextSize = 11
 			else
 				icon.Position, icon.Size = UDim2.fromScale(0.5, 0.29), UDim2.fromOffset(88, 88)
 				title.Position, title.Size, title.TextSize =
-					UDim2.new(0, 0, 1, -84), UDim2.new(1, 0, 0, 28), 24
-				strip.Position, strip.Size = UDim2.new(0, 8, 1, -48), UDim2.new(1, -16, 0, 40)
+					UDim2.new(0, 0, 1, -98), UDim2.new(1, 0, 0, 28), 21
+				strip.Position, strip.Size = UDim2.new(0, 8, 1, -64), UDim2.new(1, -16, 0, 56)
 				line.TextSize = 14
 			end
 		end)
@@ -187,16 +188,16 @@ local function makeMoves()
 			{ edge = ring(button, 999), medal = made, lock = lock, note = note, was = "" }
 		Theme.onScreen(function(_, compact)
 			local size = if compact then 52 else 70
-			local x = (ult.order - 0.5) / 4
+			local x = (ult.order - 0.5) / 6
 			local top = if compact then 22 else 34
 			button.Size = UDim2.fromOffset(size, size)
 			button.Position = UDim2.new(x, 0, 0, top + size / 2)
 			lock.Size = UDim2.fromOffset(size * 0.42, size * 0.42)
 			label.Position = UDim2.new(x, 0, 0, top + size + 5)
-			label.Size = UDim2.new(1 / 8, 0, 0, 15)
+			label.Size = UDim2.new(1 / 6, 0, 0, 15)
 			label.TextSize = if compact then 11 else 13
 			note.Position = UDim2.new(x, 0, 0, top + size + (if compact then 19 else 22))
-			note.Size = UDim2.new(1 / 8, 0, 0, 13)
+			note.Size = UDim2.new(1 / 6, 0, 0, 13)
 			note.TextSize = if compact then 10 else 12
 		end)
 	end
@@ -219,7 +220,7 @@ local function drawMoves()
 		card.line.Text = if on
 			then "You use this one"
 			elseif open then style.line
-			else `Beat a level {style.unlock} camp`
+			else `Beat level {Journey.levelOf("class", name)}`
 		Theme.setIcon(card.icon, if open then style.icon else "locked")
 	end
 	for name, card in ultCards do
@@ -239,7 +240,7 @@ local function drawMoves()
 			then "In use"
 			elseif open then ult.rarity
 			elseif ult.style then Powers.Styles[ult.style].name
-			else `Beat level {ult.unlock}`
+			else `Beat level {Journey.levelOf("ult", name)}`
 	end
 end
 

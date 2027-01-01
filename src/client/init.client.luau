@@ -23,6 +23,7 @@ local Hud = require(script.Hud)
 local Impact = require(script.Impact)
 local Leaps = require(script.Leaps)
 local Numbers = require(script.Numbers)
+local PathWindow = require(script.PathWindow)
 local PowerWindows = require(script.PowerWindows)
 local Show = require(script.Show)
 local SoundBoard = require(script.SoundBoard)
@@ -32,6 +33,7 @@ local Tips = require(script.Tips)
 local TestMenu = require(script.TestMenu)
 local Units = require(script.Units)
 local Vfx = require(script.Vfx)
+local Wear = require(script.Wear)
 local Beasts = require(script.Beasts)
 
 local player = Players.LocalPlayer
@@ -54,6 +56,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.KeyCode == Enum.KeyCode.G then
 		PowerWindows.toggleMoves()
+	elseif input.KeyCode == Enum.KeyCode.J then
+		PathWindow.toggle()
 	elseif input.KeyCode == Enum.KeyCode.T and Config.isTester(player) then
 		TestMenu.toggle()
 	elseif input.KeyCode == Enum.KeyCode.B and Config.isTester(player) then
@@ -697,6 +701,7 @@ Beasts.onStep = function(at, weight) -- you feel a boss walk before you see it
 	Units.hop(at, 20, 0.9 * weight)
 end
 Units.start()
+Wear.start()
 Wire.get("State").OnClientEvent:Connect(function(now)
 	local learned = state and state.goal == "work" and now.income > state.income
 	state = now

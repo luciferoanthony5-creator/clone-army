@@ -5,9 +5,9 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 
 | Folder | What is in it |
 | --- | --- |
-| `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Powers` (styles, moves, finishing moves), `Layout` (the map, written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
-| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (styles and moves), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (colours, surfaces and light of the parts of the map), `Sculpt` (puts the models of camps, plants and shops on it),  `Data` (saves), `Tests` |
-| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves), `Fighter` (keys, aim and which hit comes out), `Leaps` (jumps, flips, landings), `Eye` (camera), `Impact` (what flies when a blow lands), `Numbers`, `Bars` (health bars of others), `Streak` (hit counter), `Tips`, `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (moves), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
+| `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Journey` (what unlocks when, in one list), `Powers` (classes, moves, finishing moves), `Outfit` (how a class body hangs on a player), `Layout` (the map, written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
+| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (hits and moves), `Dress` (puts a class body on a player), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (colours, surfaces and light of the parts of the map), `Sculpt` (puts the models of camps, plants and shops on it),  `Data` (saves), `Tests` |
+| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves), `Fighter` (keys, aim and which hit comes out), `Leaps` (jumps, flips, landings), `Eye` (camera), `Impact` (what flies when a blow lands), `Numbers`, `Bars` (health bars of others), `Streak` (hit counter), `Tips`, `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (classes), `PathWindow` (the journey), `Wear` (moves the class bodies of players), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
 | `art/models` | Blender scripts for the characters, bosses, camps, plants, shops and gear, in the game's look ("Look" in `GAME_DESIGN.md`); `kit.py` has the colours and shapes to start from |
 | `art` | The home models, the sword, fists and hat, the store pictures and the UI mockups (`ui/shots.js`). `beasts.py`, `picks.py`, `sheets.py`, `styles.py` and `maps.py` drew earlier ideas and are not the look to follow |
 | `scripts` | Studio tools |
@@ -24,7 +24,7 @@ Studio that has it open.
     node scripts/import-models.js               upload the home models that art/export.py wrote
     node scripts/import-models.js bosses        upload the bosses that art/models/bosses.py wrote
     node scripts/import-people.js new           upload the characters, boats, camps, plants and shops that art/models/light.py, brutes.py and ship.py wrote
-    node scripts/import-models.js gear          upload the weapons that art/export_gear.py wrote (uploaded now: 102974709730187); Config.Gear says which are worn
+    node scripts/import-models.js gear          upload the weapons that art/export_gear.py wrote (uploaded now: 102974709730187); only the fist of "Big fist" is still used
     python art/sun.py                           paint the Black Sun's crown, then upload-image.js; the ids go in Show.luau
     node scripts/studio-sync.js --dress         put those models on the homes and trees
     blender --background --factory-startup --python art/thumbnail.py -- thumbnail   (or icon) the store pictures, into options/
@@ -34,7 +34,11 @@ Studio that has it open.
     node scripts/st.js lua Client scripts/bot.luau     a scripted player, in Play mode (tour.luau tries everything a tester can, bosses.luau fights the bosses)
     node scripts/steps.js … "record ults 34 @scripts/ults.luau"   films all finishing moves; with a simulated phone the whole picture is seen
     node scripts/steps.js "bot scripts/combo.luau"   the row of four hits, in Play mode (air.luau: air, block and dodge; tour.luau: everything)
+    node scripts/steps.js "edit game.ServerScriptService:SetAttribute('SlowSave', 3.5) return 1" play "wait 7000" "test go 3" "wait 2000" "shot late" stop
+                                                a save that loads as slowly as in the live game: the guards must still show. Never send
+                                                "Ready" by hand in this test, it hides the fault. Set SlowSave to nil afterwards
     node scripts/check.mjs                      format and lint
+    python scripts/pace.py                      progression.xlsx: everything in the game and how long it takes to get (needs openpyxl)
     powershell scripts/publish.ps1              publish to live players (stop Play and save the place first)
 
 `studio-sync.js` refuses any place that is not marked as Clone Army. `--new-place` sets up an empty

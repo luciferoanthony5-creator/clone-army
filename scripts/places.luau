@@ -1,6 +1,6 @@
 -- Walks a player into one camp or boss place of every kind: from outside the front to the cage spot
 -- and out again, and measures frames a second there, at home and in a wood. In Play mode, about 80 s:
---   node scripts/steps.js play "wait 6000" "client @scripts/places.luau" "client <wait for finished in BotLog>" stop
+--   node scripts/steps.js play "wait 4000" "bot scripts/places.luau 170" stop
 local player = game.Players.LocalPlayer
 local act = game.ReplicatedStorage.Remotes.Act
 local log, passed, failed = {}, 0, 0
@@ -65,6 +65,6 @@ task.spawn(function()
 		end
 	end)
 	if not good then failed += 1 note("BROKE " .. tostring(wrong)) end
-	note(string.format("finished: %d of %d places", passed, passed + failed))
+	note(string.format("finished: %d of %d places", passed, passed + failed)) note("end")
 end)
-return "begun"
+return "places started"

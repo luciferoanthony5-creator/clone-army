@@ -1,0 +1,11 @@
+{
+	"note": "The real run was played by scripts/bot.luau on 2026-12-31: it buys what the path names, hits without special moves and never pauses, so it is quicker than people are.",
+	"times": {
+		"Camp|Raider Tents": 0.3,
+		"Quest|First cage home": 0.6,
+		"Quest|First quest": 2.6,
+		"Egg|First mystery egg": 2.8,
+		"Camp|Log Fort": 5.5,
+		"Camp|Rock Towers": 8.1
+	}
+}

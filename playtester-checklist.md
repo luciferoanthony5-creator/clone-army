@@ -79,11 +79,15 @@ Old Kaboom is on his volcano, King Gloop in his jungle, and Bonejaw in the Froze
 - [ ] How long did each boss take you, and with how many clones? Too long, too short or right?
 - [ ] Which boss is the most fun? Which is the least?
 
-## 7. Fighting styles (alone, over a longer game)
+## 7. The five classes (alone, over a longer game)
 
-- [ ] Sword Hero from the start, Giant after a level 2 camp, Star Wizard after a level 3 camp. Which do you like best?
+- [ ] Swordsman from the start, then one for each camp level: Archer, Giant, Tank, Wizard. Which do you like best?
+- [ ] Press Path. Is it clear what you get next and what to buy first? Write down when you beat each level: we expect about
+  1, 6, 12, 22 and 42 minutes.
+- [ ] Walk, run, jump, climb, swim, sail and carry a cage as each class. Does an arm, a leg or a weapon look wrong?
+- [ ] Play with a friend: does each of you see the other's class and attacks?
 - [ ] Try both moves and the finishing move of each. Does one feel weak, or far too strong?
-- [ ] Star Wizard: does the staff change as you buy "Better sword"? Does it hide your view?
+- [ ] Wizard: does the staff change as you buy "Better sword"? Does it hide your view?
 - [ ] Does the finishing move fill up too slowly, too fast or about right?
 
 ## 8. A full server (6 to 8 players, about 15 minutes)

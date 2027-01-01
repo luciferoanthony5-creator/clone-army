@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Journey = require(ReplicatedStorage.Shared.Journey)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Army = require(script.Parent.Army)
@@ -160,13 +161,14 @@ local COMMANDS: { [string]: Command } = {
 	},
 	style = {
 		use = "/style wizard",
-		help = "sword, giant or wizard",
+		help = "sword, archer, giant, tank or wizard",
 		run = function(player, session, words)
 			local name = find(Powers.Styles, words[1])
 			if not name then
 				return nil
 			end
-			session.profile.best = math.max(session.profile.best, Powers.Styles[name].unlock)
+			session.profile.best =
+				math.max(session.profile.best, Journey.levelOf("class", name) or 0)
 			session.profile.style = name
 			game_.dress(player, session)
 			return Powers.Styles[name].name

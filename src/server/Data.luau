@@ -18,6 +18,11 @@ local stores: { [string]: any } = {}
 
 function Data.load(player: Player): Rules.Profile?
 	local saves = if Config.isTester(player) then "CloneArmy_test" else "CloneArmy_v1"
+	-- Studio only: SlowSave on ServerScriptService, in seconds, loads saves as slowly as the live game can
+	local slow = ServerScriptService:GetAttribute("SlowSave")
+	if RunService:IsStudio() and type(slow) == "number" then
+		task.wait(slow)
+	end
 	local store = stores[saves]
 	if not store then
 		store = ProfileStore.New(saves, Rules.newProfile())
@@ -37,6 +42,7 @@ function Data.load(player: Player): Rules.Profile?
 	end
 	session:AddUserId(player.UserId)
 	Rules.rescale(session.Data)
+	Rules.keepClasses(session.Data)
 	session:Reconcile()
 	Rules.repair(session.Data)
 	-- Studio only: DebugBest on ServerScriptService starts players with that camp level beaten and

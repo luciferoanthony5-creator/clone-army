@@ -1,40 +1,68 @@
 --!strict
--- Fighting styles, their moves, and the finishing moves: every number and name.
--- Damage is a multiple of the player's sword damage, so the sword upgrade helps every style.
+-- The player classes ("styles" in the code and in saves), their moves, and the finishing moves: every
+-- number and name.
+-- Damage is a multiple of the player's sword damage, so the sword upgrade helps every class.
 local rgb = Color3.fromRGB
 
 local Powers = {}
 
--- unlock: the camp level to beat first. attack: the plain hit (range in studs).
+-- The five player classes. When a player gets them is in Journey.luau.
+-- body: the model it wears (art/models/modern.py). attack: the plain hit (range in studs).
+-- far: it shoots, so it has no row of linked hits. armour: the share of all damage it takes.
 Powers.Styles = {
 	Sword = {
 		order = 1,
-		name = "Sword Hero",
-		line = "Fast and close",
+		name = "Swordsman",
+		line = "Fast linked cuts",
 		icon = "slash",
-		unlock = 0,
+		body = "knight",
 		hot = rgb(255, 214, 236),
 		glow = rgb(255, 110, 180),
 		attack = { mult = 1, range = 11, cooldown = 0.42 },
 		moves = { "DashCut", "CutStorm" },
 	},
-	Giant = {
+	Archer = {
 		order = 2,
+		name = "Archer",
+		line = "Quick arrows from far away",
+		icon = "archer",
+		body = "forest_hood",
+		far = true,
+		hot = rgb(236, 255, 190),
+		glow = rgb(70, 190, 90),
+		attack = { mult = 0.8, range = 44, cooldown = 0.45 },
+		moves = { "PowerShot", "ArrowRain" },
+	},
+	Giant = {
+		order = 3,
 		name = "Giant",
 		line = "Slow. Hits make you grow!",
 		icon = "fist",
-		unlock = 2,
+		body = "mountain_man",
 		hot = rgb(255, 226, 120),
-		glow = rgb(110, 214, 80),
+		glow = rgb(255, 146, 50),
 		attack = { mult = 1.9, range = 13, cooldown = 0.7 },
 		moves = { "Stomp", "BigFist" },
 	},
+	Tank = {
+		order = 4,
+		name = "Tank",
+		line = "Takes a third less damage",
+		icon = "tank",
+		body = "steel_guard",
+		armour = 0.67,
+		hot = rgb(255, 240, 170),
+		glow = rgb(96, 140, 190),
+		attack = { mult = 1.2, range = 11, cooldown = 0.55 },
+		moves = { "ShieldBash", "IronWall" },
+	},
 	Wizard = {
-		order = 3,
-		name = "Star Wizard",
-		line = "Fights from far away",
+		order = 5,
+		name = "Wizard",
+		line = "Strong magic on many at once",
 		icon = "star",
-		unlock = 3,
+		body = "crystal_sage",
+		far = true,
 		hot = rgb(226, 246, 255),
 		glow = rgb(150, 110, 255),
 		attack = { mult = 0.85, range = 48, cooldown = 0.5 },
@@ -43,7 +71,7 @@ Powers.Styles = {
 } :: { [string]: any }
 
 -- shape: "through" back and forth through one guard, "self" round the player, "front" a circle ahead,
--- "aim" a circle where the player points. It strikes `times` times, `every` seconds, after `delay`.
+-- "aim" a circle where the player points, "line" everything on a line ahead. It strikes `times` times, `every` seconds, after `delay`.
 Powers.Moves = {
 	DashCut = {
 		name = "Dash cut",
@@ -127,6 +155,61 @@ Powers.Moves = {
 		delay = 0.3,
 		colors = { rgb(199, 155, 255), rgb(106, 43, 217) },
 		pattern = "burst",
+	},
+	PowerShot = {
+		name = "Power shot",
+		icon = "meteor",
+		cooldown = 3,
+		mult = 2.6,
+		shape = "line", -- one arrow that flies through all of them
+		long = 60,
+		radius = 4,
+		push = 6,
+		delay = 0.35,
+		colors = { rgb(190, 240, 90), rgb(60, 160, 40) },
+		pattern = "stripes",
+	},
+	ArrowRain = {
+		name = "Arrow rain",
+		icon = "archer",
+		cooldown = 6,
+		mult = 0.8,
+		shape = "aim",
+		reach = 52,
+		radius = 15,
+		times = 6,
+		every = 0.25,
+		delay = 0.6,
+		colors = { rgb(90, 226, 170), rgb(16, 132, 104) },
+		pattern = "dots",
+	},
+	ShieldBash = {
+		name = "Shield bash",
+		icon = "wave",
+		cooldown = 3,
+		mult = 2.4,
+		shape = "front",
+		ahead = 8,
+		radius = 10,
+		push = 14,
+		launch = 22,
+		delay = 0.22,
+		colors = { rgb(150, 190, 235), rgb(52, 92, 160) },
+		pattern = "burst",
+	},
+	IronWall = {
+		name = "Iron wall",
+		icon = "crown",
+		cooldown = 9,
+		mult = 1.6,
+		shape = "self",
+		radius = 16,
+		push = 8,
+		delay = 0.4,
+		wall = 4, -- seconds in which almost nothing gets through to the player
+		through = 0.25,
+		colors = { rgb(255, 220, 110), rgb(196, 124, 20) },
+		pattern = "hatch",
 	},
 } :: { [string]: any }
 
@@ -234,19 +317,35 @@ Powers.Ults = {
 		name = "Sky Cut",
 		line = "One cut across the whole sky",
 		icon = "slashes",
-		style = "Sword", -- comes with that style
+		style = "Sword", -- comes with that class
+		rarity = "Uncommon",
+	},
+	ArrowStorm = {
+		order = 2,
+		name = "Arrow Storm",
+		line = "A cloud of arrows, all at once",
+		icon = "archer",
+		style = "Archer",
 		rarity = "Uncommon",
 	},
 	GiantYou = {
-		order = 2,
+		order = 3,
 		name = "Giant You",
 		line = "As tall as a castle. One stomp",
 		icon = "slam",
 		style = "Giant",
 		rarity = "Uncommon",
 	},
+	ShieldFall = {
+		order = 4,
+		name = "Shield Fall",
+		line = "A shield as big as a house",
+		icon = "tank",
+		style = "Tank",
+		rarity = "Uncommon",
+	},
 	StarFall = {
-		order = 3,
+		order = 5,
 		name = "Star Fall",
 		line = "The sky falls on everyone",
 		icon = "star",
@@ -254,11 +353,10 @@ Powers.Ults = {
 		rarity = "Uncommon",
 	},
 	BlackSun = {
-		order = 4,
+		order = 6,
 		name = "Black Sun",
 		line = "It eats the light, then bursts",
 		icon = "eclipse",
-		unlock = 5, -- the prize for beating the crater
 		rarity = "Mythic",
 		windup = 4.8, -- the longest film: the build-up is the show
 		length = 6.4,

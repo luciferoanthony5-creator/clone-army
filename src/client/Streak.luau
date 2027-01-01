@@ -131,13 +131,13 @@ function Streak.knockout(with: string)
 	end
 end
 
--- The blade glows with the row; a full finishing move makes the whole body glow.
+-- The fighter glows with the row; a full finishing move makes the whole body glow.
 local blade: Highlight? = nil
 local aura: ParticleEmitter? = nil
-local dressed: Model? = nil
+local dressed: MeshPart? = nil
 local function glow(now: number)
 	local character = Players.LocalPlayer.Character
-	local gear = character and character:FindFirstChild("Gear") :: Model?
+	local gear = character and character:FindFirstChild("Outfit") :: MeshPart?
 	if gear ~= dressed then
 		if blade then
 			blade:Destroy()
@@ -153,7 +153,7 @@ local function glow(now: number)
 		on.DepthMode = Enum.HighlightDepthMode.Occluded
 		local color = if rank > 0 then RANKS[rank].color else Color3.new(1, 1, 1)
 		on.FillColor, on.OutlineColor = color, color
-		on.FillTransparency = 0.85 - strong * 0.5 + math.sin(now * 9) * 0.05
+		on.FillTransparency = 0.95 - strong * 0.35 + math.sin(now * 9) * 0.05
 		on.OutlineTransparency = 0.7 - strong * 0.6
 		on.Parent = gear
 		blade = on

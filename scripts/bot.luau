@@ -1,7 +1,7 @@
 -- A scripted player for play tests: buys clones, marches to the goal, fights, grabs the pod and
 -- carries it home, using the same remotes and prompts a person does. In Play mode:
 --   node scripts/st.js lua Client scripts/bot.luau     then read workspace attribute "BotLog"
-local LAST = 75 -- seconds; 330 plays through the quest and shows how fast a new player grows
+local LAST = 75 -- seconds; 330 plays through the quest, 660 goes on along the journey (compare with scripts/pace.luau)
 local player = game.Players.LocalPlayer
 local act = game.ReplicatedStorage.Remotes.Act
 local state, log, started = nil, {}, os.clock()
@@ -23,6 +23,7 @@ task.spawn(function()
 	local lastGoal = ""
 	local Paths = require(game.ReplicatedStorage.Shared.Paths)
 	Paths.breathe = function() if os.clock() % 0.05 < 0.01 then task.wait() end end
+	local Journey = require(game.ReplicatedStorage.Shared.Journey)
 	local Config, Rules = require(game.ReplicatedStorage.Shared.Config), require(game.ReplicatedStorage.Shared.Rules)
 	local walls = {}
 	for _, home in workspace.Map.Homes:GetChildren() do table.insert(walls, { frame = home:GetAttribute("At") * CFrame.Angles(0, math.pi, 0), radius = Config.HomeSize / 2 }) end
@@ -72,7 +73,8 @@ task.spawn(function()
 			else follow() end
 		elseif state.goal == "camp" or state.goal == "none" then
 			if inside then -- spend first: army, training, sword, then clones
-				for _, name in { "Sword", "Health", "Army", "Training", "Work" } do
+				local need = Journey.missing(state.levels, math.min(state.best + 1, 5))
+				for _, name in if need then { need.upgrade, need.upgrade } else { "Sword", "Health", "Army", "Training", "Work" } do
 					local price = state.upgrades[name]
 					if price > 0 and state.coins >= price then act:FireServer("Upgrade", name) task.wait(0.3) end
 				end
@@ -87,11 +89,11 @@ task.spawn(function()
 				local d = (each:GetAttribute("At").Position - root.Position).Magnitude
 				local status = each:GetAttribute("State")
 				if (status == "open" and d < 70) then camp, far = each, -1
-				elseif status == "guarded" and each:GetAttribute("Level") == (if quest or (state.goal == "none" and os.clock() - started < 300) then 1 else state.goalLevel) and d < far then camp, far = each, d end
+				elseif status == "guarded" and each:GetAttribute("Level") == (if state.best < 5 and Journey.missing(state.levels, state.best + 1) then math.max(state.best, 1) else state.goalLevel) and d < far then camp, far = each, d end
 			end
 			if camp then
 				if state.coins > 1e5 and inside and #state.clones < 30 then continue end -- rich test player: fill up first
-				if far == -1 then human:MoveTo(camp.Pod.Position) elseif far < 60 then human:MoveTo(camp:GetAttribute("At").Position) else human:MoveTo(Paths.guide(root.Position, camp:GetAttribute("At").Position, walls)) end
+				if far == -1 then human:MoveTo(Paths.guide(root.Position, camp.Pod.Position, walls)) elseif far < 60 then human:MoveTo(camp:GetAttribute("At").Position) else human:MoveTo(Paths.guide(root.Position, camp:GetAttribute("At").Position, walls)) end
 				if far == -1 and (camp.Pod.Position - root.Position).Magnitude < 9 then
 					for _, prompt in workspace:GetDescendants() do
 						if prompt:IsA("ProximityPrompt") and prompt.Name == "Grab" and prompt.Enabled and (prompt.Parent.Position - root.Position).Magnitude < 14 then

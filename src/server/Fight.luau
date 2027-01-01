@@ -1,5 +1,5 @@
 --!strict
--- What a player's own attacks do: the plain hit, the two moves of their style and the finishing
+-- What a player's own attacks do: the plain hit, the two moves of their class and the finishing
 -- move. Clients only say which one and where they aim; range, waiting time, power and damage are
 -- decided here. Clients draw it (client/Show.luau) from the "Move" and "Ult" messages.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +23,8 @@ export type State = {
 	dodgeUntil: number, -- nor during a dash cut
 	quick: boolean, -- testers: no waiting, power always full
 	safe: boolean, -- testers: never hurt
+	armour: number, -- the share of the damage that the class lets through
+	wallUntil: number, -- the Tank's iron wall stands
 	freshUntil: number, -- just started: at peace with other players
 	swing: Rules.Swing?, -- the last plain hit with a weapon in the hand
 	restUntil: number, -- no clash before then
@@ -62,6 +64,8 @@ function Fight.new(): State
 		dodgeUntil = 0,
 		quick = false,
 		safe = false,
+		armour = 1,
+		wallUntil = 0,
 		freshUntil = 0,
 		armyLeft = 0,
 		armyAt = 0,
@@ -559,7 +563,7 @@ function Fight.swing(
 )
 	local way = flat(direction)
 	local attack = Powers.Styles[profile.style].attack
-	local star = attack.range > 30 -- a thrown star: no weapon to clash with, and no row of hits
+	local star = Powers.Styles[profile.style].far == true -- a star or an arrow: no weapon to clash with, and no row of hits
 	local begun, combo = os.clock(), Powers.Combo
 	if not way or not mayFight(player, fight) or begun < (fight.readyAt.attack or 0) then
 		return
@@ -726,6 +730,7 @@ function Fight.defend(
 		return damage
 	end
 	local rule, now, fx = Powers.Guard, os.clock(), Wire.get("Fx")
+	damage *= fight.armour * (if now < fight.wallUntil then Powers.Moves.IronWall.through else 1)
 	if now - fight.dashAt < rule.dodge then
 		if fight.counterUntil < now + rule.counterFor - 0.5 then -- once for each dash
 			fight.counterUntil = now + rule.counterFor
@@ -870,6 +875,9 @@ function Fight.move(
 			at = from + (if off.Magnitude > move.reach then off.Unit * move.reach else off)
 		end
 	end
+	if move.wall then
+		fight.wallUntil = os.clock() + move.delay + move.wall
+	end
 	local radius = move.radius * size
 	local prey: Army.Unit? = nil
 	if move.shape == "through" then
@@ -942,8 +950,11 @@ function Fight.move(
 			if move.shape == "self" then -- stays with the player
 				at = Vector3.new(leader.x, 0, leader.z)
 			end
+			local along = if move.shape == "line" then move.long else 0
 			local function touched(x: number, z: number, extra: number): boolean
-				return Army.distance(x, z, at.X, at.Z) <= radius + extra
+				local ox, oz = x - at.X, z - at.Z
+				local on = math.clamp(ox * way.X + oz * way.Z, 0, along)
+				return Army.distance(ox, oz, way.X * on, way.Z * on) <= radius + extra
 			end
 			local units = Army.inside(player, touched)
 			strikeRivals(player, rivals(player, touched), damageOf(profile, fight, move.mult))
@@ -1050,6 +1061,7 @@ function Fight.step(player: Player, profile: Rules.Profile, fight: State, dt: nu
 		fight.sent = profile.power
 		Wire.get("Fx"):FireClient(player, "Power", profile.power)
 	end
+	fight.armour = Powers.Styles[profile.style].armour or 1
 	if profile.style ~= "Giant" then
 		fight.grow = 0
 	elseif os.clock() - fight.grewAt > Powers.Grow.hold then

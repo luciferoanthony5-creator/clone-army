@@ -1,5 +1,5 @@
 -- Tries everything a tester can: every command, style, move, finishing move, egg, cage and boss,
--- and checks what each one changed. In Play mode, as a new player (about 75 s):
+-- and checks what each one changed. In Play mode, as a new player (about 110 s):
 --   node scripts/steps.js "bot scripts/tour.luau"
 local player = game.Players.LocalPlayer
 local shared = game.ReplicatedStorage.Shared
@@ -60,7 +60,7 @@ task.spawn(function()
 	-- each style: its gear, its hit and both moves must hurt guards
 	test("go 3") task.wait(2.5)
 	for name, style in Powers.Styles do
-		act:FireServer("Style", name) check(name .. " style", function() return state.style == name and player.Character:FindFirstChild("Gear") end)
+		act:FireServer("Style", name) check(name .. " style", function() local worn = player.Character:FindFirstChild("Outfit") local real = game.ReplicatedStorage.PeopleModels[style.body] return state.style == name and worn and worn.MeshId == real.MeshId and player.Character.Head.Transparency == 1 end)
 		test("refill") act:FireServer("Order", "retreat")
 		local _, far = campNear() check(name .. " stands at a camp", function() return far < 90, far end)
 		local camp = campNear()
@@ -80,8 +80,8 @@ task.spawn(function()
 	end
 	speed("moves")
 	local charged = seen.lastPower or 0
-	note(string.format("after 6 moves and 3 attacks the finishing move is at %.1f%%", charged))
-	check("it charges slowly", function() return charged > 5 and charged < 45, charged end)
+	note(string.format("after 10 moves and 5 attacks the finishing move is at %.1f%%", charged))
+	check("it charges slowly", function() return charged > 5 and charged < 75, charged end)
 	act:FireServer("Ult", Vector3.zAxis) task.wait(0.6) check("not before it is full", function() return seen.Ult == nil end)
 	test("clear") check("a beaten camp charges it a lot", function() return seen.lastPower >= charged + 10, seen.lastPower end)
 	test("refill")
@@ -100,6 +100,24 @@ task.spawn(function()
 		local had = seen.Opened or 0
 		test("cage " .. mut .. " tank") check(mut .. " cage", function() return (seen.Opened or 0) > had end)
 	end
+	-- the Tank's armour and wall, measured on real blows
+	local function blow(name, wall)
+		act:FireServer("Style", name) task.wait(0.4) test("refill") act:FireServer("Order", "retreat") task.wait(0.3)
+		face()
+		if wall then act:FireServer("Move", 2, Vector3.zAxis) task.wait(0.6) end
+		seen.lastHurt = nil
+		local till = os.clock() + 4
+		repeat task.wait(0.05) until seen.lastHurt or os.clock() > till
+		return seen.lastHurt and seen.lastHurt.damage or 0
+	end
+	test("god")
+	local plain, armoured, walled = blow("Sword"), blow("Tank"), blow("Tank", true)
+	note(string.format("a guard's blow: Swordsman %.1f, Tank %.1f, behind the iron wall %.1f", plain, armoured, walled))
+	local function right(blow, share) -- a level 3 guard hits for 16, a Tank among them for 0.8 of that
+		return math.abs(blow - 16 * share) < 0.15 or math.abs(blow - 12.8 * share) < 0.15
+	end
+	check("armour", function() return right(plain, 1) and right(armoured, 0.67) and right(walled, 0.67 * 0.25) end)
+	test("god")
 	test("clear") check("clear", function() return (seen.Cleared or 0) > 0 or campNear():GetAttribute("State") ~= "guarded" end)
 	test("commands") check("commands list", function() return seen.lastTestHelp and #seen.lastTestHelp > 15 end)
 	test("nonsense") check("unknown command", function() return seen.lastNo ~= nil end)

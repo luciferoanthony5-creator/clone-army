@@ -101,7 +101,7 @@ def light(a, target):
 
 # blade or head, guard, grip, light side of the shield
 LOOKS = {"statue": ("gold", "gold_d", "cream", "cream"), "cracked_rock": ("!lava", "basalt_l", "basalt", "basalt_l"), "starlight": ("!sky", "purple_l", "navy", "purple"),
-         "mushroom": ("green_l", "red", "brown", "red"), "yeti": ("ice_l", "ice_d", "steel_d", "ice")}
+         "mushroom": ("green_l", "red", "brown", "red"), "yeti": ("ice_l", "ice_d", "steel_d", "ice"), "knight": ("steel_l", "gold", "leather", "blue")}
 
 
 def arm(a, who, kind):
@@ -172,18 +172,18 @@ def note(folder, o, **more):
 
 
 def export(folder, target, names):
-    """A name is a character, or a special clone with its kind: statue.Archer"""
+    """A name is a character, a special clone with its kind (statue.Archer), or a class without its weapon: knight.bare"""
     for full in names:
         reset()
         kit.LITE = True
         n, _, kind = full.partition(".")
-        a = getattr(modern, n)()
-        if kind:
+        a = getattr(modern, n)(bare=True) if kind == "bare" or n == "knight" and kind else getattr(modern, n)()
+        if kind and kind != "bare":
             arm(a, n, kind)
         o = light(a, target)
         for q in a.all:
             bpy.data.objects.remove(q)
-        o.name = o.data.name = full.replace(".", "_")
+        o.name = o.data.name = n if kind == "bare" else full.replace(".", "_")
         a.arm.name = o.name + "_rig"
         a.all = []
         hands(a, o)

@@ -256,7 +256,7 @@ end
 -- Which kind of hit it is now. `last`: the row is at its end.
 local function pick(root: BasePart, human: Humanoid, way: Vector3, foe: any, last: boolean): string?
 	local now = os.clock()
-	if Fighter.style == "Wizard" then
+	if Powers.Styles[Fighter.style].far then
 		return nil
 	end
 	if Leaps.airborne() and Leaps.height(root) > 2.5 then
@@ -291,9 +291,9 @@ local function swing(asked: string?): boolean
 		return false
 	end
 	Fighter.block(false)
-	local wizard = style == "Wizard"
+	local shoots = Powers.Styles[style].far == true
 	-- the server counts the row by the same rule
-	local next_ = if wizard then 1 else Rules.comboNext(row, now - swungAt, attack.cooldown)
+	local next_ = if shoots then 1 else Rules.comboNext(row, now - swungAt, attack.cooldown)
 	if next_ == 1 then
 		row = 0
 	end
@@ -309,7 +309,7 @@ local function swing(asked: string?): boolean
 		and high > 6
 		and up < 2
 		and root.AssemblyLinearVelocity.Y < 12
-		and not wizard
+		and not shoots
 	then
 		slam(root, high)
 		return true
@@ -345,7 +345,7 @@ local function swing(asked: string?): boolean
 			end
 			Eye.side(Ground.point(foe.x, foe.z, 3 + up))
 		end
-	elseif wizard then
+	elseif shoots then
 		if Leaps.airborne() then -- hangs in the air while the stars fly
 			Leaps.float(root, 14, 0.4)
 		end
@@ -361,7 +361,11 @@ local function swing(asked: string?): boolean
 		task.delay(Powers.Combo.land, Eye.punch, 5)
 	end
 	Sounds.play(
-		if style == "Giant" then "GiantSwing" elseif wizard then "WizardShot" else "Swing",
+		if style == "Giant"
+			then "GiantSwing"
+			elseif style == "Archer" then "Shot"
+			elseif shoots then "WizardShot"
+			else "Swing",
 		nil,
 		nil,
 		0.94 + row * 0.05
@@ -391,7 +395,7 @@ local function hold()
 	local now = os.clock()
 	if not held then
 		return
-	elseif Fighter.style == "Wizard" then
+	elseif Powers.Styles[Fighter.style].far then
 		swing()
 		return
 	end

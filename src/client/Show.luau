@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Outfit = require(ReplicatedStorage.Shared.Outfit)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Body = require(script.Parent.Body)
 local Impact = require(script.Parent.Impact)
@@ -324,9 +325,35 @@ local function dust(at: Vector3, reach: number, count: number)
 	end
 end
 
--- The Giant's own fist, but huge, knuckles forward.
+-- An arrow of light. Returns its parts: the shaft lies along the way it flies.
+local function arrow(from: Vector3, to: Vector3, thick: number, look: Vfx.Look, seconds: number)
+	local way = (to - from).Unit
+	local shaft =
+		Vfx.sliver(CFrame.lookAlong(from, way), Vector3.new(thick, thick, thick * 9), look.hot, 0.6)
+	local tail = Vfx.bar(from - way * thick * 14, from, thick * 0.5, look.glow, 0.6, 0.35)
+	for _, part in { shaft, tail } do
+		Vfx.tween(part, seconds, { CFrame = part.CFrame + (to - from) }, Enum.EasingStyle.Linear)
+		task.delay(seconds, function()
+			Vfx.tween(part, 0.12, { Size = Vector3.new(0.04, 0.04, part.Size.Z), Transparency = 1 })
+		end)
+	end
+end
+
+-- A shield as wide as that, its front the way `at` looks.
+local function shield(at: CFrame, tall: number, seconds: number): BasePart
+	local source = (ReplicatedStorage :: any).PeopleModels.shield_knight :: MeshPart
+	local copy = source:Clone()
+	copy.Size *= tall / math.max(source.Size.X, source.Size.Y, source.Size.Z)
+	copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CanTouch = true, false, false, false
+	copy.CFrame = at
+	copy.Parent = Vfx.folder
+	task.delay(seconds, copy.Destroy, copy)
+	return copy
+end
+
+-- A fist, but huge, knuckles forward.
 local function fist(at: CFrame, wide: number, seconds: number): { BasePart }
-	local model = (ReplicatedStorage :: any).GearModels[Config.Gear.Fist .. "R"]:Clone() :: Model
+	local model = (ReplicatedStorage :: any).GearModels[Config.Fist]:Clone() :: Model
 	model:ScaleTo(wide / 2.5)
 	model:PivotTo(at)
 	local parts = model:GetChildren() :: any
@@ -422,10 +449,11 @@ end
 -- A frozen copy of the hero, all in one colour of light: only the body, so it costs little.
 local function ghost(character: Model, color: Color3, seconds: number)
 	for _, each in character:GetChildren() do
-		if each:IsA("BasePart") and each.Name ~= "HumanoidRootPart" then
+		if each:IsA("BasePart") and each.Transparency < 1 then -- the avatar under a class body is unseen
 			local copy = each:Clone()
+			CollectionService:RemoveTag(copy, Outfit.Tag)
 			for _, inside in copy:GetChildren() do
-				if not inside:IsA("DataModelMesh") then
+				if not inside:IsA("DataModelMesh") and not inside:IsA("Bone") then
 					inside:Destroy()
 				end
 			end
@@ -619,6 +647,102 @@ local MOVES: { [string]: (Move) -> () } = {
 			Vfx.burst(move.look, move.at, reach * 1.1, 16)
 			landed(move.at, reach * 1.2)
 			Sounds.play("BigFist", move.at)
+		end)
+	end,
+	PowerShot = function(move)
+		task.delay(move.info.delay - 0.02, function()
+			local root = Show.rootOf(move.info.user)
+			local from = (if root then root.Position else move.from + UP * 3)
+				+ move.way * 3
+				+ UP * 0.6
+			local to = from + move.way * move.info.long
+			arrow(from, to, 1.1, move.look, 0.18)
+			local line = Vfx.bar(from, to, 0.9, WHITE, 0.4, 0.2)
+			Vfx.tween(line, 0.36, { Size = line.Size * Vector3.new(0.05, 0.05, 1) })
+			for ring = 0, 4 do -- the air opens where it went through
+				task.delay(ring * 0.03, function()
+					local at = from + move.way * (4 + ring * 12)
+					local tint = if ring % 2 == 0 then move.look.hot else move.look.glow
+					Vfx.hoop(at, move.way, 4.5 - ring * 0.5, tint, 0.34)
+				end)
+			end
+			dust(move.from, 6, 7)
+			Sounds.play("DashCut", from, 0.05, 1.25)
+		end)
+	end,
+	ArrowRain = function(move)
+		local info = move.info
+		local lasts = info.delay + info.times * info.every
+		for _, bar in Vfx.ring(move.at + UP * 0.4, info.radius, 0.7, move.look.glow, lasts) do
+			bar.CFrame = bar.CFrame.Rotation + Ground.point(bar.Position.X, bar.Position.Z, 0.5)
+		end
+		for shot = 0, 1 do
+			task.delay(0.24 + shot * 0.24, function()
+				local from = move.from + UP * 5
+				arrow(from, from + UP * 60 + move.way * 12, 0.5, move.look, 0.25)
+				Sounds.play("Arrow", from)
+			end)
+		end
+		for wave = 0, info.times - 1 do
+			for each = 1, 9 do
+				local angle, far = math.random() * 6.3, math.sqrt(math.random()) * info.radius
+				local at = Ground.point(
+					move.at.X + math.cos(angle) * far,
+					move.at.Z + math.sin(angle) * far
+				)
+				local fall = 0.24
+				local lands = info.delay + wave * info.every + math.random() * 0.14
+				task.delay(math.max(lands - fall, 0), function()
+					arrow(at + UP * 46 - move.way * 14, at, 0.42, move.look, fall)
+					task.wait(fall)
+					if each <= 3 then
+						Vfx.streaks(move.look, at, 4, 4)
+					end
+				end)
+			end
+			task.delay(info.delay + wave * info.every, Sounds.play, "Arrow", move.at, 0.1, 0.85)
+		end
+	end,
+	ShieldBash = function(move)
+		task.delay(move.info.delay, function()
+			local at = move.at + UP * 3
+			for index, tint in { move.look.hot, move.look.glow } do
+				Vfx.hoop(at + move.way * index * 2, move.way, 3.5 + index * 1.6, tint, 0.32)
+			end
+			Vfx.streaks(move.look, at, 5, 9)
+			dust(move.at, 9, 8)
+			Impact.ground(move.at + move.way * 4, 5, 12)
+			Sounds.play("Clash", at, 0, 0.7)
+			Sounds.play("Stomp", at, 0, 1.25)
+		end)
+	end,
+	IronWall = function(move)
+		local info = move.info
+		task.delay(info.delay, function()
+			Vfx.burst(move.look, move.from, info.radius, 8)
+			landed(move.from, info.radius)
+			Sounds.play("Clash", move.from, 0, 0.6)
+			Sounds.play("Stomp", move.from)
+			-- four shields go round him as long as it lasts
+			local walls: { BasePart } = {}
+			for index = 1, 4 do
+				walls[index] = shield(CFrame.new(move.from), 5, info.wall + 0.3)
+			end
+			during(info.wall + 0.25, function(share)
+				local root = Show.rootOf(info.user)
+				local middle = if root then root.Position else move.from + UP * 3
+				local now = share * (info.wall + 0.25)
+				local out = 5.4 * smooth(now / 0.25)
+				local gone = smooth((now - info.wall) / 0.25)
+				for index, each in walls do
+					local turn = CFrame.Angles(0, index * math.pi / 2 + now * 2.2, 0)
+					each.CFrame = CFrame.new(middle + UP * 0.4)
+						* turn
+						* CFrame.new(0, 0, -out)
+						* CFrame.Angles(0, 0, math.sin(now * 5 + index) * 0.06)
+					each.Transparency = gone
+				end
+			end)
 		end)
 	end,
 	StarDrop = function(move)
@@ -860,6 +984,96 @@ local ULTS: { [string]: Ult } = {
 			end)
 		end,
 	},
+	ArrowStorm = {
+		words = "ARROW STORM!",
+		color = rgb(170, 240, 110),
+		calm = { rgb(8, 74, 62), rgb(120, 206, 110) },
+		hit = { rgb(40, 170, 100), rgb(240, 255, 150) },
+		view = { far = 44, aim = 14, high = 9 },
+		run = function(s)
+			local colors = { hot = rgb(240, 255, 190), glow = rgb(80, 210, 90) }
+			local cloud = s.at + UP * 58
+			for ring = 1, 6 do -- the wind gathers in the bow
+				task.delay(0.35 + ring * 0.14, function()
+					local bow = s.from + UP * (4 + ring * 0.4) + s.way * 2
+					Vfx.hoop(
+						bow,
+						UP,
+						9 - ring * 1.2,
+						if ring % 2 == 0 then WHITE else colors.glow,
+						0.3
+					)
+				end)
+			end
+			task.delay(1.36, function() -- one shot, and the sky answers with hundreds
+				arrow(s.from + UP * 5, cloud, 1.8, colors, 0.28)
+				Sounds.play("DashCut", if s.mine then nil else s.from, 0, 0.8)
+				task.wait(0.28)
+				Vfx.nova(colors, cloud, 34, 40)
+				for index = 1, 90 do
+					local angle, far = index * 2.4, math.sqrt(index / 90) * WIDE
+					local at =
+						Ground.point(s.at.X + math.cos(angle) * far, s.at.Z + math.sin(angle) * far)
+					local first = LAND - 1.64 - 0.22 + (index % 9) * 0.035 - 0.14
+					task.delay(math.max(first, 0), function()
+						if s.mine and (at - s.from):Dot(s.way) < 4 then
+							return -- the camera is there
+						end
+						arrow(cloud + (at - s.at) * 0.45, at, 0.9, colors, 0.22)
+						if index % 6 == 0 then
+							task.wait(0.22)
+							Vfx.streaks(colors, at, 8, 6)
+							Sounds.play("Arrow", at, 0.1, 0.7)
+						end
+					end)
+				end
+			end)
+			task.delay(LAND, bang, s, colors, 18, "UltHit")
+		end,
+	},
+	ShieldFall = {
+		words = "SHIELD FALL!",
+		color = rgb(255, 222, 120),
+		calm = { rgb(22, 44, 96), rgb(120, 150, 200) },
+		hit = { rgb(255, 170, 40), rgb(255, 240, 170) },
+		view = { far = 74, aim = 22, high = 12 },
+		run = function(s)
+			local colors = { hot = rgb(255, 240, 180), glow = rgb(255, 180, 60) }
+			for _, beat in { 0.5, 0.9 } do -- he beats on his shield
+				task.delay(beat, function()
+					Vfx.hoop(s.from + UP * 3 + s.way * 2, s.way, 7, WHITE, 0.35)
+					Vfx.streaks(colors, s.from + UP * 3 + s.way * 2, 7, 9)
+					Sounds.play("Clash", if s.mine then nil else s.from, 0, 0.7)
+				end)
+			end
+			task.delay(1.1, shadow, s.at, WIDE * 0.7, LAND - 1.1)
+			local tall = 46
+			-- its front to whoever watches from the side, its point down
+			local upright = CFrame.lookAlong(s.at, s.side)
+			task.delay(1, function()
+				local big = shield(upright + UP * 130, tall, Powers.Ult.length - 1 + 0.3)
+				during(Powers.Ult.length - 1, function(share)
+					local now = 1 + share * (Powers.Ult.length - 1)
+					local up, lean = tall * 0.4, 0
+					if now < LAND then
+						local t = math.clamp((now - 1) / (LAND - 1), 0, 1)
+						up += 110 * (1 - t ^ 3)
+						lean = (1 - t) * 1.4
+					else -- it stays in the ground and hums
+						lean = math.sin((now - LAND) * 34) * 0.05 * math.exp(-(now - LAND) * 4)
+						up -= 3
+					end
+					big.CFrame = (upright + UP * up) * CFrame.Angles(0, lean, lean * 0.12)
+					big.Transparency = smooth((now - Powers.Ult.length + 0.3) / 0.3)
+				end)
+			end)
+			task.delay(LAND, function()
+				bang(s, colors, 30, "GiantYouHit")
+				landed(s.at, WIDE)
+				Vfx.cracks(colors, s.at, WIDE * 0.9, 12)
+			end)
+		end,
+	},
 	StarFall = {
 		words = "STAR FALL!",
 		color = rgb(190, 225, 255),
@@ -1051,7 +1265,7 @@ local ULTS: { [string]: Ult } = {
 -- Called by the main script -----------------------------------------------------------------------
 
 -- A plain hit: the body and its light together. `step`: which hit of the row (Powers.Combo). `to` is
--- where the foe is, for the wizard's star.
+-- where the foe is, for a star or an arrow.
 function Show.attack(
 	style: string,
 	root: BasePart,
@@ -1063,7 +1277,14 @@ function Show.attack(
 	local info = Powers.Styles[style]
 	local character = root.Parent :: Model
 	local last = step == Powers.Combo.hits
-	if style == "Wizard" then
+	if style == "Archer" then
+		Body.move(character, "Shoot", true)
+		task.delay(0.1, function()
+			local from = root.Position + way * 2.5 + UP * 0.8
+			local goal = to or from + way * info.attack.range * 0.8
+			arrow(from, goal, 0.5, info, math.clamp((goal - from).Magnitude / 300, 0.05, 0.16))
+		end)
+	elseif style == "Wizard" then
 		Body.move(character, "Cast", true)
 		task.delay(0.1, function()
 			local from = root.Position + way * 3 + UP

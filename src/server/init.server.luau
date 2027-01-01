@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Journey = require(ReplicatedStorage.Shared.Journey)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
@@ -15,6 +16,7 @@ require(script.Beasts)
 local Boats = require(script.Boats)
 local Camps = require(script.Camps)
 local Data = require(script.Data)
+local Dress = require(script.Dress)
 local Fight = require(script.Fight)
 local Land = require(script.Land)
 local March = require(script.March)
@@ -34,6 +36,9 @@ type Session = {
 }
 
 local sessions: { [Player]: Session } = {}
+-- Screens that asked for all units while the save was still loading. They ask only until they hear of
+-- their coins, so without this they would never learn of the guards that already stand in the camps.
+local waiting: { [Player]: boolean } = {}
 local freeHomes: { Model } = {}
 
 local act, state, fx = Wire.get("Act"), Wire.get("State"), Wire.get("Fx")
@@ -109,6 +114,8 @@ local function push(player: Player, session: Session)
 		style = profile.style,
 		ult = profile.ult,
 		ults = profile.ults,
+		classes = profile.classes,
+		levels = profile.levels,
 	})
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -360,7 +367,7 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 			session.dirty = true
 			tell(player, "Picked", Powers.Styles[name].name)
 		else
-			tell(player, "No", "Beat harder camps to unlock that style")
+			tell(player, "No", "Beat harder camps to unlock that class")
 		end
 	end,
 	PickUlt = function(player, session, name)
@@ -391,6 +398,8 @@ act.OnServerEvent:Connect(function(player: Player, name: any, a: any, b: any, c:
 	if session and action and session.budget > 0 then
 		session.budget -= 1
 		action(player, session, a, b, c)
+	elseif name == "Ready" and not session then
+		waiting[player] = true
 	end
 end)
 
@@ -482,30 +491,11 @@ Camps.onCleared = function(camp, player)
 		local first = camp.level > session.profile.best
 		session.profile.best = math.max(session.profile.best, camp.level)
 		session.dirty = true
-		local unlocked = nil
-		for _, style in Powers.Styles do
-			if first and style.unlock == camp.level then
-				unlocked = style.name
-			end
-		end
-		for _, ult in Powers.Ults do
-			if first and ult.unlock == camp.level then
-				unlocked = ult.name
-			end
-		end
-		local clones = nil
-		for kind, info in Config.Kinds :: any do
-			if first and info.unlock == camp.level then
-				clones = kind .. " clones"
-			end
-		end
 		tell(player, "Cleared", {
 			level = camp.level,
 			coins = coins,
 			first = first,
-			unlocked = if unlocked and clones
-				then `{unlocked} and {clones}`
-				else unlocked or clones,
+			unlocked = if first then Journey.words(camp.level) else nil,
 			camp = camp.model.Name,
 		})
 		questDid(player, session)
@@ -560,79 +550,7 @@ local function deliver(player: Player, session: Session, camp: Camps.Camp)
 	end
 end
 
--- What a fighting style looks like on the player: the models chosen in Config.Gear, from
--- ReplicatedStorage.GearModels (scripts/import-models.js gear). `sword`: the level of the weapon.
-local function giveGear(character: Model, style: string, sword: number)
-	local old = character:FindFirstChild("Gear")
-	if old then
-		old:Destroy()
-	end
-	local right = (
-		character:WaitForChild("RightHand", 5) or character:FindFirstChild("Right Arm")
-	) :: BasePart?
-	local left = (
-		character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")
-	) :: BasePart?
-	local head = character:FindFirstChild("Head") :: BasePart?
-	if not right or not left or not head then
-		return
-	end
-	local gear = Instance.new("Model")
-	gear.Name = "Gear"
-	local function attach(on: BasePart, part: BasePart)
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = on, part
-		weld.Parent = part
-		part.Anchored, part.Massless = false, true
-		part.Parent = gear
-	end
-	local function wear(on: BasePart, name: string, scale: number, at: CFrame)
-		local model = (ReplicatedStorage :: any).GearModels[name]:Clone() :: Model
-		model:ScaleTo(scale)
-		model:PivotTo(on.CFrame * at)
-		for _, piece in model:GetChildren() do
-			attach(on, piece :: BasePart)
-		end
-		model:Destroy()
-	end
-	local function hold(on: BasePart, name: string, scale: number, at: CFrame)
-		for _, piece in { name, name .. "_glow" } do -- not every design glows
-			local source = (ReplicatedStorage :: any).PeopleModels:FindFirstChild(
-					piece
-				) :: MeshPart?
-			if source then
-				local part = source:Clone()
-				part.Size *= scale
-				part.CFrame = on.CFrame
-					* at
-					* CFrame.new(source:GetAttribute("Middle") :: Vector3 * scale)
-				if piece ~= name then
-					part.Material = Enum.Material.Neon
-				end
-				attach(on, part)
-			end
-		end
-	end
-	-- an R6 arm reaches down to its hand; an R15 hand is one already
-	local low = CFrame.new(0, if right.Name == "RightHand" then -0.1 else -0.8, 0)
-	local ahead = CFrame.Angles(-math.pi / 2, 0, 0) -- what points up points forward
-	local worn = Config.Gear
-	if style == "Giant" then
-		wear(right, worn.Fist .. "R", 0.72, low * CFrame.new(0, -0.3, 0) * ahead)
-		wear(left, worn.Fist .. "L", 0.72, low * CFrame.new(0, -0.3, 0) * ahead)
-	elseif style == "Wizard" then
-		local staffs = Config.Staffs
-		local staff = staffs.names[math.min(#staffs.names, sword // staffs.each + 1)]
-		local lean = CFrame.Angles(math.rad(-40), 0, math.rad(-32))
-		hold(right, staff, 0.7, low * lean * CFrame.new(0, 0.6, 0))
-		wear(head, worn.Hat, 0.8, CFrame.new(0, head.Size.Y / 2 - 0.12, 0))
-	else
-		wear(right, worn.Sword, 0.75, low * ahead * CFrame.new(0, 0.55, 0))
-	end
-	gear.Parent = character
-end
-
--- Puts on the chosen style, at normal size.
+-- Puts on the chosen class, at normal size.
 dressStyle = function(player: Player, session: Session)
 	local character = player.Character
 	if character and character.Parent then
@@ -641,7 +559,7 @@ dressStyle = function(player: Player, session: Session)
 			session.fight.size = 1
 			character:ScaleTo(1)
 		end
-		giveGear(character, session.profile.style, session.profile.levels.Sword)
+		Dress.put(character, session.profile.style, session.profile.levels.Sword)
 	end
 end
 
@@ -662,7 +580,7 @@ local function onCharacter(player: Player, character: Model)
 	local start = session.home:FindFirstChild("Start") :: BasePart
 	character:PivotTo(start.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.pi, 0))
 	task.spawn(pcall, player.RequestStreamAroundAsync, player, start.Position, 5) -- the home loads first
-	giveGear(character, session.profile.style, session.profile.levels.Sword)
+	Dress.put(character, session.profile.style, session.profile.levels.Sword)
 	human.Died:Connect(function()
 		Camps.drop(player)
 	end)
@@ -714,6 +632,10 @@ local function join(player: Player)
 		) :: TextLabel
 	owner.Text = player.DisplayName .. "'s army"
 	muster(player, session)
+	if waiting[player] then
+		waiting[player] = nil
+		Army.sendAll(player)
+	end
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
 	end)
@@ -724,6 +646,7 @@ end
 
 local function leave(player: Player)
 	Camps.drop(player)
+	waiting[player] = nil
 	local session = sessions[player]
 	if session then
 		sessions[player] = nil

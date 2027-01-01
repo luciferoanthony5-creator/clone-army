@@ -24,7 +24,8 @@ end
 
 Config.StartCoins = 60 -- exactly three clones
 
--- Clone types. Same income for all; type only decides how a clone fights.
+-- Clone types. Same income for all; type only decides how a clone fights. When a player gets them is in
+-- Journey.luau.
 Config.Kinds = {
 	Brawler = {
 		order = 1,
@@ -35,7 +36,6 @@ Config.Kinds = {
 		rate = 0.9,
 		speed = 21,
 		row = 1,
-		unlock = 0,
 	},
 	Archer = {
 		order = 2,
@@ -46,7 +46,6 @@ Config.Kinds = {
 		rate = 1.3,
 		speed = 21,
 		row = 2,
-		unlock = 2,
 	},
 	Tank = {
 		order = 3,
@@ -57,7 +56,6 @@ Config.Kinds = {
 		rate = 1.1,
 		speed = 20,
 		row = 0,
-		unlock = 3,
 	},
 }
 
@@ -374,8 +372,8 @@ Config.SwimSpeed = 12 -- so a bridge or a boat is worth the walk
 Config.Dock = 46 -- how far a dock reaches out from the shore
 Config.Boat = { speed = 48, back = 14, turn = 1.1, wide = 16, long = 38, deck = 2.6, alone = 60 } -- deck: over the water; alone: seconds until an empty one is put away
 
--- Which designs the fighting styles wear (options/gear-*.png has the numbers). All are in the game.
-Config.Gear = { Sword = "Sword4", Fist = "Fist1", Hat = "Hat1" }
+-- The model of the fist that the Giant's "Big fist" drops from the sky.
+Config.Fist = "Fist1R"
 -- The Wizard's staff (art/models/gear.py) is a new one after every `each` steps of "Better sword".
 Config.Staffs = {
 	each = 4,

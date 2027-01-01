@@ -159,6 +159,76 @@ MOVES.Cast = { -- the staff is drawn in, then pushed at the enemy
 	{ at = 0.46 },
 }
 
+-- The Archer: the left arm holds the bow out, the right hand draws to the cheek and lets go.
+MOVES.Shoot = {
+	{ at = 0 },
+	{ at = 0.07, left = 1.55, lx = 0.35, right = 1.5, rx = 0.5, re = 1.5, twist = -0.5 },
+	{ at = 0.13, left = 1.55, lx = 0.45, right = 1.45, rx = -0.2, re = 2.1, twist = -0.6 },
+	{ at = 0.2, left = 1.55, lx = 0.45, right = 1.3, rx = -0.9, re = 1.2, twist = -0.6 },
+	{ at = 0.42 },
+}
+MOVES.PowerShot = { -- wide legs, a long draw, then the arm flies back
+	{ at = 0 },
+	{
+		at = 0.12,
+		left = 1.5,
+		lx = 0.35,
+		right = 1.5,
+		rx = 0.5,
+		re = 1.4,
+		twist = -0.4,
+		lean = 0.15,
+		drop = 0.5,
+	},
+	{
+		at = 0.33,
+		left = 1.55,
+		lx = 0.6,
+		right = 1.45,
+		rx = -0.4,
+		re = 2.2,
+		twist = -0.8,
+		lean = -0.15,
+		drop = 0.8,
+	},
+	{
+		at = 0.42,
+		left = 1.6,
+		lx = 0.5,
+		right = 1,
+		rx = -1.5,
+		re = 0.4,
+		twist = -0.7,
+		lean = -0.2,
+		drop = 0.7,
+	},
+	{ at = 0.62, left = 1.5, lx = 0.5, right = 0.9, rx = -1.4, twist = -0.6, drop = 0.5 },
+	{ at = 0.9 },
+}
+MOVES.ArrowRain = { -- shoots straight at the sky, twice
+	{ at = 0 },
+	{ at = 0.16, left = 2.7, right = 2.4, re = 1.6, lean = -0.35, drop = 0.4 },
+	{ at = 0.26, left = 2.8, right = 1.7, rx = -0.7, re = 0.8, lean = -0.4, drop = 0.4 },
+	{ at = 0.4, left = 2.7, right = 2.4, re = 1.6, lean = -0.35, drop = 0.4 },
+	{ at = 0.5, left = 2.8, right = 1.7, rx = -0.7, re = 0.8, lean = -0.4, drop = 0.4 },
+	{ at = 0.8 },
+}
+-- The Tank: the shield does the talking.
+MOVES.ShieldBash = {
+	{ at = 0 },
+	{ at = 0.12, left = 0.4, le = 1.6, right = -0.5, twist = 0.6, lean = 0.3, drop = 0.8 },
+	{ at = 0.22, left = 1.5, lx = -0.4, right = -0.8, twist = -0.7, lean = 0.6, drop = 0.6 },
+	{ at = 0.42, left = 1.5, lx = -0.4, right = -0.8, twist = -0.75, lean = 0.55, drop = 0.6 },
+	{ at = 0.72 },
+}
+MOVES.IronWall = { -- the shield up, then planted in the ground, and he stands behind it
+	{ at = 0 },
+	{ at = 0.25, left = 2.6, le = 0.3, right = 0.6, lean = -0.3 },
+	{ at = 0.4, left = 0.9, le = 0.9, lx = -0.5, right = 0.4, lean = 0.5, drop = 1.2 },
+	{ at = 0.9, left = 0.9, le = 0.9, lx = -0.5, right = 0.4, lean = 0.4, drop = 1.1 },
+	{ at = 1.2 },
+}
+
 -- Finishing moves: a performance of the whole body. The hit is at 2.2 seconds (Powers.ultTime), the
 -- pose after it is held, and the last moment goes back to standing.
 MOVES.SkyCut =
@@ -238,6 +308,29 @@ MOVES.GiantBody = { -- the giant itself: a tucked jump, then both feet and both 
 	{ at = 2.05, right = 2.9, left = 2.9, lean = -0.3, drop = 0.2 },
 	{ at = 2.22, right = 0.8, left = 0.8, lean = 0.9, drop = 1 },
 	{ at = 3.6, right = 0.7, left = 0.7, lean = 0.85, drop = 1 },
+}
+MOVES.ArrowStorm = { -- kneels, draws longer than anyone can, and shoots it all into the sky
+	{ at = 0 },
+	{ at = 0.4, left = 0.6, right = 0.4, re = 1, lean = 0.6, drop = 1.4 },
+	{ at = 0.9, left = 2.2, right = 2, re = 1.2, lean = -0.1, drop = 1.1 },
+	{ at = 1.3, left = 2.7, right = 2.1, rx = -0.3, re = 2.1, twist = -0.3, lean = -0.4, drop = 1 },
+	{ at = 1.42, left = 2.8, right = 1.4, rx = -1.4, re = 0.3, lean = -0.5, drop = 0.6 },
+	{ at = 2.05, left = 2.7, right = 1.2, rx = -1.4, lean = -0.45, drop = 0.4 },
+	{ at = 2.2, left = 0.5, right = 0.9, rx = -1.2, twist = -0.3, lean = 0.4, drop = 0.6 },
+	{ at = 2.95, left = 0.5, right = 0.9, rx = -1.2, twist = -0.3, lean = 0.35, drop = 0.6 },
+	{ at = 3.25 },
+}
+MOVES.ShieldFall = { -- beats his shield twice, calls it down with both arms, and braces
+	{ at = 0 },
+	{ at = 0.35, left = 1.3, le = 1.3, right = 0.2, re = 1.2, lean = 0.2, drop = 0.6 },
+	{ at = 0.5, left = 1.3, le = 1.3, right = 1.3, rx = 0.8, re = 0.8, lean = 0.3, drop = 0.7 },
+	{ at = 0.75, left = 1.3, le = 1.3, right = 0.2, re = 1.2, lean = 0.2, drop = 0.6 },
+	{ at = 0.9, left = 1.3, le = 1.3, right = 1.3, rx = 0.8, re = 0.8, lean = 0.3, drop = 0.7 },
+	{ at = 1.35, left = 2.8, lx = 0.4, right = 2.8, rx = -0.4, lean = -0.45 },
+	{ at = 2, left = 2.9, lx = 0.4, right = 2.9, rx = -0.4, lean = -0.5 },
+	{ at = 2.2, left = 1.2, le = 0.8, right = 0.4, lean = 0.8, drop = 1.4 },
+	{ at = 2.95, left = 1.2, le = 0.8, right = 0.4, lean = 0.75, drop = 1.4 },
+	{ at = 3.25 },
 }
 MOVES.StarFall = { -- draws a slow circle at the sky with the staff, then pulls the stars down
 	{ at = 0 },

@@ -3,6 +3,7 @@
 -- ServerScriptService and press Play, or run scripts/test.luau in Edit mode.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Journey = require(ReplicatedStorage.Shared.Journey)
 local Paths = require(ReplicatedStorage.Shared.Paths)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
@@ -194,7 +195,7 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["styles and finishing moves unlock, and a save cannot hold what it has not"] = function()
 		local profile = Rules.newProfile()
-		check(Rules.hasStyle(profile, "Sword") and not Rules.hasStyle(profile, "Giant"))
+		check(Rules.hasStyle(profile, "Sword") and not Rules.hasStyle(profile, "Archer"))
 		check(Rules.hasUlt(profile, "SkyCut") and not Rules.hasUlt(profile, "BlackSun"))
 		check(not Rules.hasStyle(profile, 3) and not Rules.hasUlt(profile, "Nope"))
 		profile.style, profile.ult = "Wizard", "BlackSun"
@@ -202,7 +203,7 @@ local CASES: { [string]: () -> () } = {
 		check(profile.style == "Sword" and profile.ult == "SkyCut")
 		check(profile.power == 0)
 		profile.power = 500 -- a full finishing move is the most a save can hold
-		profile.best, profile.ults = 3, { BlackSun = true }
+		profile.best, profile.ults = 4, { BlackSun = true }
 		profile.style, profile.ult = "Wizard", "BlackSun"
 		Rules.repair(profile)
 		check(profile.style == "Wizard" and profile.ult == "BlackSun" and profile.power == 100)
@@ -214,6 +215,71 @@ local CASES: { [string]: () -> () } = {
 		for name, style in Powers.Styles do
 			check(#style.moves == 2 and Powers.Moves[style.moves[1]], name)
 		end
+	end,
+	["the journey gives everything once, in order, and names each next step"] = function()
+		local given = {}
+		for index, chapter in Journey.Chapters do
+			check(chapter.level == index - 1 and #chapter.unlocks > 0)
+			for _, unlock in chapter.unlocks do
+				local id = unlock.kind .. unlock.name
+				check(not given[id], id .. " twice")
+				given[id] = true
+			end
+			for _, need in chapter.ready do
+				local upgrade = (Config.Upgrades :: any)[need.upgrade]
+				check(upgrade and need.level <= upgrade.max, need.upgrade)
+				local before = if index > 1 then Journey.Chapters[index - 1].ready else {}
+				for _, old in before do
+					check(old.upgrade ~= need.upgrade or old.level <= need.level, "never back")
+				end
+			end
+		end
+		check(#Journey.Chapters == #Config.Camps + 1)
+		for name in Powers.Styles do
+			check(given["class" .. name], name)
+		end
+		for kind in Config.Kinds :: any do
+			check(given["clone" .. kind], kind)
+		end
+		for name, ult in Powers.Ults do
+			check(given["ult" .. name] or Powers.Styles[ult.style], name)
+		end
+		-- whoever follows the words gets through all of it
+		local profile, guard = Rules.newProfile(), 0
+		profile.step = "done"
+		while profile.best < #Config.Camps do
+			guard += 1
+			check(guard < 100)
+			local need = Journey.missing(profile.levels, profile.best + 1)
+			local words = Rules.nextStep(profile)
+			if need then
+				check(
+					string.find(words, (Config.Upgrades :: any)[need.upgrade].name, 1, true),
+					words
+				)
+				profile.levels[need.upgrade] += 1
+			else
+				check(string.find(words, "Beat", 1, true), words)
+				profile.best += 1
+			end
+		end
+		check(string.find(Rules.nextStep(profile), "Galaxy"))
+	end,
+	["whoever had the Wizard before the journey keeps it"] = function()
+		local old: any = { best = 3 }
+		Rules.keepClasses(old)
+		check(old.classes.Wizard and old.journey == 1)
+		local profile = Rules.newProfile()
+		profile.best, profile.classes, profile.style = 3, old.classes, "Wizard"
+		Rules.repair(profile)
+		check(profile.style == "Wizard" and Rules.hasUlt(profile, "StarFall"))
+		local fresh: any = Rules.newProfile()
+		fresh.best = 3
+		Rules.keepClasses(fresh)
+		check(not Rules.hasStyle(fresh, "Wizard"), "new players get it after level 4")
+		local low: any = { best = 2 }
+		Rules.keepClasses(low)
+		check(low.classes == nil)
 	end,
 	["the goal walks through the loop"] = function()
 		local profile = Rules.newProfile()
@@ -254,7 +320,8 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.goal(profile, false) == "egg")
 		check(Rules.buyEgg(profile, 0, 0) and profile.coins == 0)
 		local goal, words = Rules.goal(profile, false)
-		check(goal == "none" and words == "" and profile.step == "done")
+		check(goal == "none" and profile.step == "done")
+		check(string.find(words, "Log Fort"), "from here on it names the next step: " .. words)
 		check(not Rules.buyEgg(profile, 0, 0))
 	end,
 	["the guide shows once how a strong worker becomes a fighter"] = function()

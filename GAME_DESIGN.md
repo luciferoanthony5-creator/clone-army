@@ -4,7 +4,7 @@
 
 ## The loop (one to three minutes)
 
-1. **Clone.** Press E at the machine. Your copies wear your avatar. The starting coins buy exactly three.
+1. **Clone.** Press E at the machine. Your copies wear the class that fights the way they do. The starting coins buy exactly three.
 2. **March.** Walk to a camp. Its sign shows what is frozen inside before you fight.
 3. **Smash.** Swing your sword beside your clones. Orders: follow, charge, retreat.
    - **Charge** is the only order in which clones fight: guards, and the player you are fighting.
@@ -21,11 +21,46 @@ arrow leads to it.
 200 after about five minutes. The first five sword steps and four health steps are cheap for that; the later
 ones are as before. Saves from before keep their strength.
 
-Long goals: five camp levels, Archer and Tank unlocks, five mutations, the beasts of the crater.
+## The path (2026-12-31, asked for by the owner: one thought-out order, classes and progression together)
+
+`src/shared/Journey.luau` is the only place that says what unlocks when. One chapter for each camp level:
+
+| Beat | You get | Have these first (advice, never a lock) |
+| --- | --- | --- |
+| start | Swordsman, Brawler clones | |
+| 1 Raider Tents | Archer, Archer clones | |
+| 2 Log Fort | Giant | sword 3, workers 1, health 4, army 1, clones 1 |
+| 3 Rock Towers | Tank, Tank clones | workers 2, army 2, clones 2, sword 5, health 5 |
+| 4 Troll Tents | Wizard | workers 3, army 4, clones 3, sword 7, health 7 |
+| 5 Beast Crater | Black Sun | workers 4, army 5, clones 5, sword 9, health 9 |
+
+- Every level gives something; a class and the clones that fight like it come together.
+- After the first egg the ribbon names one next step at a time (`Rules.nextStep`): an upgrade, or the camp. After
+  the crater: an army of Galaxy clones, then every upgrade. The arrow still leads only to the first cage and egg.
+- The Path window (J) shows all of it as stepping stones.
+- The Wizard moved from level 3 to level 4. Saves that had it keep it (`Rules.keepClasses`).
+- How long it all takes: `progression.xlsx`, made by `scripts/pace.py` from the real rules.
+
+## The five classes
+
+Earned on the path, never bought. A class changes the fight and the look. In code and saves they are `style`.
+
+| Class | Body | Fights | Moves | Finishing move |
+| --- | --- | --- | --- | --- |
+| Swordsman | Knight | linked cuts | Dash cut, Cut storm | Sky Cut |
+| Archer | Forest Hood | quick arrows from afar | Power shot (through a whole line), Arrow rain | Arrow Storm |
+| Giant | Mountain Man, larger | slow fists, grows with hits | Stomp, Big fist | Giant You |
+| Tank | Steel Guard | mace; takes a third less damage | Shield bash, Iron wall (4 s almost nothing gets through) | Shield Fall |
+| Wizard | Crystal Sage | stars from afar | Star drop, Magic ring | Star Fall |
+
+- No giant fists and no wizard hat any more (owner). The Wizard's staff still changes every 4 sword steps.
+- The avatar stays under the class body, unseen, and does all the moving; `client/Wear.luau` bends the class body the same
+  way. So a new animation or move needs nothing extra for the classes.
+- Plain clones wear the class of their kind: Brawler the Knight, Archer the Forest Hood, Tank the Steel Guard.
 
 ## Kept from the old folder's ideas
 
-- Clones are copies of the player's avatar.
+- Clones are copies of the player. Since the classes (2026-12-31) that means the class bodies, not the avatar.
 - A clone fights or works. Workers earn coins but are not there to protect you.
 - Raids are walked in the shared world, and the prize is carried home by hand.
 - Clones beaten in battle are back after 30 seconds (was ten; too quick for the owner, 2026-12-28).
@@ -146,8 +181,7 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
 
 ## Fighting (built 2026-12-27)
 
-- Three styles: Sword Hero (from the start), Giant (level 2 camp; every hit makes you grow), Star
-  Wizard (level 3 camp; fights from far). Each has two moves; everybody has a dash.
+- Five classes: see "The five classes". Each has two moves; everybody has a dash. The sword upgrade helps every one.
 - **Plain hits come in rows of four** (2026-12-30, after the owner's reel of linked sword swings): each swing
   starts where the last one ended, with hips, legs and a step into it. The fourth is a spin (sword) or both
   fists on the ground (Giant); it hits 1.6 times as hard, throws guards and players, and is followed by a longer
@@ -210,5 +244,4 @@ that reach every fight, move, cage and boss. It keeps its own saves. In the live
   original (owner, 2026-12-27). Old Kaboom (a tortoise with a volcano for a shell), King Gloop (a slime with swallowed
   clones) and Bonejaw (a horned tyrant in bone and basalt) each have their own place. No two share an attack; each is
   marked on the ground before it lands (`Config.BeastMoves`).
-- The five player classes (`art/models/modern.py`, looks approved) come in the version after this release
-  (owner, 2026-12-28). Still open: how a player gets one, and whether it changes more than the look.
+- The five player classes are in: see "The five classes" above.

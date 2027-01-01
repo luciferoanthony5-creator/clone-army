@@ -1,6 +1,6 @@
 -- The way of a new player: clone, put one to work, the quest, the egg. Then the orders: retreat
 -- marches home, follow comes back, also from an island. In Play mode (about 100 s, the orders alone 70 s):
---   node scripts/steps.js "client @scripts/start.luau" "wait 105000" "client return workspace:GetAttribute('BotLog')"
+--   node scripts/steps.js play "wait 4000" "bot scripts/start.luau 170" stop
 local PART = "all" -- or "path" or "orders" alone
 local player = game.Players.LocalPlayer
 local remotes = game.ReplicatedStorage.Remotes
@@ -61,7 +61,7 @@ task.spawn(function()
 			check("the egg can be opened", function() return prompt and prompt.Enabled end)
 			prompt:InputHoldBegin() task.wait(prompt.HoldDuration + 0.4) prompt:InputHoldEnd()
 			check("a clone hatches", function() return (seen.Opened or 0) > opened and #state.clones > had, #state.clones end, 5)
-			check("the guide is done", function() return state.goal == "none" and state.goalText == "" end)
+			check("the ribbon names the next step, without an arrow", function() return string.find(state.goalText, "Log Fort") ~= nil and workspace.GuideArrow.Transparency == 1, state.goalText end)
 		end
 		if PART == "path" then return end
 		-- orders; the tester's trips bring the clones along
@@ -94,6 +94,6 @@ task.spawn(function()
 		check("and back over it", function() local good, n = on(side) return good, `{n}, {math.floor(os.clock() - went)} s` end, 45)
 	end)
 	if not ok then note("ERROR " .. tostring(why)) end
-	note(`{passed} passed, {failed} failed`)
+	note(`{passed} passed, {failed} failed`) note("end")
 end)
-return "start test running"
+return "start test started"

@@ -349,7 +349,8 @@ def armour(a, plates, trim, under, glove, boot):
         a.rigid(side + "LowerLeg", g)
 
 
-def knight():
+def knight(bare=False):
+    """bare: without sword and shield, for the worker (light.py puts a pick in the hand)."""
     a = Avatar("Knight")
     armour(a, "steel_l", "gold", "navy", "leather", "steel")
     a.head(classes.knight)
@@ -369,10 +370,13 @@ def knight():
         g.prism((s * 0.5, 2.68, -0.2), [(-0.17, 0.2), (0.17, 0.2), (0.2, -0.18), (0, -0.28), (-0.17, -0.18)], 0.07, "steel", (4, s * -38, 0), 0.025)
         a.rigid(side + "UpperLeg", g)
     cloak(a, "red", "gold")
-    g = Geo(7)
-    with grip(g, 1):
-        sword(g)
-    a.rigid("RightHand", g, (1.325, 2.70, -0.01))
+    if not bare:
+        g = Geo(7)
+        with grip(g, 1):
+            sword(g)
+        a.rigid("RightHand", g, (1.325, 2.70, -0.01))
+    if bare:
+        return a
     g = Geo(8)
     with shoulder(g, -1, 0.80, 0.2):  # strapped to the forearm, facing out and forward
         with g.at((0, 0.05, -0.06), (0, 52, 0), 0.72):
@@ -633,7 +637,8 @@ def mountain_man():
     return a
 
 
-def crystal_sage():
+def crystal_sage(bare=False):
+    """bare: without the staff; it changes with the player's "Better sword" (Config.Staffs)."""
     a, m = Avatar("Crystal Sage"), gear(classes.crystal_sage)
     a.ready = dict(READY, LArm=(6, 0, -16), LFore=(44, 0, 0), RLeg=(-1, 0, 2), RShin=(0, 0, 0), RFoot=(1, 0, 0), LLeg=(3, 0, -2), LShin=(-4, 0, 0), LFoot=(1, 0, 0))
     a.fists = (1,)
@@ -645,7 +650,8 @@ def crystal_sage():
     suit(a, m, wide=0.5, deep=0.74)
     sleeves(a, m, lambda v: min(q[1] for q in v) > 1.9, 0.44)
     a.boots("purple_d", "gold_d")
-    weapon(a, m, 0.66, 24)
+    if not bare:
+        weapon(a, m, 0.66, 24)
     return a
 
 

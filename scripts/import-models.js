@@ -7,7 +7,7 @@
 //        node scripts/import-models.js bosses [id]   the new bosses (art/models/bosses.py -- export art/export),
 //        which take the place of the old ones of the same name in BeastModels
 //        node scripts/import-models.js gear [id]   weapons, fists, staffs, hats (art/export_gear.py), which
-//        become ReplicatedStorage.GearModels; Config.Gear says which are worn
+//        become ReplicatedStorage.GearModels; Config.Fist is the only one still used
 // Studio must be in Edit mode with this code synced, and the art folder approved for uploads in
 // Studio: Assistant Settings -> MCP Permissions.
 const fs = require("fs"), path = require("path"), os = require("os");

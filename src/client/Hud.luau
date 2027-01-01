@@ -7,11 +7,13 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Journey = require(ReplicatedStorage.Shared.Journey)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Bars = require(script.Parent.Bars)
 local Battle = require(script.Parent.Battle)
 local Eye = require(script.Parent.Eye)
 local Streak = require(script.Parent.Streak)
+local PathWindow = require(script.Parent.PathWindow)
 local PowerWindows = require(script.Parent.PowerWindows)
 local Sounds = require(script.Parent.Sounds)
 local TestMenu = require(script.Parent.TestMenu)
@@ -223,7 +225,7 @@ drawArmy = function()
 		buy.coin.Visible = not locked
 		Theme.setIcon(buy.icon, if locked then "locked" else (ICON :: any)[kind])
 		buy.price.Text = if locked
-			then `Beat level {(Config.Kinds :: any)[kind].unlock}`
+			then `Beat level {Journey.levelOf("clone", kind)}`
 			else tostring(price)
 		buy.price.Position = UDim2.new(0, if locked then buy.left else buy.left + 22, 0.5, 1)
 	end
@@ -666,6 +668,7 @@ function Hud.update(now: any)
 	Battle.set(now.style, now.ult)
 	Battle.show(not now.carrying and not Theme.anyOpen(), not Theme.anyOpen())
 	PowerWindows.update(now)
+	PathWindow.update(now)
 	drawArmy()
 end
 
@@ -704,7 +707,8 @@ local function makeScreen(touch: boolean)
 				end,
 				Theme.Pair.Cyan,
 			},
-			{ "slashes", "Moves", PowerWindows.toggleMoves, Theme.Pair.Red },
+			{ "crown", "Path", PathWindow.toggle, Theme.Pair.Gold },
+			{ "slashes", "Class", PowerWindows.toggleMoves, Theme.Pair.Red },
 			{
 				"speaker",
 				"Sound",
@@ -1018,6 +1022,7 @@ function Hud.start()
 	makeArmyWindow()
 	makeSoundWindow()
 	PowerWindows.start()
+	PathWindow.start()
 	if Config.isTester(Players.LocalPlayer) then
 		TestMenu.start()
 	end
