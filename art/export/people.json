@@ -1654,20 +1654,20 @@
 		"print": "f6ec1e6b7ebf92013a2ece4318d2dc9e8ef612f1"
 	},
 	"long_sword": {
-		"triangles": 451,
+		"triangles": 709,
 		"size": [
-			1.002,
-			7.065,
-			0.624
+			2.18,
+			7.544,
+			0.28
 		],
 		"middle": [
-			0.181,
-			2.667,
+			0,
+			2.428,
 			0
 		],
 		"map": true,
-		"id": "135868637476055",
-		"print": "32b1d5848f54d6f7a4b151733b712a347af241f8"
+		"id": "72681210263019",
+		"print": "c3373e451ad69444d71fadc725835ff6e79d9a10"
 	},
 	"war_hammer": {
 		"triangles": 490,

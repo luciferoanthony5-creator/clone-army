@@ -21,7 +21,7 @@ const SCENES = {
 	hurt: { before: [...style("Sword"), "test upgrades 0", ...camp(3), "test god", near], keys: ["wait 5500"], after: ["test god"] },
 	clones: { before: [...style("Sword"), ...camp(3), near, "client game.ReplicatedStorage.Remotes.Act:FireServer('Order','charge') return 1"], keys: ["keys 600 ButtonR2:40 420 ButtonR2:40 420 ButtonR2:40 420 ButtonR2:40 1500 ButtonR2:40 420 ButtonR2:40 1500"] },
 	ults1: ults("Sword", "SkyCut,GiantYou"), ults2: ults("Archer", "ArrowStorm,StarFall"), ults3: ults("Tank", "ShieldFall"), ults4: ults("Wizard", "BlackSun"),
-	boss: { before: [...style("Sword"), "test boss kaboom", "wait 3500"], keys: ["keys W+ 900 W- ButtonR2:40 420 ButtonR2:40 420 ButtonR2:40 420 ButtonR2:40 1200 LeftShift:50 300 Q:60 1700 E:60 1800"] },
+	boss: { before: [...style("Sword"), "test boss kaboom", "wait 3500", "client @scripts/beside-boss.luau"], keys: ["keys ButtonR2:40 420 ButtonR2:40 420 ButtonR2:40 420 ButtonR2:40 1200 LeftShift:50 300 Q:60 1700 E:60 1800"] },
 	sword: moves("Sword"), archer: moves("Archer"), giant: moves("Giant"), tank: moves("Tank"), wizard: moves("Wizard"),
 };
 const asked = process.argv.slice(2);

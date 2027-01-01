@@ -78,20 +78,20 @@ def shield_iron_wood(g):
 # -- the long weapons of the player classes (server/Dress.luau); the player stays their own avatar ------------
 
 def long_sword(g, L=6.2):
-    """A slim curved blade, about as long as its owner is tall. Held at the origin, the edge to +X."""
-    bend = lambda y: 0.016 * y * y
-    n = 12
-    ys = [0.62 + (L - 0.62) * i / n for i in range(n + 1)]
-    spine = [(bend(y) - 0.13, y) for y in ys[:-1]] + [(bend(L) + 0.06, L)]
-    edge = [(bend(y) + 0.13 * (1 if i < n - 1 else 0.7), y) for i, y in enumerate(ys[:-1])]
-    g.prism((0, 0, 0), spine + edge[::-1], 0.09, "steel_l", bevel=0.015)
-    g.prism((0, 0, 0), [(x + 0.065, y) for x, y in edge] + [(x - 0.01, y) for x, y in edge[::-1]], 0.06, "white")
-    g.cyl((0, 0.56, 0), 0.32, 0.1, "gold", segs=16)
-    g.box((0, 0.7, 0), (0.3, 0.22, 0.16), "gold", bevel=0.03)
-    g.cyl((0, -0.12, 0), 0.125, 1.3, "black", segs=10)
-    for i in range(6):
-        g.box((0, -0.6 + i * 0.2, 0), (0.2, 0.09, 0.27), "cream", (0, 0, 45 if i % 2 else -45), 0.01)
-    g.cyl((0, -0.8, 0), 0.155, 0.13, "gold", segs=10)
+    """A knight's long sword: straight, two edges, a cross guard, a grip for two hands. Held at the origin."""
+    v = lambda y, a, b: [(a, y, 0), (a * 0.36, y, b), (-a * 0.36, y, b), (-a, y, 0), (-a * 0.36, y, -b), (a * 0.36, y, -b)]
+    g.rings([v(0.66, 0.27, 0.075), v(L - 0.75, 0.2, 0.06), [(0, L, 0)]], "steel_l")
+    for s in (-1, 1):  # the groove
+        g.prism((0, 0, s * 0.072), [(-0.055, 0.7), (0.055, 0.7), (0.035, L * 0.66), (0, L * 0.7), (-0.035, L * 0.66)], 0.03, "steel_d")
+    g.box((0, 0.6, 0), (0.5, 0.26, 0.28), "gold", bevel=0.05)
+    for s in (-1, 1):  # the guard, a little up at the ends
+        g.path([(0, 0.57, 0), (s * 0.5, 0.57, 0), (s * 0.92, 0.68, 0)], [0.12, 0.1, 0.085], "gold", 8)
+        g.cyl((s * 0.95, 0.69, 0), 0.14, 0.17, "gold", (90, 0, 0), 10)
+    g.lathe((0, 0, 0), [(0.1, -0.92), (0.13, -0.5), (0.135, 0.1), (0.11, 0.48)], "leather", 10)
+    for y in (-0.72, -0.2, 0.32):
+        g.cyl((0, y, 0), 0.145, 0.07, "leather_d", segs=10)
+    g.cyl((0, -1.1, 0), 0.25, 0.2, "gold", (90, 0, 0), 14)
+    g.cyl((0, -1.1, 0), 0.14, 0.26, "navy", (90, 0, 0), 12)
 
 
 def long_bow(g, H=3.1):

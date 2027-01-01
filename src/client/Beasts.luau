@@ -57,6 +57,7 @@ export type Beast = {
 	spin: number, -- how fast it turns
 	hop: number, -- how far along a hop is; from 1 on it is in the air
 	move: any?, -- { name, at, windup, travel }
+	faint: number?, -- how see-through it is now
 }
 
 local rgb = Color3.fromRGB
@@ -319,6 +320,30 @@ end
 -- Adds this frame's parts and places to the lists for BulkMoveTo. Nothing here is a loop played
 -- over and over: the feet carry the body, and the rest hangs on springs.
 -- bite: 1 just struck, falling to 0; flash: 1 just hurt.
+-- A boss between the camera and the player, or round the camera, turns see-through: it would fill the screen.
+function Beasts.clear(beast: Beast, eye: Vector3, hero: Vector3?, dt: number)
+	local at, size = beast.model:GetBoundingBox()
+	local wide = math.max(size.X, size.Z) * 0.45
+	local away = at.Position - eye
+	local hides = (away * Vector3.new(1, 0, 1)).Magnitude < wide
+		and eye.Y < at.Position.Y + size.Y * 0.55
+	if hero and not hides then
+		local way = hero - eye
+		local along = away:Dot(way.Unit)
+		if along > 0 and along < way.Magnitude - 2 then
+			hides = (away - way.Unit * along).Magnitude < wide
+		end
+	end
+	local old = beast.faint or 0
+	local now = math.clamp(old + (if hides then dt else -dt) * 5, 0, 0.75)
+	if now ~= old then
+		beast.faint = now
+		for _, part in beast.parts do
+			part.LocalTransparencyModifier = now
+		end
+	end
+end
+
 function Beasts.pose(
 	beast: Beast,
 	at: CFrame,

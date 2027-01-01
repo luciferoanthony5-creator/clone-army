@@ -728,7 +728,13 @@ local function lifted(input: InputObject)
 		return
 	end
 	if finger.rests then
+		-- too long for a tap and too short for a heavy hit: a plain one, so no touch is ever lost
+		local full = gathering and os.clock() - heldAt > Powers.Heavy.full
+		local plain = held and not full and os.clock() - finger.began < Powers.Heavy.full
 		Fighter.attack(false)
+		if plain then
+			swing()
+		end
 	elseif os.clock() - finger.began < TAP and finger.moved < short() * 0.05 then
 		Fighter.attack(true)
 		Fighter.attack(false)

@@ -1339,6 +1339,9 @@ local function step(dt: number)
 						parts,
 						frames
 					)
+					local hero = Players.LocalPlayer.Character
+					local body = hero and hero:FindFirstChild("HumanoidRootPart") :: BasePart?
+					Beasts.clear(view.beast, eye, body and body.Position, pass)
 					continue
 				end
 				local scale = view.info.scale
