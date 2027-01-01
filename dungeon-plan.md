@@ -29,6 +29,33 @@ Steal crates from camps, use them to open the land's dungeon, beat its boss and 
 | Dungeon | about 5 minutes | three rooms, the boss, then out with his crate; closed, alone or with friends | a prize that coins cannot buy |
 | Next land, or again | | go on, or do the dungeon on a harder level | better prizes, your record |
 
+## Beating a camp
+
+The owner's question (voice, 2027-01-01): how to beat camps, "and who like does the most work". Claude's proposal:
+
+**The player does about 70% of the damage, three helpers together about 30%.** Helpers mostly keep some of the guards busy.
+
+- Today a clone hits for a number of its own, so the clones overtake the player as soon as there are enough of them. New: a helper's hit is a
+  **share of the player's own**, about a seventh, and more for special ones. So the split stays the same from the first camp to the last, and every
+  stronger hit the player buys makes the helpers stronger too.
+- A skilled player can beat a camp alone, slower and with more danger. Helpers make it easier but are never the key to it.
+
+**A camp in three beats**, about a minute:
+
+1. **The guards.** At most two or three go for the player at once, the others circle or fight the helpers. Every blow shows before it lands.
+2. **The captain**, tougher, with one big move that has to be dodged or blocked. When he falls the rest run away, so a bold player can go
+   straight for him.
+3. **The crate**: grab it, the alarm sounds, get out.
+
+**Each level asks for something else**, so that stronger gear alone does not carry the player through:
+
+| Level | Camp | What it teaches |
+| --- | --- | --- |
+| 1 | Raider Tents | hit in a row and dodge |
+| 2 | Log Fort | archers on the walls: get to them first |
+| 3 | Rock Towers | knights behind shields: break them with a heavy hit |
+| 4 | Troll Tents | slow, very hard blows: watch, dodge, hit back |
+
 ## Crates: what ties it together
 
 **Today** every crate holds a clone and has to go home. With fewer clones it loses its point, and the way is long: from a level 1 camp 13 to 33 seconds
@@ -84,7 +111,7 @@ everybody who likes the camps sees a dungeon in the first session.
 ## Clones
 
 Proposal: **three helpers at your side**, the best you have; all others work at home and earn coins, as workers do today. No clone is taken from
-anybody's save. Together they do about a third of the damage of a player alone.
+anybody's save. Together they do about 30% of the damage, see "Beating a camp".
 
 - "Bigger army" goes from the shop, and what was paid for it comes back as coins.
 - Loot crates stay a way to better helpers. Galaxy helpers come from harder dungeon levels instead of from the last boss alone.
@@ -111,5 +138,6 @@ promises an army. The store pictures show one too.
 
 1. **Clones**: three helpers (proposed), a small squad of about six, or none in dungeons but the army stays at camps?
 2. **The way over the sea**: opened by King Gloop (proposed), or 200 coins for each crossing as it is now? Both can be true together.
-3. **Stealing**: only from enemies (proposed for now), or from other players as well?
-4. **The name**: does "Grow a Clone Army" still fit when dungeons are the main part?
+3. **Who does the work**: player 70%, helpers 30% (proposed)?
+4. **Stealing**: only from enemies (proposed for now), or from other players as well?
+5. **The name**: does "Grow a Clone Army" still fit when dungeons are the main part?
