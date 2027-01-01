@@ -85,7 +85,7 @@ players is the strongest next step, once the loop is fun against camps.
 
 ## Look (owner, 2026-12-29: "I like the game style and theme that we built this session")
 
-Everything new matches the models in `art/models`: a bright, blocky Roblox world whose detail is built.
+Everything new matches the models in `art/models`: a blocky Roblox world in calm light whose detail is built.
 
 - **Blocks with crisp, cut edges.** Edges are slightly bevelled, rocks and monsters have flat facets. Not
   ovals, not candy.
@@ -256,12 +256,12 @@ there are notes for the next change, the game does not switch by itself. The own
 The stands at home are still plain blocks. The four ideas in `options/gear-stands.png` are older than the look above;
 the chosen one is built in that look.
 
-## The palette (open, 2026-12-31)
+## The palette: Calm afternoon (owner, 2026-12-31)
 
-The owner finds the game a little bright, likes the light in their Blox Fruits video and wants the world to match the dark red
-and gold screen. `options/look/choices.png` and `places.png` show today's look and three others, photographed in the real game.
-All four are recipes in `src/server/Look.luau`; the chosen one goes in `Look.Now`, then `studio-sync.js --look`. The models keep their colours;
-only the trees are shaded a little.
+The owner found the game a little bright, liked the light in their Blox Fruits video and picked A, "Calm afternoon", from
+`options/look/choices.png`: duller grass and earth, a blue sky with clouds, soft shadows. The few strong colours are the players, banners,
+rewards and enemies. All looks are recipes in `src/server/Look.luau`; `Look.Now` names the one in use, then `studio-sync.js --look`.
+The models keep their colours; only the trees are shaded a little.
 
 ## Test version
 

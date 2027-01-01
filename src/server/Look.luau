@@ -10,7 +10,7 @@ local Land = require(script.Parent.Land)
 local Look = {}
 
 -- Which of the recipes below the map wears.
-Look.Now = "Bright"
+Look.Now = "Calm"
 
 local M, rgb = Enum.Material, Color3.fromRGB
 -- by the name of a part; everything else is smooth
