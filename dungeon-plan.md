@@ -24,11 +24,24 @@ An RPG dungeon raid game: with a small party, steal crates from camps, use them 
 
 | Step | Time | What you do | What you get |
 | --- | --- | --- | --- |
-| Camp | about 1 minute | a quick open fight; you do at least half of the damage | coins, experience, the next weapon in the shop |
+| Camp | about 1 minute | a quick open fight, alone at first, later with your party | coins, experience, the next weapon in the shop |
 | Steal | 15 to 30 seconds | carry the crate out while the guards chase you | what is inside, or a lock of the dungeon's gate opened |
 | Stronger | seconds | spend coins: weapon and harder hits first, health second | the next camp or the dungeon is within reach |
 | Dungeon | about 5 minutes | three rooms, the boss, then out with his crate; closed, alone or with friends | a prize that coins cannot buy |
 | Next land, or again | | go on, or do the dungeon on a harder level | better prizes, your record |
+
+## The first ten minutes
+
+The owner (voice, 2027-01-01): "Maybe you do start off just by yourself, with no clothes, and then after you beat the first camp, then you can get
+clothes." Claude reads "clothes" as a misheard "clones".
+
+1. You arrive alone, with empty hands. The arrow leads to the first camp; on the way you raise your fists.
+2. You beat three raiders by yourself. This camp is made for one player with fists: about half a minute, with some danger.
+3. You steal the crate and carry it home, 13 to 33 seconds. **Inside is your first soldier**, at your level. The very first crate cannot be stolen.
+4. The coins of the camp buy the first weapon. You go to the second camp as two.
+5. The third soldier and with it the full party comes before the first dungeon.
+
+So the clone machine and its tutorial go from the start of the game, and the first thing a new player does is fight.
 
 ## Beating a camp
 
@@ -42,7 +55,7 @@ that: the clones are "equal to you".
   move of their role. So a good player still does the most in the party, and one who stands and watches does not.
 - Measure it with `scripts/fights.luau` (it prints the player's share): with three equal soldiers a player who only uses plain hits does a quarter;
   aim for 40% or more for one who uses what they have.
-- A skilled player can beat a camp alone, slower and with more danger.
+- The first camp is beaten alone. A skilled player can do it at the later ones too, slower and with more danger.
 
 **A camp in three beats**, about a minute:
 
@@ -160,6 +173,6 @@ clones. The words "army" and "clone" go from the screen, the shop and the store 
 
 ## For the owner to decide
 
-1. **Soldiers**: does one bought later start at your level (proposed) or at level 1? Own up to 8 and take 3 along (proposed)?
+1. **Soldiers**: does one got later start at your level (proposed) or at level 1? Own up to 8 and take 3 along (proposed)?
 2. **The way over the sea**: opened by King Gloop (proposed), or 200 coins for each crossing as it is now? Both can be true together.
 3. **The name**: "Grow a Clone Army" no longer fits. A new one is an experience setting, so the owner changes it.
