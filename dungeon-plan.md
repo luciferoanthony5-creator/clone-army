@@ -8,6 +8,8 @@ Not built. The owner asked for this draft on a voice call on 2027-01-01. Once de
 - Shrink the clone part; "maybe the main part of the game should be like dungeons and camps".
 - "You can do like zero damage to the army camp, and your clones like do all the damage."
 - "Most of the balancing should shift away from health and shift towards damage."
+- The crate stealing "doesn't make sense to have it in this game as it is now. But I think maybe the game should have that crate
+  stealing as important." (Claude takes the crate to be the cage that is carried out of a camp.)
 - Earlier the same day: a boss fight that has begun is closed to others, who can load into one of their own. Camps stay open to
   everybody. The three boss places become queues, each to a dungeon that ends with that boss. The game records who took part.
 
@@ -15,16 +17,36 @@ Everything below is Claude's proposal.
 
 ## In one sentence
 
-Fight through camps to get stronger, then clear the land's dungeon and its boss to open the next land.
+Steal crates from camps, use them to open the land's dungeon, beat its boss and get out with the big crate.
 
 ## The loop
 
 | Step | Time | What you do | What you get |
 | --- | --- | --- | --- |
 | Camp | about 1 minute | a quick open fight; you do at least half of the damage | coins, experience, the next weapon in the shop |
+| Steal | 15 to 30 seconds | carry the crate out while the guards chase you | what is inside, or a lock of the dungeon's gate opened |
 | Stronger | seconds | spend coins: weapon and harder hits first, health second | the next camp or the dungeon is within reach |
-| Dungeon | about 5 minutes | three rooms, then the boss; closed, alone or with friends | a prize that coins cannot buy |
+| Dungeon | about 5 minutes | three rooms, the boss, then out with his crate; closed, alone or with friends | a prize that coins cannot buy |
 | Next land, or again | | go on, or do the dungeon on a harder level | better prizes, your record |
+
+## Crates: what ties it together
+
+**Today** every crate holds a clone and has to go home. With fewer clones it loses its point, and the way is long: from a level 1 camp 13 to 33 seconds
+to the nearest home, from level 3 76 to 103, from level 4 more than 160, and there the sea lies between.
+
+**Proposal: crates go forward, not back.**
+
+- **Key crates open the dungeon.** Camps of levels 3 and 4 guard them. They are carried to the gate of the land's dungeon; three open it the first
+  time, one each time after that. From the nearest camps that takes 16 to 29 seconds to King Gloop, 13 to 31 to Bonejaw and 14 to 32 to Old Kaboom
+  (distances from `Layout.luau`, at the carrying speed once nobody chases; a little longer with guards behind you).
+- **Loot crates** at levels 1 and 2 go home as now, a short way: coins, a helper, or a discount on the next weapon. The sign
+  still shows what is inside before the fight.
+- **The boss's crate ends every dungeon.** When he falls the place begins to collapse. One player carries the crate and cannot fight, the others
+  clear the way; alone, you throw it ahead, fight, and pick it up again. Whoever gets it out opens it for the whole party.
+- **Stealing feels like a heist**: the alarm sounds at the grab, chasers come, three hits knock it loose, as today. New: the carrier can throw it,
+  to a friend or out of reach.
+- **Stealing from other players** comes later, if the owner wants it: today only those who fought at a camp can pick up its crate, and the owner
+  decided on 2026-12-28 that fights between players bring no reward.
 
 ## The journey
 
@@ -45,6 +67,7 @@ everybody who likes the camps sees a dungeon in the first session.
   2. A guard captain with two archers on ledges: block, dodge, get to the archers.
   3. A trap room in the boss's own style (Gloop: slime that rises; Bonejaw: ice that breaks; Kaboom: lava that falls).
 - **The boss**, with the moves he has now.
+- **The way out** with his crate, about 30 seconds, while the place collapses.
 - **Falling**: each player gets up twice, at the last door. If all are down at once, the run is over and everybody is back at the queue. What was
   earned in the rooms is kept.
 - **Strength goes by the number of players**: more health for each one more, never more damage for a single blow.
@@ -64,7 +87,7 @@ Proposal: **three helpers at your side**, the best you have; all others work at 
 anybody's save. Together they do about a third of the damage of a player alone.
 
 - "Bigger army" goes from the shop, and what was paid for it comes back as coins.
-- Camp cages stay as the way to better helpers. Galaxy helpers come from harder dungeon levels instead of from the last boss alone.
+- Loot crates stay a way to better helpers. Galaxy helpers come from harder dungeon levels instead of from the last boss alone.
 - The orders (follow, charge, retreat) become one: helpers fight what you fight.
 
 This would end three things decided earlier the same day: the first camp takes both clones, Old Kaboom takes the largest army, and the game's name
@@ -78,7 +101,7 @@ promises an army. The store pictures show one too.
 - Eight places are enough at 8 players a server. The place's setting was last known as 60 players, which only the owner can change.
 - A dungeon is a list of rooms in `Config`; each room is a camp of the code we have, without a cage, whose end opens the next door.
 - Each step can be played and published by itself:
-  1. King Gloop's dungeon with plain rooms: queue, three rooms, boss, prize, record.
+  1. King Gloop's dungeon with plain rooms: key crates at the gate, queue, three rooms, boss, the way out, prize, record.
   2. The owner plays it. Then the trap rooms and the feel.
   3. Clones become helpers, camps and prices follow.
   4. Bonejaw and Old Kaboom.
@@ -88,4 +111,5 @@ promises an army. The store pictures show one too.
 
 1. **Clones**: three helpers (proposed), a small squad of about six, or none in dungeons but the army stays at camps?
 2. **The way over the sea**: opened by King Gloop (proposed), or 200 coins for each crossing as it is now? Both can be true together.
-3. **The name**: does "Grow a Clone Army" still fit when dungeons are the main part?
+3. **Stealing**: only from enemies (proposed for now), or from other players as well?
+4. **The name**: does "Grow a Clone Army" still fit when dungeons are the main part?
