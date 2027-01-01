@@ -119,7 +119,6 @@ local function mayFight(player: Player, fight: State): boolean
 	return leader ~= nil
 		and leader.alive
 		and not leader.boat
-		and not Camps.carriedBy(player)
 		and os.clock() >= fight.safeUntil - 0.2 -- not in the middle of a finishing move
 		and os.clock() >= fight.brokenUntil -- nor with a broken guard
 end
@@ -928,7 +927,8 @@ function Fight.move(
 	local style = Powers.Styles[profile.style]
 	local name = if slot == 1 or slot == 2 then style.moves[slot] else nil
 	local way = flat(direction)
-	if not name or not way or not mayFight(player, fight) then
+	-- with an egg on the back: plain hits, blocks and dodges, but nothing big
+	if not name or not way or not mayFight(player, fight) or Camps.carriedBy(player) then
 		return
 	end
 	local move = Powers.Moves[name]
@@ -1054,7 +1054,12 @@ end
 function Fight.ult(player: Player, profile: Rules.Profile, fight: State, direction: any)
 	local way = flat(direction)
 	local power = fight.arena or profile.power
-	if not way or not mayFight(player, fight) or (power < 100 and not fight.quick) then
+	if
+		not way
+		or not mayFight(player, fight)
+		or Camps.carriedBy(player)
+		or (power < 100 and not fight.quick)
+	then
 		return
 	end
 	local ult = Powers.Ult

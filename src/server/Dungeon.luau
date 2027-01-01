@@ -1,7 +1,7 @@
 --!strict
--- Raids: the closed places behind the gates of the beasts. Crates of strong camps are the keys. Up to four players
+-- Raids: the closed places behind the gates of the beasts. Eggs of strong camps are the keys. Up to four players
 -- go in together; soldiers fill the free places. Rooms open one after the other, the beast waits in the last one,
--- and whoever carries its crate through the exit in time wins for everybody.
+-- and whoever carries its egg through the exit in time wins for everybody.
 -- A place lies far out beyond the sea, in the same server; each is built when it is first needed and used again.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,7 +20,7 @@ export type Run = {
 	members: { [Player]: number }, -- how often each has fallen
 	room: number, -- the last one is the beast's
 	left: number, -- enemies still standing in it
-	crate: Camps.Camp?,
+	egg: Camps.Camp?,
 	began: number,
 	till: number?, -- the place falls in then
 	over: boolean?,
@@ -185,7 +185,7 @@ local function build(index: number): Place
 	glow.Material, glow.Transparency, glow.CanCollide = Enum.Material.Neon, 0.45, false
 	Valley.label(glow, "Title", 10, UDim2.fromScale(10, 2.4), "WAY OUT")
 	local middle = roomAt(#rule.rooms + 1)
-	-- what the crate needs of a camp: where it stands
+	-- what the egg needs of a camp: where it stands
 	local stand = block(
 		model,
 		"Pod",
@@ -344,9 +344,9 @@ local function finish(run: Run)
 			Army.remove(unit, "left")
 		end
 	end
-	if run.crate then
-		Camps.forget(run.crate)
-		run.crate = nil
+	if run.egg then
+		Camps.forget(run.egg)
+		run.egg = nil
 	end
 	run.place.run = nil
 end
@@ -415,7 +415,7 @@ Dungeon.begin = begin
 -- An enemy in a raid has fallen.
 function Dungeon.knockedOut(unit: Army.Unit)
 	local run: Run = unit.camp.run
-	if run.over or unit.chase then
+	if run.over then
 		return
 	end
 	run.left -= 1
@@ -438,7 +438,7 @@ function Dungeon.knockedOut(unit: Army.Unit)
 	end
 	run.till = os.clock() + Config.Raid.seconds
 	local middle = roomAt(run.room)
-	run.crate = Camps.crate({
+	run.egg = Camps.crate({
 		model = run.place.model,
 		level = Config.Raid.level,
 		frame = run.place.at * CFrame.new(middle, 0, 0) * CFrame.Angles(0, math.pi / 2, 0),
@@ -446,11 +446,7 @@ function Dungeon.knockedOut(unit: Army.Unit)
 		run = run,
 		fighters = table.clone(run.members),
 	})
-	say(
-		run,
-		"Raid",
-		{ title = "IT IS FALLING IN!", text = "Grab his crate and run to the way out" }
-	)
+	say(run, "Raid", { title = "IT IS FALLING IN!", text = "Grab his egg and run to the way out" })
 	changed(run)
 end
 
@@ -524,7 +520,7 @@ function Dungeon.text(player: Player): string?
 	if not run then
 		return nil
 	elseif run.till then
-		return `Carry the crate out! {math.max(0, math.ceil(run.till - os.clock()))} s`
+		return `Carry the egg out! {math.max(0, math.ceil(run.till - os.clock()))} s`
 	elseif run.room > #Config.Raid.rooms then
 		return `Beat {run.beast}!`
 	end
@@ -556,7 +552,7 @@ local function start(gate: Gate)
 	gate.starter, gate.waiting = nil, {}
 	local profile = Dungeon.profile(starter)
 	if not profile or not table.find(party, starter) then
-		return -- the one with the crates has gone: it costs nothing
+		return -- the one with the eggs has gone: it costs nothing
 	end
 	local cost = Rules.raidPrice(profile, gate.beast)
 	if profile.keys < cost then
@@ -585,7 +581,7 @@ local function press(gate: Gate, player: Player)
 			Dungeon.tell(
 				player,
 				"No",
-				`Carry {need - have} more crates of level {Config.Raid.key} or higher to this gate`
+				`Carry {need - have} more eggs of level {Config.Raid.key} or higher to this gate`
 			)
 			return
 		end
@@ -594,7 +590,7 @@ local function press(gate: Gate, player: Player)
 	end
 end
 
--- Whether a carrier stands at a gate with a crate that counts there.
+-- Whether a carrier stands at a gate with an egg that counts there.
 function Dungeon.takes(player: Player, camp: Camps.Camp): boolean
 	local leader = Army.leaders[player]
 	if camp.level < Config.Raid.key or not leader then
@@ -643,7 +639,7 @@ function Dungeon.step()
 				0,
 				math.ceil(gate.goes - now)
 			)} s`
-			else `Bring crates of level {Config.Raid.key} or higher`
+			else `Bring eggs of level {Config.Raid.key} or higher`
 		if words ~= gate.said then
 			gate.said = words
 			local sign = gate.model:FindFirstChild("Sign")
@@ -659,7 +655,7 @@ function Dungeon.step()
 			if now >= run.till then
 				say(run, "Raid", {
 					title = "TOO LATE!",
-					text = "The crate is buried. Be faster next time",
+					text = "His egg is buried. Be faster next time",
 					bad = true,
 				})
 				home(run)

@@ -38,7 +38,7 @@ export type Profile = {
 	shop: boolean, -- see Rules.keepWeapons
 	xp: number, -- all experience so far; the level follows from it
 	mastery: { [string]: number }, -- blows landed with the weapon of each class
-	keys: number, -- crates brought to a gate
+	keys: number, -- eggs brought to a gate
 	raids: { [string]: { wins: number, best: number } }, -- by beast
 }
 
@@ -1110,7 +1110,7 @@ end
 -- to ("none" hides it), the words (none hide the card) and the level of the next camp.
 -- The arrow only leads up to the first cage and to the first egg. After that the words name the next
 -- step of the journey, one at a time.
--- How many crates a raid costs its starter.
+-- How many eggs a raid costs its starter.
 function Rules.raidPrice(profile: Profile, beast: string): number
 	return if profile.raids[beast] then Config.Raid.again else Config.Raid.first
 end
@@ -1121,14 +1121,14 @@ function Rules.raidWon(profile: Profile, beast: string, seconds: number)
 	profile.raids[beast] = { wins = now.wins + 1, best = math.min(now.best, math.floor(seconds)) }
 end
 
--- The raid that is next on the way: after the camps whose crates open it, until it is won.
+-- The raid that is next on the way: after the camps whose eggs open it, until it is won.
 local function nextRaid(profile: Profile): string?
 	return if profile.best >= Config.Raid.key and not profile.raids["King Gloop"]
 		then "King Gloop"
 		else nil
 end
 
--- carried: the level of the camp whose crate the player carries.
+-- carried: the level of the camp whose egg the player carries.
 function Rules.goal(
 	profile: Profile,
 	carrying: boolean,
@@ -1139,12 +1139,12 @@ function Rules.goal(
 		if raid and (carried or 0) >= Config.Raid.key and profile.keys < Config.Raid.first then
 			return "gate", `To {raid}'s gate with it! {profile.keys}/{Config.Raid.first}`
 		end
-		return "home", "Run to the trading post in town!"
+		return "home", "Run to the big nest in town!"
 	end
 	local level = math.min(profile.best + 1, #Config.Camps)
 	if profile.step == "first" then
 		if profile.best > 0 then
-			return "camp", "Carry a crate to the town: a soldier is inside!", 1
+			return "camp", "Carry an egg to the nest in town!", 1
 		end
 		return "camp", `Beat a level 1 camp: {Config.Camps[1].name}`, 1
 	elseif
@@ -1181,7 +1181,7 @@ function Rules.nextStep(profile: Profile): string
 		if raid then
 			return if profile.keys >= Config.Raid.first
 				then `Beat {raid}: start the raid at his gate!`
-				else `Beat {raid}: crates to his gate {profile.keys}/{Config.Raid.first}`
+				else `Beat {raid}: eggs to his gate {profile.keys}/{Config.Raid.first}`
 		end
 		if Rules.overSea(level) and profile.coins < Config.BoatPrice then
 			return `Save {Config.BoatPrice} coins for a boat to {Journey.campName(level)}`

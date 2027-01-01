@@ -735,7 +735,7 @@ function Hud.update(now: any)
 	pressMenu.Visible = now.goal == "shop"
 	Battle.set(now.style, now.ult, Rules.armed(now))
 	Battle.setMastery(Rules.mastery(now, now.style))
-	Battle.show(not now.carrying and not Theme.anyOpen(), not Theme.anyOpen())
+	Battle.show(not Theme.anyOpen(), not Theme.anyOpen())
 	PowerWindows.update(now)
 	ShopWindow.update(now)
 	PathWindow.update(now)
@@ -941,7 +941,7 @@ local function makeScreen(touch: boolean)
 		Size = UDim2.new(1, -120, 0, 24),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	Theme.label(carryBar.Face, "Your soldiers cover you", 13, {
+	Theme.label(carryBar.Face, "You can hit, block and dodge", 13, {
 		Position = UDim2.fromOffset(24, 28),
 		Size = UDim2.new(1, -120, 0, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -1010,7 +1010,7 @@ local function makeScreen(touch: boolean)
 		purse.Visible = not ShopWindow.shown() -- it shows the coins itself
 		place(lastScale)
 		top.Position = if on then UDim2.new(0.5, 0, 1, -64) else UDim2.new(0.5, 0, 0, edge)
-		Battle.show(not on and not (state and state.carrying), not on)
+		Battle.show(not on, not on)
 	end
 end
 

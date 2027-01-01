@@ -36,6 +36,7 @@ type Session = {
 	fellInArena: boolean?,
 }
 
+local hatchery: Model -- the big nest in town
 local sessions: { [Player]: Session } = {}
 -- Screens that asked for all units while the save was still loading. They ask only until they hear of
 -- their coins, so without this they would never learn of the guards that already stand in the camps.
@@ -53,10 +54,10 @@ local function inTown(player: Player): boolean
 	return leader ~= nil and leader.alive and Rules.inTown(leader.x, leader.z)
 end
 
--- At the trading post, where crates are handed in.
-local function atPost(player: Player): boolean
-	local leader, post = Army.leaders[player], TOWN * Config.Post
-	return leader ~= nil and Army.distance(leader.x, leader.z, post.X, post.Z) < Config.PostReach
+-- At the big nest, where stolen eggs hatch.
+local function atNest(player: Player): boolean
+	local leader, nest = Army.leaders[player], TOWN * Config.Nest
+	return leader ~= nil and Army.distance(leader.x, leader.z, nest.X, nest.Z) < Config.NestReach
 end
 
 local function push(player: Player, session: Session)
@@ -408,7 +409,7 @@ act.OnServerEvent:Connect(function(player: Player, name: any, a: any, b: any, c:
 end)
 
 Army.onDamage = function(unit, by)
-	if by and unit.camp and not unit.chase then
+	if by and unit.camp then
 		unit.camp.fighters[by] = true
 	end
 end
@@ -589,8 +590,9 @@ Camps.onDropped = function(camp, player)
 	end
 end
 
--- A freed clone joins, or turns into coins where there is no room.
-local function openCage(player: Player, session: Session, kind: string, mut: string)
+-- A soldier out of an egg joins, or turns into coins where there is no room. In a nest the egg shakes first;
+-- in the save it is hatched at once.
+local function openCage(player: Player, session: Session, kind: string, mut: string, nest: Model?)
 	local mult = (Config.Mutations :: any)[mut].mult
 	local clone = Rules.addClone(session.profile, kind, mut)
 	local coins = 0
@@ -598,24 +600,36 @@ local function openCage(player: Player, session: Session, kind: string, mut: str
 		coins = Rules.sellValue({ kind = kind, mut = mut }) * 2
 		session.profile.coins += coins
 	end
-	local leader = Army.leaders[player]
-	muster(player, session, Vector3.new(leader.x, 0, leader.z))
-	fx:FireAllClients("Opened", {
-		user = player.UserId,
-		name = (if mult == 1 then "" else mut .. " ") .. (Config.Kinds :: any)[kind].name,
-		mut = mut,
-		coins = coins,
-		job = clone and clone.job,
-		x = leader.x,
-		z = leader.z,
-	})
+	local function hatched()
+		if sessions[player] ~= session then
+			return
+		end
+		local leader = Army.leaders[player]
+		local at = if nest then nest:GetPivot().Position else Vector3.new(leader.x, 0, leader.z)
+		muster(player, session, at)
+		fx:FireAllClients("Opened", {
+			user = player.UserId,
+			name = (if mult == 1 then "" else mut .. " ") .. (Config.Kinds :: any)[kind].name,
+			mut = mut,
+			coins = coins,
+			job = clone and clone.job,
+			x = at.X,
+			z = at.Z,
+		})
+	end
+	if nest then
+		fx:FireAllClients("Egg", { nest = nest, mut = mut, once = true })
+		task.delay(Config.Egg.hatch, hatched)
+	else
+		hatched()
+	end
 end
 
 local function deliver(player: Player, session: Session, camp: Camps.Camp)
 	local kind, mut = Camps.finish(camp)
 	session.profile.pods += 1
 	Fight.charge(session.profile, session.fight, Powers.Gain.cage)
-	openCage(player, session, kind, mut)
+	openCage(player, session, kind, mut, hatchery)
 	if Rules.startQuest(session.profile) then
 		tell(player, "Quest", { done = false })
 	end
@@ -777,6 +791,7 @@ PhysicsService:CollisionGroupSetCollidable("Units", "Default", false)
 PhysicsService:CollisionGroupSetCollidable("Units", "Units", false)
 Army.start()
 local town = Valley.get():FindFirstChild("Town") :: Model
+hatchery = Valley.nest(town)
 local townEgg = Valley.egg(town, CFrame.new(20, 0.5, -8), "egg_star")
 addPrompt(townEgg, "Open", "Mystery Egg", function(player, session)
 	buyEgg(player, session, townEgg)
@@ -897,7 +912,7 @@ if ServerScriptService:GetAttribute("RunTests") then
 	require(script.Tests).run()
 end
 
--- Out on the road everyone runs; near guards they walk, and with a cage they are slow while chased.
+-- Out on the road everyone runs; near guards they walk, and with an egg they are a little slower.
 local function setPace(player: Player)
 	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not human then
@@ -909,11 +924,11 @@ local function setPace(player: Player)
 		human.MaxHealth = most
 		human.Health = most * share
 	end
-	local near, chased = Army.danger(player, Config.Danger)
+	local near = Army.danger(player, Config.Danger)
 	near = near or sessions[player].fight.arena ~= nil -- in the arena they fight, not race
 	local speed
 	if Camps.carriedBy(player) then
-		speed = if chased then Config.CarrySpeed else Config.CarryFree
+		speed = Config.CarrySpeed
 	else
 		speed = if near then Config.WalkSpeed else Config.RunSpeed
 	end
@@ -959,7 +974,7 @@ while true do
 			if Dungeon.isOut(player) then
 				Dungeon.won(camp.run)
 			end
-		elseif camp and atPost(player) then
+		elseif camp and atNest(player) then
 			deliver(player, session, camp)
 		elseif camp and Dungeon.takes(player, camp) then
 			Camps.finish(camp)

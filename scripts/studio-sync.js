@@ -3,10 +3,8 @@
 // It refuses any place that is not marked as Clone Army, so it cannot overwrite another game.
 //   node scripts/studio-sync.js              code only; the map is left alone
 //   node scripts/studio-sync.js --new-place  first time in an empty place: marks it, builds the map
-//   node scripts/studio-sync.js --new-machines  swaps only the clone machines for the current design
 //   node scripts/studio-sync.js --new-camps  rebuilds only the camps where they stand
-//   node scripts/studio-sync.js --dress    puts the Blender models on the homes and trees (Decor.luau);
-//                                          also needed after --new-machines and --rebuild-map
+//   node scripts/studio-sync.js --light    the glow and colours of the picture; in a new place
 //   node scripts/studio-sync.js --docks    puts the Blender dock over the plain ones; after --rebuild-map
 //   node scripts/studio-sync.js --town     builds only the town again; with --look --sculpt
 //   node scripts/studio-sync.js --arena    builds only the arena and the ground under it again
@@ -72,12 +70,12 @@ chunks.unshift(guard);
 if (fresh || process.argv.includes("--rebuild-map")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
 local ok, err = pcall(function() require(copy.Valley).build() end) copy:Destroy()
 return if ok then "map built" else err`);
-for (const [flag, call] of [["--new-machines", "renewMachines"], ["--new-camps", "renewCamps"]]) if (process.argv.includes(flag)) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
+for (const [flag, call] of [["--new-camps", "renewCamps"]]) if (process.argv.includes(flag)) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
 local ok, err = pcall(function() require(copy.Valley).${call}(workspace.Map) end) copy:Destroy()
 return if ok then "${call} done" else err`);
-if (process.argv.includes("--dress")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
-local ok, answer = pcall(function() return require(copy.Decor).dress(workspace.Map) end) copy:Destroy()
-return if not ok then answer elseif answer then "homes dressed: done" else "no HomeModels: run scripts/import-models.js first"`);
+if (process.argv.includes("--light")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
+local ok, err = pcall(function() require(copy.Decor).light() end) copy:Destroy()
+return if ok then "light: done" else err`);
 if (process.argv.includes("--arena")) chunks.push(`local copy = game.ServerScriptService.Server:Clone() copy.Parent = game.ServerStorage
 local ok, answer = pcall(function() return require(copy.Valley).renewArena(workspace.Map) end) copy:Destroy()
 return if ok then answer .. ": done" else answer`);

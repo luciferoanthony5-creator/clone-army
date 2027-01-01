@@ -117,7 +117,7 @@ local function goalAt(root: BasePart): Vector3?
 		local egg = town and town:FindFirstChild("Egg") :: Model?
 		return if egg then egg:GetPivot().Position else TOWN.Position
 	elseif state.goal == "home" then
-		return TOWN * (Config.Post - Vector3.new(0, 0, 9))
+		return TOWN * Config.Nest
 	end
 	if state.goal == "gate" then
 		for _, camp in (map :: any).Camps:GetChildren() do
@@ -127,7 +127,7 @@ local function goalAt(root: BasePart): Vector3?
 		end
 	end
 	for _, pod in workspace:GetChildren() do -- a pod to grab right here comes first
-		local grab = pod.Name == "FrozenPod"
+		local grab = pod.Name == "StolenEgg"
 			and pod:FindFirstChild("Grab", true) :: ProximityPrompt?
 		if
 			grab
@@ -294,6 +294,9 @@ local FX: { [string]: (any, any?) -> () } = {
 		if not shell then
 			return
 		end
+		for _, piece in shell:GetChildren() do -- the big nest is empty before
+			(piece :: BasePart).Transparency = 0
+		end
 		local rest, begun, beat = shell:GetPivot(), os.clock(), 0
 		local foot = rest * CFrame.new(0, -3, 0)
 		local color = (Config.Mutations :: any)[data.mut].color
@@ -313,6 +316,9 @@ local FX: { [string]: (any, any?) -> () } = {
 		Units.puff(rest.Position, color, 20, 2.2)
 		for _, piece in shell:GetChildren() do -- gone for a moment, then the nest has a new one
 			(piece :: BasePart).Transparency = 1
+		end
+		if data.once then
+			return
 		end
 		task.wait(1.6)
 		for _, piece in shell:GetChildren() do
@@ -623,7 +629,7 @@ local FX: { [string]: (any, any?) -> () } = {
 			"CAMP CLEARED!",
 			if data.unlocked
 				then `Unlocked: {data.unlocked}!  +{data.coins} coins`
-				else `+{data.coins} coins. Grab the crate!`,
+				else `+{data.coins} coins. Steal the egg!`,
 			YELLOW
 		)
 	end,
@@ -634,7 +640,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Dropped = function()
 		Sounds.play("Drop")
-		Hud.say(`Crate dropped! Anybody can take it. {Config.DropSeconds} seconds!`, RED, 4)
+		Hud.say(`Egg dropped! Anybody can take it. {Config.DropSeconds} seconds!`, RED, 4)
 	end,
 	Raid = function(data)
 		Sounds.play(if data.bad then "Drop" else "Grab")
@@ -657,7 +663,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Key = function(data)
 		Sounds.play("Cleared")
-		Hud.banner("CRATE AT THE GATE!", `You have {data.keys} for raids`, GREEN)
+		Hud.banner("EGG AT THE GATE!", `You have {data.keys} for raids`, GREEN)
 	end,
 	Trained = function()
 		Sounds.play("Upgraded")

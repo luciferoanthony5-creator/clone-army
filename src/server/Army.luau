@@ -52,7 +52,6 @@ export type Unit = {
 	camp: any,
 	postX: number,
 	postZ: number,
-	chase: Player?, -- a chaser runs after this player only
 	sent: string,
 	sentAt: number,
 	dead: boolean,
@@ -169,7 +168,6 @@ local function describe(unit: Unit): any
 		working = unit.working,
 		maxHp = unit.maxHp,
 		turn = unit.turn,
-		chase = unit.chase ~= nil,
 	}
 end
 
@@ -442,7 +440,8 @@ local function stepSquad(
 		table.insert(rows[unit.row], unit)
 	end
 	local within = if leader.carrying then Config.FollowRange else Config.ChargeRange
-	local charging = leader.order == "charge" and leader.alive
+	-- whoever carries an egg has no free hand: their soldiers defend them, whatever they were told
+	local charging = (leader.order == "charge" or leader.carrying) and leader.alive
 	local rival = if charging then rivalOf(leader) else nil
 	local foes = guards
 	if rival and rival.order == "charge" and others[rival.player] then
@@ -557,7 +556,7 @@ end
 local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 	unit.cool -= dt
 	-- whoever hits too weakly never gets it down, however well they dodge: that takes clones, gear or friends
-	if unit.heal and not unit.chase then
+	if unit.heal then
 		local now = os.clock()
 		unit.hp = math.min(unit.maxHp, unit.hp + unit.heal * healing(unit, clones, now) * dt)
 		local since = unit.hurtFrom
@@ -591,48 +590,27 @@ local function stepGuard(unit: Unit, clones: { Unit }, dt: number)
 	local target: Unit? = nil
 	local prey: Leader? = nil
 	local bestFar = math.huge
-	if unit.chase then
-		local leader = Army.leaders[unit.chase]
-		if leader and leader.boat then -- it stops at the shore, and gives up when they are far out
-			if distance(unit.x, unit.z, leader.x, leader.z) > 150 then
-				Army.remove(unit, "left")
-			end
-			return
+	for _, clone in clones do
+		local far = distance(unit.x, unit.z, clone.x, clone.z)
+		if
+			not clone.dead
+			and far < bestFar
+			and far < Config.CampAggro
+			and distance(clone.x, clone.z, campX, campZ) < Config.CampLeash
+		then
+			target, bestFar = clone, far
 		end
-		if leader and leader.alive then
-			prey = leader
-			bestFar = distance(unit.x, unit.z, leader.x, leader.z)
-		end
-		-- a clone standing in the way is fought first, which is how an army covers a carrier
-		for _, clone in clones do
-			local far = distance(unit.x, unit.z, clone.x, clone.z)
-			if not clone.dead and far < 7 and far < bestFar then
-				target, prey, bestFar = clone, nil, far
-			end
-		end
-	else
-		for _, clone in clones do
-			local far = distance(unit.x, unit.z, clone.x, clone.z)
-			if
-				not clone.dead
-				and far < bestFar
-				and far < Config.CampAggro
-				and distance(clone.x, clone.z, campX, campZ) < Config.CampLeash
-			then
-				target, bestFar = clone, far
-			end
-		end
-		for _, leader in Army.leaders do
-			local far = distance(unit.x, unit.z, leader.x, leader.z) + 4 -- clones shield their leader
-			if
-				leader.alive
-				and not leader.boat
-				and far < bestFar
-				and far < Config.CampAggro
-				and distance(leader.x, leader.z, campX, campZ) < Config.CampLeash
-			then
-				target, prey, bestFar = nil, leader, far
-			end
+	end
+	for _, leader in Army.leaders do
+		local far = distance(unit.x, unit.z, leader.x, leader.z) + 4 -- clones shield their leader
+		if
+			leader.alive
+			and not leader.boat
+			and far < bestFar
+			and far < Config.CampAggro
+			and distance(leader.x, leader.z, campX, campZ) < Config.CampLeash
+		then
+			target, prey, bestFar = nil, leader, far
 		end
 	end
 	unit.target = target
@@ -782,7 +760,7 @@ function Army.step(dt: number)
 	for _, unit in guards do
 		if not unit.dead then
 			-- a camp nobody is near costs nothing
-			local near = unit.chase ~= nil or unit.hp < unit.maxHp
+			local near = unit.hp < unit.maxHp
 			for _, leader in Army.leaders do
 				near = near or distance(leader.x, leader.z, unit.camp.x, unit.camp.z) < 170
 			end
@@ -810,18 +788,15 @@ function Army.inside(player: Player, test: (number, number, number) -> boolean):
 	return found
 end
 
--- Whether a guard is near a player, or still running after them.
-function Army.danger(player: Player, within: number): (boolean, boolean)
-	local leader, near = Army.leaders[player], false
+-- Whether a guard is near a player.
+function Army.danger(player: Player, within: number): boolean
+	local leader = Army.leaders[player]
 	for _, unit in Army.units do
-		if not unit.owner then
-			if unit.chase == player then
-				return true, true
-			end
-			near = near or distance(unit.x, unit.z, leader.x, leader.z) < within
+		if not unit.owner and distance(unit.x, unit.z, leader.x, leader.z) < within then
+			return true
 		end
 	end
-	return near, false
+	return false
 end
 
 -- Guards in front of a swinging player.
@@ -848,7 +823,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	Army.leaders[player] = nil
 	for _, unit in Army.units do
-		if unit.owner == player or unit.chase == player then
+		if unit.owner == player then
 			Army.remove(unit, "left")
 		end
 	end

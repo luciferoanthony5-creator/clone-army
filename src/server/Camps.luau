@@ -1,12 +1,13 @@
 --!strict
 -- Camps and their frozen pods. A camp goes: guarded -> open (guards beaten, pod can be grabbed)
--- -> carried (on a player's back, chasers after them) -> either taken home or dropped -> reset.
+-- -> carried (on a player's back; only other players are a danger then) -> either taken to the nest or dropped -> reset.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Army = require(script.Parent.Army)
+local Sculpt = require(script.Parent.Sculpt)
 local Valley = require(script.Parent.Valley)
 
 export type Camp = {
@@ -70,51 +71,29 @@ end
 
 function Camps.podName(camp: Camp): string
 	local mult = (Config.Mutations :: any)[camp.mut].mult
-	return if mult == 1 then camp.kind else `{camp.mut} {camp.kind} x{mult}`
+	local name = (Config.Kinds :: any)[camp.kind].name
+	return if mult == 1 then name else `{camp.mut} {name}`
 end
 
 local function makePod(camp: Camp): Model
 	local model = Instance.new("Model")
-	model.Name = "FrozenPod"
+	model.Name = "StolenEgg"
 	model:SetAttribute("Mut", camp.mut)
 	local color = (Config.Mutations :: any)[camp.mut].color
-	-- a wooden cage with a gold lock, the owner's pick from options/pods.png
-	local wood, bar = Color3.fromRGB(142, 98, 60), Color3.fromRGB(150, 160, 185)
-	local base = block(model, "Base", Vector3.new(4.4, 0.6, 4.4), CFrame.new(0, 0.3, 0), wood)
-	block(model, "Roof", Vector3.new(4.4, 0.6, 4.4), CFrame.new(0, 6.5, 0), wood)
-	for turn = 0, 3 do
-		local side = CFrame.Angles(0, turn * math.pi / 2, 0)
-		local post = wood:Lerp(Color3.new(), 0.2)
-		block(model, "Post", Vector3.new(0.6, 5.7, 0.6), side * CFrame.new(1.9, 3.4, 1.9), post)
-		for each = -1, 1 do
-			local at = side * CFrame.new(each * 0.85, 3.4, 1.95)
-			block(model, "Bar", Vector3.new(0.2, 5.7, 0.2), at, bar, Enum.Material.Metal)
+	-- a big egg (owner, 2027-01-01); what is inside is told by its light and its name
+	local base = block(model, "Base", Vector3.new(3, 0.4, 3), CFrame.new(0, 0.2, 0), color)
+	base.Transparency = 1
+	Sculpt.whole(
+		model,
+		if camp.mut == "Normal" then "egg_stripes" else "egg_star",
+		CFrame.new(0, 0.2, 0),
+		1.9
+	)
+	for _, each in model:GetDescendants() do
+		if each:IsA("BasePart") then
+			each.Massless, each.CanTouch = true, false
 		end
 	end
-	local gold = Color3.fromRGB(255, 200, 50)
-	block(model, "Lock", Vector3.new(1, 1.1, 0.4), CFrame.new(0, 3, -2.1), gold)
-	block(
-		model,
-		"Legs",
-		Vector3.new(1.3, 1.5, 0.7),
-		CFrame.new(0, 1.7, 0),
-		color:Lerp(Color3.new(), 0.3)
-	)
-	block(model, "Body", Vector3.new(1.4, 1.5, 0.8), CFrame.new(0, 3.2, 0), color)
-	block(
-		model,
-		"Arms",
-		Vector3.new(2.6, 1.4, 0.7),
-		CFrame.new(0, 3.2, 0),
-		color:Lerp(Color3.new(), 0.15)
-	)
-	block(
-		model,
-		"Head",
-		Vector3.new(0.95, 0.95, 0.95),
-		CFrame.new(0, 4.5, 0),
-		color:Lerp(Color3.new(1, 1, 1), 0.25)
-	)
 	if camp.mut ~= "Normal" then
 		local light = Instance.new("PointLight")
 		light.Color = color
@@ -127,8 +106,8 @@ local function makePod(camp: Camp): Model
 	label.TextColor3 = color
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Grab"
-	prompt.ActionText = "Grab"
-	prompt.ObjectText = "Caged clone"
+	prompt.ActionText = "Steal"
+	prompt.ObjectText = "Egg"
 	prompt.HoldDuration = 0.5
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
@@ -341,14 +320,14 @@ end
 
 function Camps.knockedOut(unit: Army.Unit)
 	local camp = unit.camp
-	if unit.chase or camp.state ~= "guarded" then
+	if camp.state ~= "guarded" then
 		return
 	end
 	camp.guards -= 1
 	if camp.guards <= 0 then
 		Camps.setState(camp, "open", 60)
 		setPrompt(camp, true)
-		setSign(camp, "CLEARED! Grab the crate")
+		setSign(camp, "CLEARED! Grab the egg")
 		for player in camp.fighters do
 			Camps.onCleared(camp, player)
 		end
@@ -362,15 +341,6 @@ function Camps.carriedBy(player: Player): Camp?
 		end
 	end
 	return nil
-end
-
--- Those who chase the crate of a camp give up.
-local function callOff(camp: Camp)
-	for _, unit in table.clone(Army.units) do
-		if unit.camp == camp and unit.chase then
-			Army.remove(unit, "left")
-		end
-	end
 end
 
 -- Whether a crate on the ground must not be taken from this player: see init.server.
@@ -419,27 +389,9 @@ function Camps.grab(camp: Camp, player: Player)
 	weld.Part0, weld.Part1 = root, base
 	weld.Parent = base
 	human.WalkSpeed = Config.CarrySpeed
-	local first = camp.state == "open"
 	camp.dropped = nil
 	Camps.setState(camp, "carried")
-	setSign(camp, "CRATE TAKEN!")
-	if first then
-		for index = 1, Config.Chasers do
-			local at = camp.frame * CFrame.new((index - 2) * 6, 0, -46)
-			guard(
-				camp,
-				at.X,
-				at.Z,
-				{ kind = "Brawler", chase = player, speed = Config.ChaserSpeed } -- never archers: nobody could outrun those
-			)
-		end
-	else -- the guards go after whoever has it now
-		for _, unit in Army.units do
-			if unit.camp == camp and unit.chase then
-				unit.chase = player
-			end
-		end
-	end
+	setSign(camp, "EGG STOLEN!")
 	Camps.onGrabbed(camp, player)
 end
 
@@ -473,7 +425,7 @@ end
 function Camps.carrierHit(player: Player)
 	local camp = Camps.carriedBy(player)
 	if camp and os.clock() >= camp.safeUntil then
-		camp.safeUntil = os.clock() + 1 -- three chasers at once still only count as one hit
+		camp.safeUntil = os.clock() + 1 -- three at once still only count as one hit
 		camp.hitsLeft -= 1
 		if camp.hitsLeft <= 0 then
 			Camps.drop(player)
@@ -485,7 +437,6 @@ end
 function Camps.finish(camp: Camp): (string, string)
 	local player = camp.carrier
 	if player then
-		callOff(camp)
 		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if human then
 			human.WalkSpeed = Config.WalkSpeed
@@ -505,7 +456,6 @@ function Camps.step()
 	for _, camp in table.clone(Camps.list) do
 		if os.clock() >= camp.at then
 			if camp.state == "dropped" then -- slides back to its stand, still up for grabs
-				callOff(camp)
 				camp.dropped = nil
 				stand(camp)
 				Camps.setState(camp, "open", if camp.run then nil else Config.CampReset)

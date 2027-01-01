@@ -182,7 +182,7 @@ Config.BeastGuards = {
 	},
 }
 -- Raids (see server/Dungeon). A beast listed here waits behind its gate instead of in the open.
--- prize: the kind of soldier in its crate, for everybody who took part.
+-- prize: the kind of soldier in its egg, for everybody who took part.
 Config.Dungeons =
 	{
 		["King Gloop"] = { hp = 9000, damage = 40, prize = "Lava", coins = 1000, xp = 400 },
@@ -190,7 +190,7 @@ Config.Dungeons =
 Config.Raid = {
 	players = 4,
 	wait = 15, -- seconds at the gate for friends to join
-	key = 3, -- crates of camps from this level on open a gate
+	key = 3, -- eggs of camps from this level on open a gate
 	first = 3, -- so many the first time, later `again`
 	again = 1,
 	near = 30,
@@ -344,8 +344,6 @@ Config.Tell = 0.35 -- seconds a guard raises its weapon before it strikes at a p
 Config.CampReset = 45 -- seconds after its pod is taken home, or after the clear if left behind
 Config.CampAggro = 34
 Config.CampLeash = 60
-Config.Chasers = 3
-Config.ChaserSpeed = 17
 Config.GuardSpeed = 18
 
 Config.Upgrades = {
@@ -378,12 +376,11 @@ Config.Health = { first = { 100, 125, 150, 175 }, full = 200, step = 60 } -- the
 
 Config.WalkSpeed = 22
 Config.RunSpeed = 34 -- with no guard near, so the long roads go by quickly
-Config.CarrySpeed = 14
-Config.CarryFree = 23 -- once nobody is chasing any more
+Config.CarrySpeed = 28 -- with an egg. Nobody from the camp comes after it (owner, 2027-01-01); other players run faster
 Config.Danger = 80 -- a guard this close ends the running
 Config.SteepestWalk = 58 -- degrees; mountain sides are steeper, so the passes matter
 Config.CarryHits = 3 -- hits before the pod is dropped
-Config.DropSeconds = 5 -- a dropped crate lies on the ground this long, for anybody; then it is back at its camp (owner, 2027-01-01)
+Config.DropSeconds = 5 -- a dropped egg lies on the ground this long, for anybody; then it is back at its camp (owner, 2027-01-01)
 Config.RecoverSeconds = 30 -- a knocked-out clone is back after this, so it misses the rest of the fight
 
 -- Players fight players everywhere but in the town. `share` of the damage a guard would take, and
@@ -435,10 +432,12 @@ Config.Shore = Layout.Shore -- see Rules.shore
 Config.Jungle = Layout.Jungle
 Config.Town = Layout.Town
 Config.Homes = Layout.Homes -- level clearings round the town: bases stood there until 2027-01-01
--- Everybody starts in the town. Counted from its middle, -Z is east: where one arrives, and where crates are handed in.
+-- Everybody starts in the town. Counted from its middle, -Z is east: where one arrives, the trading post, and the
+-- big nest where stolen eggs hatch.
 Config.Arrive = Vector3.new(0, 0, -30)
 Config.Post = Vector3.new(0, 0, 40)
-Config.PostReach = 24
+Config.Nest = Vector3.new(-33, 0, -33)
+Config.NestReach = 15
 Config.Places = Layout.Places -- every camp; `face` turns its open front to the road
 Config.Roads = Layout.Roads
 Config.Lands = {

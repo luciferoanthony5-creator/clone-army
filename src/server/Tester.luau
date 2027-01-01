@@ -378,7 +378,7 @@ local COMMANDS: { [string]: Command } = {
 	go = {
 		use = "/go 3",
 		help = "town, arena, or the nearest guarded camp of a level",
-		run = function(player, session, words)
+		run = function(player, _, words)
 			if words[1] == "arena" then
 				local gate = Valley.arenaGate()
 				Dungeon.goTo(player, gate.Position, gate.LookVector)
@@ -429,10 +429,10 @@ local COMMANDS: { [string]: Command } = {
 				local gate = Dungeon.gates[1]
 				Dungeon.goTo(player, gate.at, Vector3.xAxis)
 				session.profile.keys = math.max(session.profile.keys, Config.Raid.first)
-				return "At the gate, with enough crates"
+				return "At the gate, with enough eggs"
 			elseif words[1] == "next" then
 				for _, unit in table.clone(Army.units) do
-					if run and unit.camp and unit.camp.run == run and not unit.chase then
+					if run and unit.camp and unit.camp.run == run then
 						Army.hurt(unit, unit.hp, player)
 					end
 				end

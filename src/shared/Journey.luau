@@ -30,7 +30,7 @@ end
 
 -- A class and the clones that fight like it come together, a class of its own in between.
 Journey.Chapters = {
-	{ level = 0, unlocks = { clone("Brawler") }, ready = {} }, -- alone, with bare fists; the first crate holds the first soldier
+	{ level = 0, unlocks = { clone("Brawler") }, ready = {} }, -- alone, with bare fists; the first egg holds the first soldier
 	{ level = 1, unlocks = { class("Sword"), class("Archer"), clone("Archer") }, ready = {} },
 	{
 		level = 2,

@@ -133,9 +133,6 @@ local CASES: { [string]: () -> () } = {
 			check(Rules.dry(tip.X, tip.Z) and not Rules.dry(middle.X, middle.Z), index)
 			check(Rules.landOf(dock.at.X, dock.at.Z) ~= Rules.landOf(other.at.X, other.at.Z))
 		end
-		for _, home in Config.Homes do
-			check(Rules.dry(home.x, home.z) and Rules.landOf(home.x, home.z) == 0)
-		end
 		for _, place in Config.Places do
 			check(Rules.dry(place.x, place.z), `camp at {place.x}, {place.z} in the sea`)
 		end
@@ -440,10 +437,10 @@ local CASES: { [string]: () -> () } = {
 		Rules.keepClasses(low)
 		check(low.classes == nil)
 	end,
-	["a raid costs three crates, then one, and its record is kept"] = function()
+	["a raid costs three eggs, then one, and its record is kept"] = function()
 		local profile = Rules.newProfile()
 		profile.best, profile.step, profile.classes.Sword = Config.Raid.key, "done", true
-		check(Rules.goal(profile, true, 1) == "home", "a small crate goes home")
+		check(Rules.goal(profile, true, 1) == "home", "a small egg goes home")
 		check(Rules.goal(profile, true, Config.Raid.key) == "gate")
 		check(Rules.raidPrice(profile, "King Gloop") == 3)
 		Rules.raidWon(profile, "King Gloop", 300.7)
@@ -475,7 +472,7 @@ local CASES: { [string]: () -> () } = {
 		local goal, _, level = Rules.goal(profile, false)
 		check(goal == "camp" and level == 1, "alone to the first camp")
 		profile.best = 1
-		check(Rules.goal(profile, false) == "camp", "its crate")
+		check(Rules.goal(profile, false) == "camp", "its egg")
 		check(Rules.goal(profile, true) == "home")
 		profile.best = 5
 		profile.step = "done"
@@ -658,9 +655,7 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["the shop hub is the only safe place, and no hit on a player is too hard"] = function()
 		check(Rules.inTown(Config.Town.x, Config.Town.z + 50))
-		for _, home in Config.Homes do
-			check(not Rules.inTown(home.x, home.z))
-		end
+
 		check(Rules.duelDamage(14, 200) == 14 * Config.Duel.share)
 		check(Rules.duelDamage(1e6, 200) == 200 * Config.Duel.most)
 		check(Rules.duelDamage(1e6, 200, true) == 200 * Config.Duel.mostUlt)
@@ -670,9 +665,7 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.inArena(arena.x, arena.z + arena.r - 1))
 		check(not Rules.inArena(arena.x, arena.z - arena.r - 1))
 		check(not Rules.inTown(arena.x - arena.r, arena.z))
-		for _, home in Config.Homes do
-			check(not Rules.inArena(home.x, home.z, arena.wall + 50), "too near a home")
-		end
+
 		for _, strong in { 5, 14, 220 } do -- a new player and one who has everything
 			check(Rules.arenaDamage(strong, strong, 100) == 100 * arena.hit)
 			check(Rules.arenaDamage(strong * 100, strong, 1700) == 1700 * Config.Duel.most)
@@ -723,16 +716,11 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.throughGate(gate, pod, 29) == pod) -- lined up with the opening
 		check(Rules.throughGate(field, home, 29) == home) -- nothing to do with this camp
 	end,
-	["the arrow leads every home to every camp and back without climbing or swimming"] = function()
+	["the arrow leads from the town to every camp and back without climbing or swimming"] = function()
 		local flat = Vector3.new(1, 0, 1)
 		local spots, places = {}, {}
 		local map = workspace:FindFirstChild("Map") :: any
-		for _, home in map.Homes:GetChildren() do
-			local at = home:GetPivot()
-			table.insert(spots, at.Position * flat)
-			local frame = at * CFrame.Angles(0, math.pi, 0)
-			table.insert(places, { frame = frame, radius = Config.HomeSize / 2 })
-		end
+		table.insert(spots, Land.townFrame() * Config.Nest * flat)
 		for _, camp in map.Camps:GetChildren() do
 			local radius = Rules.campRadius(camp:GetAttribute("Level"))
 			table.insert(places, { frame = camp:GetPivot(), radius = radius })
@@ -806,20 +794,19 @@ local CASES: { [string]: () -> () } = {
 		end
 		check(#problems == 0, table.concat(problems, "\n"))
 	end,
-	["easy camps lie before the first mountains, near every home, and nothing overlaps"] = function()
+	["easy camps lie before the first mountains, near the town, and nothing overlaps"] = function()
 		local taken = {}
-		for _, home in Config.Homes do
-			local best = math.huge
-			for _, place in Config.Places do
-				if place.level == 1 then
-					local far = (Rules.placeAt(place) - Vector3.new(home.x, 8, home.z)).Magnitude
-					best = math.min(best, far)
-				end
+		local nest, best = Land.townFrame() * Config.Nest, math.huge
+		for _, place in Config.Places do
+			if place.level == 1 then
+				best = math.min(best, (Rules.placeAt(place) - nest).Magnitude)
 			end
-			check(best > 110 and best < 680, "easy camp at " .. best)
-			table.insert(taken, { at = Vector3.new(home.x, 0, home.z), r = 47 })
 		end
+		check(best > 110 and best < 680, "easy camp at " .. best)
 		local town = Config.Town
+		for _, at in { Config.Nest, Config.Arrive, Config.Post } do
+			check(at.Magnitude < Config.TownSize - 12, "inside the town")
+		end
 		table.insert(taken, { at = Vector3.new(town.x, 0, town.z), r = Config.TownSize })
 		for _, place in Config.Places do
 			local at = Rules.placeAt(place) * Vector3.new(1, 0, 1)

@@ -51,7 +51,7 @@ local function rootPart(): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- The player's body, when it may fight: alive, hands free, not in the middle of a film.
+-- The player's body, when it may fight: alive, not in the middle of a film.
 function Fighter.body(): (BasePart?, Humanoid?)
 	local root = rootPart()
 	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -62,7 +62,6 @@ function Fighter.body(): (BasePart?, Humanoid?)
 		or human.Health <= 0
 		or Fighter.dashing
 		or human.SeatPart -- at the helm
-		or Fighter.carrying
 	then
 		return nil, nil
 	end
@@ -587,7 +586,7 @@ local function press(slot: string): boolean
 	elseif slot == "ult" then
 		if not Battle.full() then
 			Battle.refuse("ult")
-			Hud.say("Fight, beat camps and bring crates to town to charge it!")
+			Hud.say("Fight, beat camps and bring eggs to town to charge it!")
 			return true
 		end
 		Fighter.block(false)
@@ -853,7 +852,6 @@ local function step()
 	end
 	local foe = if root
 			and not Eye.filming
-			and not Fighter.carrying
 			and Fighter.hand ~= "empty"
 		then foeNear(root, if locked then 70 else Powers.Styles[Fighter.style].attack.range + 9)
 		else nil

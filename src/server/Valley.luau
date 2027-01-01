@@ -3,7 +3,6 @@
 -- The result is saved in the place as workspace.Map and Terrain so it can be edited by hand in
 -- Studio; the game only builds it when it is missing. Code finds things by the names and
 -- attributes below, never by position:
---   Map.Homes.Home1..8      Pivot = middle of the home, open front toward -Z.  Machine, Stand_<Upgrade>, Bench1.., Gate
 --   Map.Town                Pivot = its middle.  Goods_<Upgrade>; its Egg comes when the server starts
 --   Map.Camps.Camp1..39     Attribute Level, and Beast in a boss place. Pivot = middle, open front toward +Z.  Pod (part the pod stands on), Sign
 -- Parts tagged "Floor" are what units can stand on besides Terrain (shared/Ground).
@@ -24,8 +23,6 @@ local WOOD_DARK = Color3.fromRGB(104, 70, 44)
 local WHITE = Color3.fromRGB(240, 240, 244)
 local INK = Color3.fromRGB(40, 42, 54)
 local CYAN = Color3.fromRGB(70, 215, 235)
-local GOO = Color3.fromRGB(95, 255, 150)
-local GOO_PALE = Color3.fromRGB(150, 255, 190)
 local ROW_GROUND = {
 	Color3.fromRGB(126, 176, 84),
 	Color3.fromRGB(190, 170, 92),
@@ -106,126 +103,6 @@ function Valley.label(
 	return label
 end
 
-local function placeMachine(home: Model, index: number)
-	local floor = home.PrimaryPart :: BasePart
-	local middle = floor.CFrame * CFrame.new(0, 0.3, 0)
-	Valley.machine(home, middle * CFrame.new(0, 0.2, 14), HOME_COLORS[index])
-end
-
--- Swaps in the current machine design and leaves the rest of a hand-edited map alone.
-function Valley.renewMachines(map: Instance)
-	for index = 1, #Config.Homes do
-		local home = (map :: any).Homes["Home" .. index] :: Model
-		local old = home:FindFirstChild("Machine")
-		if old then
-			old:Destroy()
-		end
-		placeMachine(home, index)
-	end
-end
-
--- The clone machine: a bubbling glass tube, the owner's pick from options/machines.png.
--- Tray is the step players stand at, Out is where a new clone appears.
-function Valley.machine(home: Model, at: CFrame, color: Color3)
-	local model = Instance.new("Model")
-	model.Name = "Machine"
-	local function drum(
-		name: string,
-		wide: number,
-		tall: number,
-		y: number,
-		tint: Color3,
-		props: any?
-	)
-		local made = part(
-			model,
-			name,
-			Vector3.new(tall, wide, wide),
-			at * CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2),
-			tint,
-			props
-		)
-		made.Shape = Enum.PartType.Cylinder
-		return made
-	end
-	local neon = { Material = Enum.Material.Neon, CanCollide = false }
-	local base = drum("Base", 10, 1.8, 0.9, INK)
-	drum("Stripe", 10.3, 0.5, 1, color, DECOR)
-	drum("Ring", 8.8, 0.3, 1.9, GOO, neon)
-	-- not the Glass material: that hides see-through things and bubbles behind it
-	drum("Glass", 8, 9, 6.4, GOO_PALE, { Transparency = 0.7 })
-	drum("Cap", 9.6, 1.6, 11.6, INK)
-	drum("CapStripe", 9.9, 0.5, 11.6, color, DECOR)
-	drum("CapTop", 4.8, 1, 12.8, INK:Lerp(WHITE, 0.2))
-	-- somebody is always half grown inside
-	local ghost = { CanCollide = false }
-	part(model, "GhostLegs", Vector3.new(1.9, 2, 0.9), at * CFrame.new(0, 3.8, 0), GOO, ghost)
-	part(model, "GhostBody", Vector3.new(2, 2, 1), at * CFrame.new(0, 5.8, 0), GOO_PALE, ghost)
-	part(model, "GhostArms", Vector3.new(4, 1.9, 0.9), at * CFrame.new(0, 5.8, 0), GOO, ghost)
-	part(model, "GhostHead", Vector3.new(1.3, 1.2, 1.2), at * CFrame.new(0, 7.5, 0), GOO, ghost)
-	for _, side in { -1, 1 } do
-		local tank = at * CFrame.new(side * 7, 0, 1)
-		local up = CFrame.Angles(0, 0, math.pi / 2)
-		for _, piece in
-			{
-				{ "Tank", 6.4, 2.6, 3.2, INK:Lerp(WHITE, 0.2) },
-				{ "TankGlow", 3.6, 2.75, 3.2, GOO },
-			} :: { any }
-		do
-			local made = part(
-				model,
-				piece[1],
-				Vector3.new(piece[2], piece[3], piece[3]),
-				tank * CFrame.new(0, piece[4], 0) * up,
-				piece[5],
-				if piece[1] == "TankGlow" then neon else nil
-			)
-			made.Shape = Enum.PartType.Cylinder
-		end
-		part(
-			model,
-			"Pipe",
-			Vector3.new(4.4, 0.7, 0.7),
-			at * CFrame.new(side * 5.4, 7, 0.6) * CFrame.Angles(0, 0, side * -0.5),
-			INK,
-			DECOR
-		)
-	end
-	local rise = Instance.new("Attachment")
-	rise.Position = Vector3.new(1.2, 0, 0) -- the drum lies on its side, so its X points up
-	rise.Orientation = Vector3.new(0, 0, -90)
-	rise.Parent = base
-	local bubbles = Instance.new("ParticleEmitter")
-	bubbles.Name = "Bubbles"
-	bubbles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	bubbles.Color = ColorSequence.new(Color3.fromRGB(225, 255, 235))
-	bubbles.Size = NumberSequence.new(0.5)
-	bubbles.Rate = 14
-	bubbles.Lifetime = NumberRange.new(1.8, 2.2)
-	bubbles.Speed = NumberRange.new(3.5, 4)
-	bubbles.SpreadAngle = Vector2.new(14, 14)
-	bubbles.LockedToPart = true
-	bubbles.Parent = rise
-	local glow = Instance.new("PointLight")
-	glow.Color = GOO
-	glow.Range = 16
-	glow.Brightness = 1.5
-	glow.Parent = base
-	local tray = part(model, "Tray", Vector3.new(7, 0.6, 5), at * CFrame.new(0, 0.3, -7), INK, nil)
-	part(model, "TrayLight", Vector3.new(5.4, 0.1, 3.4), at * CFrame.new(0, 0.65, -7), GOO, neon)
-	part(
-		model,
-		"Out",
-		Vector3.new(1, 1, 1),
-		at * CFrame.new(0, 1, -8),
-		CYAN,
-		{ Transparency = 1, CanCollide = false, CanQuery = false }
-	)
-	model.PrimaryPart = base
-	model.Parent = home
-	Valley.label(tray, "Title", 15, UDim2.fromScale(16, 3), "CLONE MACHINE")
-end
-
 local function drum(
 	model: Model,
 	name: string,
@@ -270,12 +147,27 @@ function Valley.egg(parent: Model, where: CFrame, look: string): Model
 	return model
 end
 
-local STANDS = {
-	{ "Army", "A" },
-	{ "Work", "W" },
-	{ "Training", "T" },
-	{ "Sword", "S" },
-}
+-- The big nest in town: stolen eggs hatch there. It is empty until somebody brings one.
+function Valley.nest(town: Model): Model
+	local model = Instance.new("Model")
+	model.Name = "Nest"
+	local at = town:GetPivot() * CFrame.new(Config.Nest)
+	local step = drum(model, "Step", at * CFrame.new(0, 0.5, 0), 21, 1, STONE)
+	local foot = at * CFrame.new(0, 1, 0)
+	Sculpt.whole(model, "egg_stripes_nest", foot, 3.4)
+	local shell = Instance.new("Model")
+	shell.Name = "Shell"
+	Sculpt.whole(shell, "egg_stripes", foot * CFrame.new(0, 0.6, 0), 2.6)
+	shell.PrimaryPart = shell:FindFirstChild("Look") :: BasePart
+	for _, piece in shell:GetChildren() do
+		(piece :: BasePart).Transparency = 1
+	end
+	shell.Parent = model
+	model.PrimaryPart = step
+	Valley.label(step, "Title", 15, UDim2.fromScale(16, 4), "HATCHERY\nBring stolen eggs here")
+	model.Parent = town
+	return model
+end
 
 local function camp(parent: Instance, index: number, level: number, middle: CFrame, beast: string?)
 	local info = Config.Camps[level]
@@ -657,7 +549,7 @@ local function eggHouse(town: Model, at: CFrame)
 	)
 end
 
--- Crates are handed in here, and soldiers join, train and change places.
+-- Soldiers join, train and change places here; players trade here.
 local function tradingPost(town: Model, at: CFrame)
 	shopFloor(town, "trading_post", at, 34, 1)
 	Valley.label(
