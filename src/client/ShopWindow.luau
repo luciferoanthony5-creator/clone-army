@@ -40,9 +40,7 @@ local draw: () -> ()
 local UPGRADES = { -- in this order, with an icon and a colour
 	{ "Sword", "slash", Theme.Pair.Red },
 	{ "Health", "heart", { Color3.fromRGB(255, 130, 150), Color3.fromRGB(196, 30, 70) } },
-	{ "Training", "brawler", Theme.Pair.Cyan },
 	{ "Army", "army", Theme.Pair.Violet },
-	{ "Work", "work", Theme.Pair.Gold },
 } :: { any }
 
 -- A colour with a moving pattern, cut to the piece it lies on.

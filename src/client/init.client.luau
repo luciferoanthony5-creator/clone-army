@@ -80,7 +80,7 @@ Hud.onOrder = function(order)
 	act:FireServer("Order", order)
 	Sounds.play(if order == "charge" then "Charge" else "Follow", nil, 0.8)
 	if order == "retreat" and state and state.order ~= order then
-		Hud.say("Your clones head home!")
+		Hud.say("Your soldiers head home!")
 	end
 	if order == "charge" then
 		Eye.shake(0.25)
@@ -111,22 +111,15 @@ local function goalAt(root: BasePart): Vector3?
 		or not map
 		or state.goal == "none"
 		or state.goal == "shop" -- a sign on the menu button leads there
-		or (
-			(state.goal == "swap" or state.goal == "work")
-			and homeDistance(root) < Config.HomeSize / 2
-		)
 	then
 		return nil
 	end
 	local home = map:FindFirstChild("Homes") and (map :: any).Homes:FindFirstChild(state.home)
-	if state.goal == "machine" then
-		local at = home and home:GetAttribute("At") :: CFrame?
-		return at and (at * CFrame.new(0, 1, 7)).Position -- the machine's step
-	elseif state.goal == "egg" then
+	if state.goal == "egg" then
 		local egg = home and home:FindFirstChild("Egg") :: Model?
 		local at = home and home:GetAttribute("At") :: CFrame?
 		return if egg then egg:GetPivot().Position else at and at.Position
-	elseif state.goal == "home" or state.goal == "swap" or state.goal == "work" then
+	elseif state.goal == "home" then
 		local at = home and home:GetAttribute("At") :: CFrame?
 		return at and at.Position
 	end
@@ -227,8 +220,8 @@ local function callArmy()
 		calledAt = os.clock()
 		Hud.say(
 			if UserInputService.KeyboardEnabled
-				then "Press V to charge: your clones join the fight!"
-				else "Tap Charge: your clones join the fight!"
+				then "Press V to charge: your soldiers join the fight!"
+				else "Tap Charge: your soldiers join the fight!"
 		)
 	end
 end
@@ -645,7 +638,7 @@ local FX: { [string]: (any, any?) -> () } = {
 			"CAMP CLEARED!",
 			if data.unlocked
 				then `Unlocked: {data.unlocked}!  +{data.coins} coins`
-				else `+{data.coins} coins. Grab the cage!`,
+				else `+{data.coins} coins. Grab the crate!`,
 			YELLOW
 		)
 	end,
@@ -656,7 +649,13 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Dropped = function()
 		Sounds.play("Drop")
-		Hud.say("You dropped the cage! Grab it again", RED, 4)
+		Hud.say(`Crate dropped! Anybody can take it. {Config.DropSeconds} seconds!`, RED, 4)
+	end,
+	Trained = function()
+		Sounds.play("Upgraded")
+	end,
+	SoldierLevel = function(data)
+		Hud.say(`{(Config.Kinds :: any)[data.kind].name} is level {data.level} now!`, YELLOW)
 	end,
 	Opened = function(data)
 		local at = Ground.point(data.x, data.z, 4)
@@ -671,8 +670,8 @@ local FX: { [string]: (any, any?) -> () } = {
 				if data.out
 					then `takes the place of a {data.out}  +{data.coins} coins`
 					elseif data.coins > 0 then `No room, so it became {data.coins} coins`
-					elseif data.job == "work" then "earns coins for you"
-					else "joins your fighters",
+					elseif data.job == "home" then "waits at home"
+					else "fights at your side",
 				color
 			)
 		end
@@ -724,7 +723,6 @@ end
 Units.start()
 Guard.start()
 Wire.get("State").OnClientEvent:Connect(function(now)
-	local learned = state and state.goal == "work" and now.income > state.income
 	state = now
 	style = now.style
 	Fighter.style, Fighter.carrying = now.style, now.carrying
@@ -732,9 +730,6 @@ Wire.get("State").OnClientEvent:Connect(function(now)
 	Tips.armed = Fighter.armed
 	Streak.full = now.power ~= nil and now.power >= 100
 	Hud.update(now)
-	if learned then
-		Hud.banner("IT WORKS!", `+{now.income} coin every second, even while you fight`, GREEN)
-	end
 end)
 task.spawn(function()
 	repeat -- the server may still be loading this player's save
@@ -816,12 +811,8 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 			shown
 				+ Vector3.new(
 					0,
-					(
-						if state and state.goal == "machine"
-							then 5
-							elseif state and state.goal == "egg" then 11
-							else 13
-					) + math.sin(os.clock() * 4) * 1.2,
+					(if state and state.goal == "egg" then 11 else 13)
+						+ math.sin(os.clock() * 4) * 1.2,
 					0
 				)
 		) * CFrame.Angles(math.rad(45), os.clock() * 2, math.rad(45))

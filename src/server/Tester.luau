@@ -87,7 +87,7 @@ end
 local function fillArmy(profile: Rules.Profile, mut: string)
 	local kinds = { "Brawler", "Archer", "Tank" }
 	profile.clones = {}
-	for index = 1, Rules.slots(profile, "army") + Rules.slots(profile, "work") do
+	for index = 1, Rules.room(profile) do
 		Rules.addClone(profile, kinds[index % 3 + 1], mut)
 	end
 end
@@ -109,7 +109,7 @@ local function giveAll(profile: Rules.Profile)
 		profile.classes[name] = true
 		profile.mastery[name] = Powers.Mastery.hits[#Powers.Mastery.hits]
 	end
-	profile.step, profile.worked, profile.taught = "done", true, true -- no first steps to be shown
+	profile.step, profile.taught = "done", true -- no first steps to be shown
 	fillArmy(profile, "Galaxy")
 end
 
@@ -260,7 +260,7 @@ local COMMANDS: { [string]: Command } = {
 	},
 	ready = {
 		use = "/ready 5",
-		help = "as the path wants you for a camp level; /ready 5 15: with 15 fighters, /ready 5 0: alone",
+		help = "as the path wants you for a camp level; /ready 5 1: with 1 soldier, /ready 5 0: alone",
 		run = function(player, session, words)
 			local level = math.clamp(math.floor(tonumber(words[1]) or 1), 1, #Config.Camps)
 			local profile = session.profile
@@ -275,10 +275,10 @@ local COMMANDS: { [string]: Command } = {
 				end
 			end
 			if level > 1 then
-				profile.step, profile.worked, profile.taught = "done", true, true
+				profile.step, profile.taught = "done", true
 				Rules.giveStyle(profile, "Sword")
 			end
-			local most = if level == 1 then Config.FirstClones else Rules.slots(profile, "army")
+			local most = if level == 1 then 0 else math.min(Config.Party, Rules.room(profile))
 			local pods = if level == 1 then { "Normal" } else (Config.Camps :: any)[level - 1].pods
 			local kinds = {}
 			for _, kind in { "Brawler", "Archer", "Tank" } do

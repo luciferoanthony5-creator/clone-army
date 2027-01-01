@@ -22,17 +22,18 @@ function Config.isTester(player: Player): boolean
 	return Config.isTest() or Config.isNamedTester(player.UserId)
 end
 
-Config.FirstClones = 2 -- the first camp cannot be beaten without them (owner, 2027-01-01)
-Config.StartCoins = 40 -- exactly those
+Config.StartCoins = 0 -- a new player starts alone; coins come only from fighting (owner, 2027-01-01)
+Config.Party = 3 -- soldiers who come along: with the player a party of four
 
--- Clone types. Same income for all; type only decides how a clone fights. When a player gets them is in
--- Journey.luau.
+-- Soldiers: copies of the player who fight as their kind does. `hp` and `blow` are shares of what a player of the same
+-- strength has: health, and damage a second with plain hits. See Rules.cloneStats.
 Config.Kinds = {
 	Brawler = {
 		order = 1,
-		price = 20,
-		hp = 60,
-		damage = 9,
+		name = "Fighter",
+		price = 200,
+		hp = 1,
+		blow = 1,
 		range = 5,
 		rate = 0.9,
 		speed = 21,
@@ -40,9 +41,10 @@ Config.Kinds = {
 	},
 	Archer = {
 		order = 2,
-		price = 60,
-		hp = 40,
-		damage = 12,
+		name = "Archer",
+		price = 400,
+		hp = 0.7,
+		blow = 0.9,
 		range = 30,
 		rate = 1.3,
 		speed = 21,
@@ -50,24 +52,26 @@ Config.Kinds = {
 	},
 	Tank = {
 		order = 3,
-		price = 150,
-		hp = 190,
-		damage = 7,
+		name = "Tank",
+		price = 800,
+		hp = 1.6,
+		blow = 0.6,
 		range = 5,
 		rate = 1.1,
 		speed = 20,
 		row = 0,
 	},
 }
+Config.Train = 0.5 -- a step of a soldier's training costs this share of the same step for the player
 
--- A mutation is one number: it multiplies health, damage and income, never speed.
+-- Rare soldiers. `mult` multiplies health and damage: a small edge, so that who is trained matters more than who is rare.
 Config.Mutations = {
 	Normal = { mult = 1, color = Color3.fromRGB(235, 235, 235) },
-	Slimy = { mult = 1.5, color = Color3.fromRGB(110, 230, 90) },
-	Golden = { mult = 2, color = Color3.fromRGB(255, 200, 50) },
-	Frozen = { mult = 3, color = Color3.fromRGB(120, 215, 255) },
-	Lava = { mult = 4, color = Color3.fromRGB(255, 95, 30) },
-	Galaxy = { mult = 6, color = Color3.fromRGB(165, 90, 255) },
+	Slimy = { mult = 1.1, color = Color3.fromRGB(110, 230, 90) },
+	Golden = { mult = 1.15, color = Color3.fromRGB(255, 200, 50) },
+	Frozen = { mult = 1.2, color = Color3.fromRGB(120, 215, 255) },
+	Lava = { mult = 1.25, color = Color3.fromRGB(255, 95, 30) },
+	Galaxy = { mult = 1.35, color = Color3.fromRGB(165, 90, 255) },
 }
 
 -- Camps by level. `heal`: health each guard wins back every second of a fight, shared out among the players who
@@ -298,21 +302,13 @@ Config.ChaserSpeed = 17
 Config.GuardSpeed = 18
 
 Config.Upgrades = {
-	Army = {
-		name = "Bigger army",
+	Army = { -- how many soldiers one can own; Config.Party of them come along
+		name = "More soldiers",
 		price = 90,
 		growth = 2.3,
 		max = 6,
-		values = { 5, 6, 8, 10, 12, 15, 18 },
+		values = { 2, 3, 4, 5, 6, 7, 8 },
 	},
-	Work = {
-		name = "More workers",
-		price = 70,
-		growth = 2.2,
-		max = 5,
-		values = { 3, 5, 7, 9, 12, 15 },
-	},
-	Training = { name = "Stronger clones", price = 110, growth = 2, max = 10 },
 	-- `first`: the cheap steps of the first minutes; from there `price` and `growth` take over
 	Sword = {
 		name = "Stronger hits", -- with any weapon, and with fists
@@ -329,11 +325,11 @@ Config.Upgrades = {
 		max = 14,
 	},
 }
-Config.TrainingStep = 0.25
+-- Upgrades that are gone, and what each step had cost: a save that paid for them gets the coins back (Rules.refund).
+Config.Gone = { Work = { price = 70, growth = 2.2 }, Training = { price = 110, growth = 2 } }
 -- A new player starts weak and is at `full` after about five minutes, when the `first` steps are
 -- bought. Each later step adds `step`.
 Config.Health = { first = { 100, 125, 150, 175 }, full = 200, step = 60 } -- the player's own; a level 5 guard hits for 24
-Config.IncomePerWorker = 1 -- coins each second, times the mutation
 
 Config.WalkSpeed = 22
 Config.RunSpeed = 34 -- with no guard near, so the long roads go by quickly
@@ -342,7 +338,7 @@ Config.CarryFree = 23 -- once nobody is chasing any more
 Config.Danger = 80 -- a guard this close ends the running
 Config.SteepestWalk = 58 -- degrees; mountain sides are steeper, so the passes matter
 Config.CarryHits = 3 -- hits before the pod is dropped
-Config.DropSeconds = 15 -- a dropped pod can be grabbed again this long
+Config.DropSeconds = 5 -- a dropped crate lies on the ground this long, for anybody; then it is back at its camp (owner, 2027-01-01)
 Config.RecoverSeconds = 30 -- a knocked-out clone is back after this, so it misses the rest of the fight
 
 -- Players fight players everywhere but in the town. `share` of the damage a guard would take, and

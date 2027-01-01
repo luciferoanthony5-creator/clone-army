@@ -23,6 +23,7 @@ export type Camp = {
 	mut: string,
 	pod: Model?,
 	carrier: Player?,
+	dropped: Player?, -- whose crate lies on the ground
 	hitsLeft: number,
 	safeUntil: number,
 	beast: number?, -- which of Config.Beasts lives here
@@ -202,7 +203,7 @@ function Camps.fill(camp: Camp)
 		camp.pod:Destroy()
 	end
 	camp.fighters, camp.hitAt = {}, {}
-	camp.carrier = nil
+	camp.carrier, camp.dropped = nil, nil
 	camp.kind = pick(info.kinds)
 	if info.boss then
 		camp.beast = table.find(Config.Beasts, camp.model:GetAttribute("Beast") :: string)
@@ -296,7 +297,7 @@ function Camps.knockedOut(unit: Army.Unit)
 	if camp.guards <= 0 then
 		Camps.setState(camp, "open", 60)
 		setPrompt(camp, true)
-		setSign(camp, "CLEARED! Grab the cage")
+		setSign(camp, "CLEARED! Grab the crate")
 		for player in camp.fighters do
 			Camps.onCleared(camp, player)
 		end
@@ -312,12 +313,18 @@ function Camps.carriedBy(player: Player): Camp?
 	return nil
 end
 
-local function callOff(player: Player)
-	for _, unit in Army.units do
-		if unit.chase == player then
+-- Those who chase the crate of a camp give up.
+local function callOff(camp: Camp)
+	for _, unit in table.clone(Army.units) do
+		if unit.camp == camp and unit.chase then
 			Army.remove(unit, "left")
 		end
 	end
+end
+
+-- Whether a crate on the ground must not be taken from this player: see init.server.
+Camps.isKept = function(_player: Player): boolean
+	return false
 end
 
 function Camps.grab(camp: Camp, player: Player)
@@ -330,8 +337,12 @@ function Camps.grab(camp: Camp, player: Player)
 	if camp.state ~= "open" and camp.state ~= "dropped" then
 		return
 	end
-	if not camp.fighters[player] then
-		return -- only those who fought for it
+	-- at the camp it belongs to those who fought for it; on the ground to whoever is first (owner, 2027-01-01)
+	local owner = camp.dropped
+	if camp.state == "open" and not camp.fighters[player] then
+		return
+	elseif camp.state == "dropped" and owner and owner ~= player and Camps.isKept(owner) then
+		return
 	end
 	camp.carrier = player
 	camp.hitsLeft = Config.CarryHits
@@ -358,8 +369,9 @@ function Camps.grab(camp: Camp, player: Player)
 	weld.Parent = base
 	human.WalkSpeed = Config.CarrySpeed
 	local first = camp.state == "open"
+	camp.dropped = nil
 	Camps.setState(camp, "carried")
-	setSign(camp, "CAGE TAKEN!")
+	setSign(camp, "CRATE TAKEN!")
 	if first then
 		for index = 1, Config.Chasers do
 			local at = camp.frame * CFrame.new((index - 2) * 6, 0, -46)
@@ -369,6 +381,12 @@ function Camps.grab(camp: Camp, player: Player)
 				at.Z,
 				{ kind = "Brawler", chase = player, speed = Config.ChaserSpeed } -- never archers: nobody could outrun those
 			)
+		end
+	else -- the guards go after whoever has it now
+		for _, unit in Army.units do
+			if unit.camp == camp and unit.chase then
+				unit.chase = player
+			end
 		end
 	end
 	Camps.onGrabbed(camp, player)
@@ -392,7 +410,7 @@ function Camps.drop(player: Player)
 	camp.pod:PivotTo(CFrame.new(Ground.point(at.X, at.Z, 0.4)))
 	Camps.setState(camp, "dropped", Config.DropSeconds)
 	setPrompt(camp, true)
-	callOff(player)
+	camp.dropped = player
 	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if human then
 		human.WalkSpeed = Config.WalkSpeed
@@ -416,7 +434,7 @@ end
 function Camps.finish(camp: Camp): (string, string)
 	local player = camp.carrier
 	if player then
-		callOff(player)
+		callOff(camp)
 		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if human then
 			human.WalkSpeed = Config.WalkSpeed
@@ -436,6 +454,8 @@ function Camps.step()
 	for _, camp in Camps.list do
 		if os.clock() >= camp.at then
 			if camp.state == "dropped" then -- slides back to its stand, still up for grabs
+				callOff(camp)
+				camp.dropped = nil
 				stand(camp)
 				Camps.setState(camp, "open", Config.CampReset)
 			elseif camp.state == "open" or camp.state == "empty" then

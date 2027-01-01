@@ -64,8 +64,14 @@ local function push(player: Player, session: Session)
 	local clones = {}
 	for _, clone in profile.clones do
 		local down = session.down[clone.id]
+		local hp, damage = Rules.cloneStats(clone)
+		local _, train = Rules.trainStep(clone)
 		table.insert(clones, {
 			id = clone.id,
+			level = Rules.level(clone),
+			hp = hp,
+			hit = math.round(damage),
+			train = train, -- nil: trained to the end
 			kind = clone.kind,
 			mut = clone.mut,
 			job = clone.job,
@@ -90,10 +96,8 @@ local function push(player: Player, session: Session)
 		level = level_,
 		levelPart = levelPart,
 		mastery = profile.mastery,
-		income = Rules.income(profile),
 		clones = clones,
-		army = Rules.slots(profile, "army"),
-		work = Rules.slots(profile, "work"),
+		room = Rules.room(profile),
 		prices = prices,
 		upgrades = upgrades,
 		best = profile.best,
@@ -102,10 +106,6 @@ local function push(player: Player, session: Session)
 		goal = goal,
 		goalText = text,
 		goalLevel = level,
-		hint = if goal == "swap"
-			then (Rules.shouldFight(profile) :: Rules.Clone).id
-			elseif goal == "work" then (Rules.shouldWork(profile) :: Rules.Clone).id
-			else nil,
 		home = session.home.Name,
 		volume = profile.volume,
 		style = profile.style,
@@ -137,14 +137,15 @@ local function push(player: Player, session: Session)
 	local machine = session.home:FindFirstChild("Machine")
 	local label = machine and machine:FindFirstChild("Text", true) :: TextLabel?
 	if label then
-		label.Text = `CLONE YOURSELF\n{prices.Brawler} coins`
+		label.Text = `NEW SOLDIER\n{prices.Brawler} coins`
 	end
 end
 
+-- Whoever stays at home stands by the benches.
 local function benchFor(session: Session, clone: Rules.Clone): (number, number)
 	local index = 0
 	for _, other in session.profile.clones do
-		if other.job == "work" then
+		if other.job == "home" then
 			index += 1
 			if other.id == clone.id then
 				break
@@ -156,13 +157,13 @@ local function benchFor(session: Session, clone: Rules.Clone): (number, number)
 	return at.X, at.Z
 end
 
--- Makes the units in the world match the profile: adds missing ones, moves workers to benches.
+-- Makes the units in the world match the profile: adds missing ones, moves those at home to the benches.
 local function muster(player: Player, session: Session, from: Vector3?)
 	local wanted = {}
 	for _, clone in session.profile.clones do
 		wanted[clone.id] = true
 		local unit = session.units[clone.id]
-		local working = clone.job == "work"
+		local working = clone.job == "home"
 		if unit and unit.working ~= working then
 			Army.remove(unit, "swap")
 			unit = nil :: any
@@ -170,7 +171,7 @@ local function muster(player: Player, session: Session, from: Vector3?)
 		if unit and working then
 			unit.x, unit.z = benchFor(session, clone)
 		elseif not unit and not session.down[clone.id] then
-			local hp, damage = Rules.cloneStats(session.profile, clone)
+			local hp, damage = Rules.cloneStats(clone)
 			local out = from or (session.homeAt * CFrame.new(0, 0, 2)).Position
 			local x, z = out.X + math.random(-3, 3), out.Z + math.random(-2, 2)
 			if working then
@@ -201,7 +202,7 @@ end
 
 local function buyClone(player: Player, session: Session, kind: string)
 	if not atHome(player, session, 4) then
-		tell(player, "Say", "Go home to clone yourself")
+		tell(player, "Say", "Go home to get a soldier")
 		return
 	end
 	local clone, problem = Rules.buyClone(session.profile, kind)
@@ -213,6 +214,16 @@ local function buyClone(player: Player, session: Session, kind: string)
 	local out = machine and machine:FindFirstChild("Out") :: BasePart?
 	muster(player, session, out and out.Position)
 	fx:FireAllClients("Cloned", { user = player.UserId, home = session.home.Name })
+end
+
+-- A soldier got stronger: as hurt as before, no more.
+local function refit(session: Session, clone: Rules.Clone)
+	local unit = session.units[clone.id]
+	if unit then
+		local share = unit.hp / unit.maxHp
+		unit.maxHp, unit.damage = Rules.cloneStats(clone)
+		unit.hp = unit.maxHp * share
+	end
 end
 
 local function questDid(player: Player, session: Session)
@@ -231,16 +242,6 @@ local function buyUpgrade(player: Player, session: Session, name: string)
 	if not ok then
 		tell(player, "No", problem)
 		return
-	end
-	if name == "Training" then
-		for _, clone in session.profile.clones do
-			local unit = session.units[clone.id]
-			if unit then
-				local share = unit.hp / unit.maxHp
-				unit.maxHp, unit.damage = Rules.cloneStats(session.profile, clone)
-				unit.hp = unit.maxHp * share
-			end
-		end
 	end
 	if name == "Sword" and session.profile.style == "Wizard" then
 		local before = session.profile.levels.Sword - 1
@@ -277,7 +278,7 @@ local function buyEgg(player: Player, session: Session, nest: Model?)
 		muster(player, session, at)
 		fx:FireAllClients("Opened", {
 			user = player.UserId,
-			name = `{got.mut} {got.kind} x{(Config.Mutations :: any)[got.mut].mult}`,
+			name = `{got.mut} {(Config.Kinds :: any)[got.kind].name}`,
 			mut = got.mut,
 			coins = got.coins,
 			out = got.out,
@@ -307,7 +308,7 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 	end,
 	Job = function(player, session, id, job)
 		if not atHome(player, session, 4) then
-			tell(player, "No", "Clones swap jobs at home")
+			tell(player, "No", "Choose your soldiers at home")
 			return
 		end
 		if type(id) == "number" and type(job) == "string" then
@@ -318,6 +319,23 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 				tell(player, "No", problem)
 			end
 		end
+	end,
+	Train = function(player, session, id) -- from anywhere, like the shop
+		if type(id) ~= "number" then
+			return
+		end
+		local ok, problem = Rules.train(session.profile, id)
+		if not ok then
+			tell(player, "No", problem)
+			return
+		end
+		for _, clone in session.profile.clones do
+			if clone.id == id then
+				refit(session, clone)
+			end
+		end
+		session.dirty = true
+		tell(player, "Trained", id)
 	end,
 	Sell = function(player, session, id)
 		if type(id) == "number" and atHome(player, session, 4) then
@@ -438,6 +456,16 @@ end
 local function learn(player: Player, session: Session, xp: number)
 	local level = Rules.addXp(session.profile, xp)
 	session.dirty = true
+	-- whoever came along learns as well, also one who was knocked out; who stays at home falls behind
+	for _, clone in session.profile.clones do
+		if clone.job == "army" then
+			local now = Rules.addXp(clone, xp)
+			if now then
+				refit(session, clone)
+				tell(player, "SoldierLevel", { id = clone.id, kind = clone.kind, level = now })
+			end
+		end
+	end
 	if level then -- the new health comes with setPace; a new level also heals
 		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if human and human.Health > 0 then
@@ -507,8 +535,8 @@ Army.onTooStrong = function(player, unit)
 		player,
 		"Say",
 		if helped
-			then "They heal too fast! Get better gear, more clones or friends"
-			else "They heal too fast for you alone! Bring your clones"
+			then "They heal too fast! Get better gear, more soldiers or friends"
+			else "They heal too fast for you alone! Bring your soldiers"
 	)
 end
 
@@ -583,6 +611,12 @@ Camps.onGrabbed = function(camp, player)
 	end
 end
 
+-- Nobody can take a new player's very first crate: their first soldier is in it.
+Camps.isKept = function(player)
+	local session = sessions[player]
+	return session ~= nil and session.profile.step == "first"
+end
+
 Camps.onDropped = function(camp, player)
 	local session = sessions[player]
 	if session then
@@ -597,14 +631,14 @@ local function openCage(player: Player, session: Session, kind: string, mut: str
 	local clone = Rules.addClone(session.profile, kind, mut)
 	local coins = 0
 	if not clone then -- no room: it is worth twice what selling it would bring
-		coins = Rules.sellValue({ id = 0, kind = kind, mut = mut, job = "army" }) * 2
+		coins = Rules.sellValue({ kind = kind, mut = mut }) * 2
 		session.profile.coins += coins
 	end
 	local leader = Army.leaders[player]
 	muster(player, session, Vector3.new(leader.x, 0, leader.z))
 	fx:FireAllClients("Opened", {
 		user = player.UserId,
-		name = if mult == 1 then kind else `{mut} {kind} x{mult}`,
+		name = (if mult == 1 then "" else mut .. " ") .. (Config.Kinds :: any)[kind].name,
 		mut = mut,
 		coins = coins,
 		job = clone and clone.job,
@@ -723,7 +757,7 @@ local function join(player: Player)
 		z = session.homeAt.Z,
 		dirX = session.homeAt.LookVector.X,
 		dirZ = session.homeAt.LookVector.Z,
-		order = "follow",
+		order = "charge", -- soldiers fight what you fight
 		gate = session.homeAt * CFrame.new(0, 0, -Config.HomeSize / 2 - 14),
 		alive = false,
 		up = 0,
@@ -731,13 +765,14 @@ local function join(player: Player)
 		peakAt = 0,
 	}
 	player:SetAttribute("Hand", session.fight.hand)
+	player:SetAttribute("Order", "charge")
 	sessions[player] = session
 	Fight.states[player] = session.fight
 	local owner = (home:FindFirstChild("Gate") :: Instance):FindFirstChild(
 			"Text",
 			true
 		) :: TextLabel
-	owner.Text = player.DisplayName .. "'s army"
+	owner.Text = player.DisplayName .. "'s camp"
 	muster(player, session)
 	if waiting[player] then
 		waiting[player] = nil
@@ -803,7 +838,7 @@ for index = 1, #Config.Homes do
 	local machine = home:FindFirstChild("Machine") :: Model
 	addPrompt(
 		machine:FindFirstChild("Tray") or machine,
-		"Clone yourself",
+		"Get a soldier",
 		"Clone Machine",
 		function(player, session)
 			buyClone(player, session, "Brawler")
@@ -818,6 +853,12 @@ for index = 1, #Config.Homes do
 		buyEgg,
 		home
 	)
+	for name in Config.Gone do -- their stands are still in the saved place
+		local stand = home:FindFirstChild("Stand_" .. name)
+		if stand then
+			stand:Destroy()
+		end
+	end
 	for name, upgrade in Config.Upgrades :: any do
 		addPrompt(
 			home:FindFirstChild("Stand_" .. name) :: Instance,
@@ -842,6 +883,12 @@ front.Parent = stall
 addPrompt(front, "Open", "Weapon shop", function(player)
 	tell(player, "Shop")
 end)
+for name in Config.Gone do
+	local goods = town:FindFirstChild("Goods_" .. name)
+	if goods then
+		goods:Destroy()
+	end
+end
 for name, upgrade in Config.Upgrades :: any do
 	local goods = town:FindFirstChild("Goods_" .. name)
 	if goods then
@@ -865,7 +912,7 @@ Boats.pay = function(player)
 		tell(
 			player,
 			"No",
-			`A boat costs {Config.BoatPrice} coins. You can swim, but your clones cannot!`
+			`A boat costs {Config.BoatPrice} coins. You can swim, but your soldiers cannot!`
 		)
 		return false
 	end
@@ -973,10 +1020,8 @@ while true do
 		end
 		if tick then
 			session.budget = 40
-			local income = Rules.income(session.profile)
-			if income > 0 or next(session.down) then
-				session.profile.coins += income
-				session.dirty = true
+			if next(session.down) then
+				session.dirty = true -- the time until they are back
 			end
 		end
 		if session.dirty then

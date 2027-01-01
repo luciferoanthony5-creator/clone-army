@@ -40,9 +40,9 @@ local PAIR = {
 	Galaxy = Theme.Pair.Violet,
 }
 
-local coins, income, goal, carryBar, messages, levelWords, earned: any
+local coins, goal, carryBar, messages, levelWords, earned: any
 local showGoal: () -> () = nil :: any
-local pressMenu, pressArmy, pressJob, pressShop: any -- "Press here!" signs for making a strong worker a fighter
+local pressMenu, pressShop: any -- "Press here!" signs for the first weapon
 local steps: { any } = {}
 local orders: { [string]: any } = {}
 local shown = 0
@@ -69,7 +69,7 @@ local function text(parent: Instance, value: string, props: any): any
 end
 
 -- The army window ---------------------------------------------------------------------------
--- Every clone is a badge in the colours of its mutation, standing with the fighters or the workers.
+-- Every clone is a badge in the colours of its mutation, standing with those who come along or stay at home.
 -- Empty places show as holes. The chosen badge has its card at the right.
 
 -- A small gold sign that bobs beside a button, for the guide.
@@ -126,7 +126,8 @@ local function makeBadge(id: number): any
 end
 
 local function nameOf(clone: any): string
-	return if clone.mut == "Normal" then clone.kind else `{clone.mut} {clone.kind}`
+	local kind = (Config.Kinds :: any)[clone.kind].name
+	return if clone.mut == "Normal" then kind else `{clone.mut} {kind}`
 end
 
 local function drawCard(clone: any)
@@ -141,15 +142,15 @@ local function drawCard(clone: any)
 	clonecard.name.Text = nameOf(clone)
 	clonecard.note.Text = if clone.down
 		then `Back in {clone.down}s`
-		else `x{(Config.Mutations :: any)[clone.mut].mult} strength`
-	local fights = clone.job == "army"
-	pressJob.Visible = clone.id == state.hint
-	if pressJob.Visible then
-		clonecard.note.Text = if fights then "Workers earn coins!" else "Stronger than a fighter!"
-	end
-	Theme.setIcon(clonecard.jobIcon, if fights then "work" else "charge")
-	clonecard.job.Text = if fights then "Go work" else "Go fight"
-	clonecard.jobPlate.tint(if fights then Theme.Pair.Blue else Theme.Pair.Red)
+		else `Lv. {clone.level}   Hit {clone.hit}   HP {clone.hp}`
+	local along = clone.job == "army"
+	clonecard.jobIcon.Visible = not along
+	clonecard.job.Text = if along then "Stay home" else "Come along"
+	clonecard.jobPlate.tint(if along then Theme.Pair.Blue else Theme.Pair.Red)
+	clonecard.train.Text = if clone.train then `Train  {clone.train}` else "Best!"
+	clonecard.trainPlate.tint(
+		if clone.train and state.coins >= clone.train then Theme.Pair.Green else Theme.Pair.Slate
+	)
 	clonecard.sell.Text = if armed then "Sure?" else `Sell  {clone.sell}`
 	clonecard.sellPlate.tint(if armed then Theme.Pair.Red else Theme.Pair.Gold)
 end
@@ -159,7 +160,8 @@ drawArmy = function()
 	if not state or not armyWindow.shown() then
 		return
 	end
-	local count, here, picked = { army = 0, work = 0 }, {}, nil
+	local count, here, picked = { army = 0, home = 0 }, {}, nil
+	local most = { army = Config.Party, home = 0 }
 	for index, clone in state.clones do
 		here[clone.id] = true
 		count[clone.job] += 1
@@ -189,8 +191,10 @@ drawArmy = function()
 		badge.edge.Enabled = id == chosen
 	end
 	drawCard(picked)
+	most.army = math.min(Config.Party, state.room)
+	most.home = math.max(state.room - Config.Party, count.home)
 	for job, shelf in shelves do
-		shelf.title.Text = `{shelf.word}  {count[job]}/{state[job]}`
+		shelf.title.Text = `{shelf.word}  {count[job]}/{most[job]}`
 		for index = #shelf.holes + 1, 40 do -- holes for the places still empty
 			local hole = new("Frame", shelf.grid, {
 				BackgroundColor3 = Color3.new(1, 1, 1),
@@ -201,7 +205,7 @@ drawArmy = function()
 			shelf.holes[index] = hole
 		end
 		for index, hole in shelf.holes do
-			hole.Visible = index <= state[job] - count[job]
+			hole.Visible = index <= most[job] - count[job]
 		end
 	end
 	-- gold marks the best clone the player can buy right now
@@ -235,7 +239,7 @@ drawArmy = function()
 end
 
 local function makeArmyWindow()
-	armyWindow = Theme.window("Army", "Your army", Theme.Pair.Cyan, 700, 480, "BuyBrawler")
+	armyWindow = Theme.window("Army", "Your soldiers", Theme.Pair.Cyan, 700, 480, "BuyBrawler")
 	local body = armyWindow.body
 	local list = new("ScrollingFrame", body, {
 		BackgroundTransparency = 1,
@@ -252,8 +256,8 @@ local function makeArmyWindow()
 	})
 	for order, each in
 		{
-			{ "army", "Fighting", "charge", Theme.Pair.Red },
-			{ "work", "Working", "work", Theme.Pair.Blue },
+			{ "army", "With you", "charge", Theme.Pair.Red },
+			{ "home", "At home", "army", Theme.Pair.Blue },
 		} :: { any }
 	do
 		local sign = Theme.plate(
@@ -302,7 +306,7 @@ local function makeArmyWindow()
 			local clone = badges[chosen :: number] and chosen
 			for _, each in state.clones do
 				if each.id == clone then
-					act:FireServer("Job", clone, if each.job == "army" then "work" else "army")
+					act:FireServer("Job", clone, if each.job == "army" then "home" else "army")
 				end
 			end
 		end
@@ -329,9 +333,16 @@ local function makeArmyWindow()
 			drawArmy()
 		end
 	)
-	pressJob = pressSign(job, "Press here!")
-	pressJob.AnchorPoint, pressJob.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 0, -4)
-	local jobIcon = Theme.icon(jobPlate.face, "work", 24)
+	local train, trainPlate = Theme.candy(
+		card.face,
+		Theme.Pair.Green,
+		13,
+		{ Name = "Train", AnchorPoint = Vector2.new(0.5, 1) },
+		function()
+			act:FireServer("Train", chosen)
+		end
+	)
+	local jobIcon = Theme.icon(jobPlate.face, "charge", 24)
 	jobIcon.Position = UDim2.new(0, 24, 0.5, 0)
 	clonecard = {
 		plate = card,
@@ -342,6 +353,8 @@ local function makeArmyWindow()
 		jobIcon = jobIcon,
 		job = Theme.label(jobPlate.face, "", 17, { Position = UDim2.fromOffset(16, 0) }),
 		jobPlate = jobPlate,
+		train = Theme.label(trainPlate.face, "", 17),
+		trainPlate = trainPlate,
 		sell = Theme.label(sellPlate.face, "", 17),
 		sellPlate = sellPlate,
 	}
@@ -359,9 +372,9 @@ local function makeArmyWindow()
 		clonecard.note.Position = UDim2.fromOffset(0, size + (if compact then 34 else 50))
 		clonecard.note.Size = UDim2.new(1, 0, 0, 16)
 		-- 24 outside, 3 of outline and a gap of 8 leave 13 for the buttons inside
-		for index, press in { sell, job } do
-			press.Size = UDim2.new(1, -16, 0, 48)
-			press.Position = UDim2.new(0.5, 0, 1, -8 - (index - 1) * 54)
+		for index, press in { sell, job, train } do
+			press.Size = UDim2.new(1, -16, 0, if compact then 38 else 46)
+			press.Position = UDim2.new(0.5, 0, 1, -8 - (index - 1) * (if compact then 42 else 51))
 		end
 	end)
 
@@ -383,7 +396,7 @@ local function makeArmyWindow()
 		local icon = Theme.icon(head, (ICON :: any)[kind], 10)
 		icon.Size = UDim2.fromScale(0.74, 0.74)
 		local name =
-			Theme.label(plate.face, kind, 18, { TextXAlignment = Enum.TextXAlignment.Left })
+			Theme.label(plate.face, info.name, 18, { TextXAlignment = Enum.TextXAlignment.Left })
 		local price = Theme.label(plate.face, "", 16, { TextXAlignment = Enum.TextXAlignment.Left })
 		local coin = Theme.shape(plate.face, "coin", 20)
 		buys[kind] = { plate = plate, icon = icon, price = price, coin = coin, left = 58 }
@@ -697,7 +710,6 @@ function Hud.update(now: any)
 	local before = state
 	state = now
 	coins.Text = if coins.TextSize > 20 then `{now.coins} coins` else tostring(now.coins)
-	income.Text = `+{now.income}/s`
 	goal.Text = now.goalText
 	showGoal()
 	carryBar.Visible = now.carrying
@@ -719,8 +731,8 @@ function Hud.update(now: any)
 		coins.TextColor3 = Color.Coin
 		TweenService:Create(coins, TweenInfo.new(0.5), { TextColor3 = Theme.Cream }):Play()
 	end
-	pressArmy.Visible, pressShop.Visible = now.hint ~= nil, now.goal == "shop"
-	pressMenu.Visible = now.hint ~= nil or now.goal == "shop"
+	pressShop.Visible = now.goal == "shop"
+	pressMenu.Visible = now.goal == "shop"
 	Battle.set(now.style, now.ult, Rules.armed(now))
 	Battle.setMastery(Rules.mastery(now, now.style))
 	Battle.show(not now.carrying and not Theme.anyOpen(), not Theme.anyOpen())
@@ -771,22 +783,6 @@ local function makeScreen(touch: boolean)
 		AutomaticSize = Enum.AutomaticSize.X,
 	})
 	Theme.outline(coins, 2)
-	income = Theme.text(purse, "", if small then 12 else 15, {
-		Name = "Income",
-		TextColor3 = Color3.fromRGB(150, 235, 130),
-		Size = UDim2.fromOffset(0, 18),
-		AutomaticSize = Enum.AutomaticSize.X,
-	})
-	Theme.outline(income, 2)
-	-- what the workers earn stands right behind the coins
-	local function placeIncome()
-		income.Position = if small
-			then UDim2.fromOffset(134, 25)
-			else UDim2.fromOffset(round + 22 + Theme.width(coins), 50)
-	end
-	coins:GetPropertyChangedSignal("Text"):Connect(placeIncome)
-	placeIncome()
-
 	-- the menu: everything that opens a window of its own
 	menuWindow = Theme.window("Menu", "Menu", Theme.Pair.Lit, 660, 220, "Army")
 	local shelf = new("Frame", menuWindow.body, {
@@ -804,7 +800,7 @@ local function makeScreen(touch: boolean)
 		{
 			{
 				"army",
-				"Army",
+				"Soldiers",
 				function()
 					Hud.toggle()
 				end,
@@ -830,10 +826,6 @@ local function makeScreen(touch: boolean)
 			if each[2] == "Shop" then
 				pressShop = pressSign(slot, "Press here!")
 				pressShop.AnchorPoint, pressShop.Position =
-					Vector2.new(0.5, 0), UDim2.new(0.5, 0, 1, 6)
-			elseif order == 1 then
-				pressArmy = pressSign(slot, "Press here!")
-				pressArmy.AnchorPoint, pressArmy.Position =
 					Vector2.new(0.5, 0), UDim2.new(0.5, 0, 1, 6)
 			end
 		end
@@ -949,7 +941,7 @@ local function makeScreen(touch: boolean)
 		Size = UDim2.new(1, -120, 0, 24),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	Theme.label(carryBar.Face, "Charge: your clones cover you", 13, {
+	Theme.label(carryBar.Face, "Your soldiers cover you", 13, {
 		Position = UDim2.fromOffset(24, 28),
 		Size = UDim2.new(1, -120, 0, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,

@@ -16,8 +16,7 @@ local new = Theme.new
 local Color = Theme.Color
 local WHITE = Color3.new(1, 1, 1)
 local MID = Vector2.new(0.5, 0.5)
-local UPGRADE_ICONS =
-	{ Army = "army", Work = "work", Training = "brawler", Sword = "slash", Health = "heart" }
+local UPGRADE_ICONS = { Army = "army", Sword = "slash", Health = "heart" }
 
 local window: Theme.Window
 local state: any = nil
@@ -155,7 +154,7 @@ draw = function()
 	card.title.Text = if level == 0 then "The start" else Journey.campName(level)
 	card.line.Text = (if won then "Unlocked: " else "Unlocks: ") .. Journey.words(level)
 	card.hint.Text = if won or #chapter.ready == 0
-		then (if won then "Beaten! Weapons are in the shop." else "Bring your clones and charge!")
+		then (if won then "Beaten! Weapons are in the shop." else "Bring your soldiers and fight!")
 		elseif
 			Rules.overSea(level)
 		then `Have these first. A boat costs {Config.BoatPrice} coins each way.`

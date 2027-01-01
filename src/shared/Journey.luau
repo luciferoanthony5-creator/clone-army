@@ -30,26 +30,22 @@ end
 
 -- A class and the clones that fight like it come together, a class of its own in between.
 Journey.Chapters = {
-	{ level = 0, unlocks = { clone("Brawler") }, ready = {} }, -- with bare fists
+	{ level = 0, unlocks = { clone("Brawler") }, ready = {} }, -- alone, with bare fists; the first crate holds the first soldier
 	{ level = 1, unlocks = { class("Sword"), class("Archer"), clone("Archer") }, ready = {} },
 	{
 		level = 2,
 		unlocks = { class("Giant") },
 		ready = {
 			need("Sword", 3),
-			need("Work", 1),
 			need("Health", 4),
 			need("Army", 1),
-			need("Training", 1),
 		},
 	},
 	{
 		level = 3,
 		unlocks = { class("Tank"), clone("Tank") },
 		ready = {
-			need("Work", 2),
 			need("Army", 2),
-			need("Training", 2),
 			need("Sword", 5),
 			need("Health", 5),
 		},
@@ -58,9 +54,7 @@ Journey.Chapters = {
 		level = 4,
 		unlocks = { class("Wizard") },
 		ready = {
-			need("Work", 3),
 			need("Army", 4),
-			need("Training", 3),
 			need("Sword", 7),
 			need("Health", 7),
 		},
@@ -69,9 +63,7 @@ Journey.Chapters = {
 		level = 5,
 		unlocks = { { kind = "ult", name = "BlackSun" } },
 		ready = {
-			need("Work", 4),
 			need("Army", 6),
-			need("Training", 5),
 			need("Sword", 9),
 			need("Health", 9),
 		},
@@ -100,10 +92,10 @@ function Journey.nameOf(unlock: Unlock): string
 	elseif unlock.kind == "ult" then
 		return Powers.Ults[unlock.name].name
 	end
-	return unlock.name .. " clones"
+	return (Config.Kinds :: any)[unlock.name].name .. "s"
 end
 
--- "Magic Staff" or "Long Sword, Long Bow and Archer clones"
+-- "Magic Staff" or "Long Sword, Long Bow and Archers"
 function Journey.words(level: number): string
 	local names = {}
 	for _, unlock in (Journey.chapter(level) :: Chapter).unlocks do

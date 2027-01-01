@@ -46,8 +46,10 @@ function Data.load(player: Player): Rules.Profile?
 	Rules.keepWeapons(session.Data)
 	Rules.startXp(session.Data)
 	Rules.startMastery(session.Data)
+	Rules.refund(session.Data)
 	session:Reconcile()
 	Rules.repair(session.Data)
+	Rules.fitParty(session.Data)
 	-- Studio only: DebugBest on ServerScriptService starts players with that camp level beaten and
 	-- the army someone usually has by then: that camp's pods, and one upgrade step per level.
 	local best = ServerScriptService:GetAttribute("DebugBest")
@@ -58,7 +60,7 @@ function Data.load(player: Player): Rules.Profile?
 			profile.levels[name] = best + #((Config.Upgrades :: any)[name].first or {})
 		end
 		local kinds, pods = { "Brawler", "Archer", "Tank" }, (Config.Camps :: any)[best].pods
-		for index = 1, Rules.slots(profile, "army") do
+		for index = 1, Config.Party do
 			local kind = kinds[index % 3 + 1]
 			local known = if Rules.unlocked(profile, kind) then kind else "Brawler"
 			Rules.addClone(profile, known, pods[index % #pods + 1])

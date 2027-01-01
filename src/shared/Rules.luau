@@ -6,7 +6,17 @@ local Config = require(script.Parent.Config)
 local Journey = require(script.Parent.Journey)
 local Powers = require(script.Parent.Powers)
 
-export type Clone = { id: number, kind: string, mut: string, job: string }
+-- A soldier. job: "army" (comes along) or "home". xp: their own, as a player's. sword, health: how many steps of those two
+-- upgrades they have; equal to the player when they join, and trained on their own from then on.
+export type Clone = {
+	id: number,
+	kind: string,
+	mut: string,
+	job: string,
+	xp: number,
+	sword: number,
+	health: number,
+}
 export type Profile = {
 	coins: number,
 	clones: { Clone },
@@ -22,9 +32,8 @@ export type Profile = {
 	power: number, -- how full the finishing move is, 0 to 100
 	step: string, -- "first" (guided to a cage), "quest", "egg" (guided to an egg), then "done"
 	did: { [string]: number }, -- how far the quest is
-	worked: boolean, -- has put a clone to work once
 	scale: number, -- see Rules.rescale
-	taught: boolean, -- has made a worker a fighter once
+	taught: boolean, -- has changed who comes along once
 	journey: number, -- see Rules.keepClasses
 	shop: boolean, -- see Rules.keepWeapons
 	xp: number, -- all experience so far; the level follows from it
@@ -38,7 +47,7 @@ function Rules.newProfile(): Profile
 		coins = Config.StartCoins,
 		clones = {},
 		nextId = 1,
-		levels = { Army = 0, Work = 0, Training = 0, Sword = 0, Health = 0 },
+		levels = { Army = 0, Sword = 0, Health = 0 },
 		best = 0,
 		pods = 0,
 		volume = { Music = 1, Effects = 1, Shake = 1 },
@@ -49,7 +58,6 @@ function Rules.newProfile(): Profile
 		power = 0,
 		step = "first",
 		did = { camps = 0 },
-		worked = false,
 		taught = false,
 		scale = 2,
 		journey = 1,
@@ -69,7 +77,7 @@ function Rules.xpFor(level: number): number
 end
 
 -- The player's own level, and how far they are on the way to the next one, 0 to 1.
-function Rules.level(profile: Profile): (number, number)
+function Rules.level(profile: { xp: number }): (number, number)
 	local level, from = 1, 0
 	while level < Config.Level.most do
 		local to = Rules.xpFor(level + 1)
@@ -82,14 +90,14 @@ function Rules.level(profile: Profile): (number, number)
 end
 
 -- Returns the new level if this was enough for one.
-function Rules.addXp(profile: Profile, xp: number): number?
+function Rules.addXp(profile: { xp: number }, xp: number): number?
 	local before = Rules.level(profile)
 	profile.xp = math.min(profile.xp + xp, Rules.xpFor(Config.Level.most))
 	local now = Rules.level(profile)
 	return if now > before then now else nil
 end
 
-local function levelBonus(profile: Profile): number
+local function levelBonus(profile: { xp: number }): number
 	return 1 + (Rules.level(profile) - 1) * Config.Level.gain
 end
 
@@ -251,10 +259,35 @@ function Rules.repair(profile: Profile)
 			clone.mut = "Normal"
 		end
 		profile.nextId = math.max(profile.nextId, clone.id + 1)
+		-- a clone from before soldiers had a strength of their own is as strong as the player
+		clone.xp = math.max(0, tonumber(clone.xp) or profile.xp)
+		clone.sword =
+			math.clamp(tonumber(clone.sword) or profile.levels.Sword, 0, Config.Upgrades.Sword.max)
+		clone.health = math.clamp(
+			tonumber(clone.health) or profile.levels.Health,
+			0,
+			Config.Upgrades.Health.max
+		)
+		if clone.job ~= "army" then
+			clone.job = "home"
+		end
 	end
-	-- the first camp takes clones, so nobody may be left without the coins for them
-	profile.coins =
-		math.max(profile.coins, Rules.lacking(profile) * Rules.clonePrice(profile, "Brawler"))
+end
+
+-- Coins back for upgrades that are gone. Must see the save before missing keys are filled in and others taken out.
+function Rules.refund(saved: any): number
+	local back = 0
+	for name, gone in Config.Gone do
+		local level = type(saved.levels) == "table" and tonumber(saved.levels[name]) or 0
+		for step = 0, level - 1 do
+			back += math.floor(gone.price * gone.growth ^ step)
+		end
+		if type(saved.levels) == "table" then
+			saved.levels[name] = nil
+		end
+	end
+	saved.coins = (tonumber(saved.coins) or 0) + back
+	return back
 end
 
 -- Returns whether it was a known slider and a real number.
@@ -268,9 +301,9 @@ function Rules.setVolume(profile: Profile, name: any, value: any): boolean
 	return true
 end
 
-function Rules.slots(profile: Profile, job: string): number
-	local name = if job == "army" then "Army" else "Work"
-	return (Config.Upgrades :: any)[name].values[profile.levels[name] + 1]
+-- How many soldiers there is room for. A save from the time of armies may hold more; nobody is taken away.
+function Rules.room(profile: Profile): number
+	return Config.Upgrades.Army.values[profile.levels.Army + 1]
 end
 
 function Rules.count(profile: Profile, job: string): number
@@ -283,36 +316,29 @@ function Rules.count(profile: Profile, job: string): number
 	return n
 end
 
--- Where a new clone goes: the army first, then work, or nil when both are full.
-function Rules.freeJob(profile: Profile): string?
-	for _, job in { "army", "work" } do
-		if Rules.count(profile, job) < Rules.slots(profile, job) then
-			return job
-		end
-	end
-	return nil
-end
-
--- How many of the first clones are still missing, for who has not beaten a camp yet.
-function Rules.lacking(profile: Profile): number
-	return if profile.best > 0 then 0 else math.max(0, Config.FirstClones - #profile.clones)
-end
-
--- The first three clones cost the base price, so a new player has a squad within seconds.
+-- Each further soldier costs more.
 function Rules.clonePrice(profile: Profile, kind: string): number
-	return math.floor((Config.Kinds :: any)[kind].price * 1.2 ^ math.max(0, #profile.clones - 2))
+	return math.floor((Config.Kinds :: any)[kind].price * 1.4 ^ math.max(0, #profile.clones - 1))
 end
 
 function Rules.unlocked(profile: Profile, kind: string): boolean
 	return profile.best >= (Journey.levelOf("clone", kind) or 0)
 end
 
+-- A new soldier is as strong as the player is now (owner, 2027-01-01). Nil when there is no room.
 function Rules.addClone(profile: Profile, kind: string, mut: string): Clone?
-	local job = Rules.freeJob(profile)
-	if not job then
+	if #profile.clones >= Rules.room(profile) then
 		return nil
 	end
-	local clone = { id = profile.nextId, kind = kind, mut = mut, job = job }
+	local clone: Clone = {
+		id = profile.nextId,
+		kind = kind,
+		mut = mut,
+		job = if Rules.count(profile, "army") < Config.Party then "army" else "home",
+		xp = profile.xp,
+		sword = profile.levels.Sword,
+		health = profile.levels.Health,
+	}
 	profile.nextId += 1
 	table.insert(profile.clones, clone)
 	return clone
@@ -320,7 +346,7 @@ end
 
 function Rules.buyClone(profile: Profile, kind: string): (Clone?, string?)
 	if not (Config.Kinds :: any)[kind] then
-		return nil, "No such clone"
+		return nil, "No such soldier"
 	end
 	if not Rules.unlocked(profile, kind) then
 		return nil, `Beat a level {Journey.levelOf("clone", kind)} camp first`
@@ -331,7 +357,7 @@ function Rules.buyClone(profile: Profile, kind: string): (Clone?, string?)
 	end
 	local clone = Rules.addClone(profile, kind, "Normal")
 	if not clone then
-		return nil, "No room! Get a bigger army or more workers"
+		return nil, "No room! Get More soldiers in the shop"
 	end
 	profile.coins -= price
 	return clone
@@ -339,8 +365,13 @@ end
 
 function Rules.upgradePrice(profile: Profile, name: string): number?
 	local upgrade = (Config.Upgrades :: any)[name]
-	local level = profile.levels[name]
-	if not upgrade or level >= upgrade.max then
+	return if upgrade then Rules.stepPrice(name, profile.levels[name]) else nil
+end
+
+-- What the step after `level` costs, or nil after the last.
+function Rules.stepPrice(name: string, level: number): number?
+	local upgrade = (Config.Upgrades :: any)[name]
+	if level >= upgrade.max then
 		return nil
 	end
 	local first = upgrade.first or {}
@@ -355,10 +386,6 @@ function Rules.buyUpgrade(profile: Profile, name: string): (boolean, string?)
 	if not price then
 		return false, "Already the best"
 	end
-	local lacking = Rules.lacking(profile)
-	if lacking > 0 and profile.coins - price < lacking * Rules.clonePrice(profile, "Brawler") then
-		return false, "Clone yourself first!" -- or nobody could ever beat the first camp
-	end
 	if profile.coins < price then
 		return false, `You need {price} coins`
 	end
@@ -367,48 +394,33 @@ function Rules.buyUpgrade(profile: Profile, name: string): (boolean, string?)
 	return true
 end
 
-local function multOf(clone: Clone): number
-	return (Config.Mutations :: any)[clone.mut].mult
+-- How strong a soldier is next to others: what they do a second, and how long they last.
+function Rules.might(clone: Clone): number
+	local hp, damage = Rules.cloneStats(clone)
+	return hp * damage / (Config.Kinds :: any)[clone.kind].rate
 end
 
 local function weakest(profile: Profile, job: string?): Clone?
-	local found: Clone? = nil
+	local found: Clone?, least = nil, math.huge
 	for _, clone in profile.clones do
-		if (not job or clone.job == job) and (not found or multOf(clone) < multOf(found)) then
-			found = clone
+		local might = if not job or clone.job == job then Rules.might(clone) else math.huge
+		if might < least then
+			found, least = clone, might
 		end
 	end
 	return found
 end
 
--- The worker who should fight instead of the weakest fighter, until the player has done it once.
-function Rules.shouldFight(profile: Profile): Clone?
-	local fighter = weakest(profile, "army")
-	if profile.taught or not fighter then
-		return nil
+-- From the time of armies: the best three come along, everybody else stays at home.
+function Rules.fitParty(profile: Profile)
+	while Rules.count(profile, "army") > Config.Party do
+		(weakest(profile, "army") :: Clone).job = "home"
 	end
-	local best: Clone? = nil
-	for _, clone in profile.clones do
-		if clone.job == "work" and multOf(clone) > multOf(best or fighter) then
-			best = clone
-		end
-	end
-	return best
 end
 
--- The clone to put to work, for a player who has never done it: nothing earns coins until then.
-function Rules.shouldWork(profile: Profile): Clone?
-	if profile.worked or Rules.count(profile, "work") > 0 then
-		return nil
-	elseif Rules.count(profile, "army") <= Config.FirstClones then
-		return nil -- both are needed for the first camp; its cage brings the one to spare
-	end
-	return weakest(profile, "army")
-end
-
--- A worker can always go and fight: from a full army the weakest fighter takes its place at work.
+-- Takes a soldier along or leaves them at home. In a full party the weakest gives up the place.
 function Rules.setJob(profile: Profile, id: number, job: string): (boolean, string?)
-	if job ~= "army" and job ~= "work" then
+	if job ~= "army" and job ~= "home" then
 		return false, "No such job"
 	end
 	for _, clone in profile.clones do
@@ -416,27 +428,58 @@ function Rules.setJob(profile: Profile, id: number, job: string): (boolean, stri
 			if clone.job == job then
 				return true
 			end
-			if Rules.count(profile, job) >= Rules.slots(profile, job) then
-				local other = if job == "army" then weakest(profile, "army") else nil
-				if not other then
-					return false, "Every work spot is taken"
-				end
-				other.job = "work"
+			if job == "army" and Rules.count(profile, "army") >= Config.Party then
+				(weakest(profile, "army") :: Clone).job = "home"
 			end
 			clone.job = job
-			profile.taught = profile.taught or job == "army"
-			profile.worked = profile.worked or job == "work"
+			profile.taught = true
 			return true
 		end
 	end
-	return false, "No such clone"
+	return false, "No such soldier"
 end
 
--- Removing a clone pays back half of a new one, and never leaves the player with none.
+-- The next step of a soldier's training: the one of their two sides that is behind. Nil when both are at their best.
+function Rules.trainStep(clone: Clone): (string?, number?)
+	local name, level = "Sword", clone.sword
+	if
+		clone.sword >= Config.Upgrades.Sword.max
+		or (clone.health < clone.sword and clone.health < Config.Upgrades.Health.max)
+	then
+		name, level = "Health", clone.health
+	end
+	local price = Rules.stepPrice(name, level)
+	if not price then
+		return nil, nil
+	end
+	return name, math.ceil(price * Config.Train)
+end
+
+function Rules.train(profile: Profile, id: number): (boolean, string?)
+	for _, clone in profile.clones do
+		if clone.id == id then
+			local name, price = Rules.trainStep(clone)
+			if not name or not price then
+				return false, "Already the best"
+			elseif profile.coins < price then
+				return false, `You need {price} coins`
+			end
+			profile.coins -= price
+			if name == "Sword" then
+				clone.sword += 1
+			else
+				clone.health += 1
+			end
+			return true
+		end
+	end
+	return false, "No such soldier"
+end
+
+-- Letting a soldier go pays back a part of what a new one costs.
 function Rules.sell(profile: Profile, id: number): (number?, string?)
-	if #profile.clones <= (if profile.best > 0 then 1 else Config.FirstClones) then
-		return nil,
-			if profile.best > 0 then "Keep at least one clone" else "You need them for a camp"
+	if #profile.clones <= 1 then
+		return nil, "Keep at least one soldier"
 	end
 	for index, clone in profile.clones do
 		if clone.id == id then
@@ -446,22 +489,12 @@ function Rules.sell(profile: Profile, id: number): (number?, string?)
 			return value
 		end
 	end
-	return nil, "No such clone"
+	return nil, "No such soldier"
 end
 
-function Rules.sellValue(clone: Clone): number
+function Rules.sellValue(clone: { kind: string, mut: string }): number
 	local mult = (Config.Mutations :: any)[clone.mut].mult
-	return math.floor((Config.Kinds :: any)[clone.kind].price * mult * 0.5)
-end
-
-function Rules.income(profile: Profile): number
-	local total = 0
-	for _, clone in profile.clones do
-		if clone.job == "work" then
-			total += Config.IncomePerWorker * (Config.Mutations :: any)[clone.mut].mult
-		end
-	end
-	return total
+	return math.floor((Config.Kinds :: any)[clone.kind].price * mult * 0.3)
 end
 
 export type Foe = { hp: number, damage: number, heal: number }
@@ -493,13 +526,6 @@ function Rules.counts(beast: string?): boolean
 	return beast == nil or beast == Config.LastBeast
 end
 
-function Rules.cloneStats(profile: Profile, clone: Clone): (number, number)
-	local kind = (Config.Kinds :: any)[clone.kind]
-	local mult = (Config.Mutations :: any)[clone.mut].mult
-		* (1 + Config.TrainingStep * profile.levels.Training)
-	return kind.hp * mult, kind.damage * mult
-end
-
 local function strength(
 	of: { first: { number }, full: number, step: number },
 	level: number
@@ -517,14 +543,21 @@ function Rules.upgradeValue(name: string, level: number): string
 	local upgrade = (Config.Upgrades :: any)[name]
 	if upgrade.values then
 		return tostring(upgrade.values[math.min(level + 1, #upgrade.values)])
-	elseif name == "Training" then
-		return `+{math.round(Config.TrainingStep * level * 100)}%`
 	end
 	return tostring(Rules.strengthAt(name, level))
 end
 
 function Rules.swordDamage(profile: Profile): number
 	return Rules.strengthAt("Sword", profile.levels.Sword) * levelBonus(profile)
+end
+
+-- Health and the damage of one blow. Equal to a player who has the same steps and level and only uses plain hits.
+function Rules.cloneStats(clone: Clone): (number, number)
+	local kind = (Config.Kinds :: any)[clone.kind]
+	local mult = (Config.Mutations :: any)[clone.mut].mult * levelBonus(clone)
+	local hits = kind.rate / Config.Sword.cooldown -- a soldier strikes less often, and harder for it
+	return math.round(Rules.strengthAt("Health", clone.health) * kind.hp * mult),
+		Rules.strengthAt("Sword", clone.sword) * Config.Hero * kind.blow * hits * mult
 end
 
 function Rules.health(profile: Profile): number
@@ -659,10 +692,10 @@ function Rules.buyEgg(profile: Profile, a: number, b: number): (Hatched?, string
 	local kind = kinds[math.min(#kinds, math.floor(b * #kinds) + 1)]
 	local got: Hatched = { kind = kind, mut = mut, coins = 0 }
 	local mult = (Config.Mutations :: any)[mut].mult
-	if not Rules.freeJob(profile) then
+	if #profile.clones >= Rules.room(profile) then
 		local old = weakest(profile) :: Clone
-		if multOf(old) >= mult then -- nothing weaker to replace: worth twice what selling it brings
-			got.coins = Rules.sellValue({ id = 0, kind = kind, mut = mut, job = "army" }) * 2
+		if (Config.Mutations :: any)[old.mut].mult >= mult then -- nothing weaker to replace: worth twice what selling it brings
+			got.coins = Rules.sellValue({ kind = kind, mut = mut }) * 2
 			profile.coins += got.coins
 			return got
 		end
@@ -1077,22 +1110,12 @@ end
 -- step of the journey, one at a time.
 function Rules.goal(profile: Profile, carrying: boolean): (string, string, number?)
 	if carrying then
-		return "home", "Run home with the cage!"
-	elseif Rules.lacking(profile) > 0 and profile.coins >= Rules.clonePrice(profile, "Brawler") then
-		return "machine", `Clone yourself! {#profile.clones}/{Config.FirstClones}`
-	elseif #profile.clones == 0 then
-		return "machine", "Clone yourself!"
+		return "home", "Run home with the crate!"
 	end
 	local level = math.min(profile.best + 1, #Config.Camps)
-	if Rules.shouldWork(profile) then
-		return "work", "Put a clone to work: it earns coins!", level
-	end
-	local strong = if profile.step == "first" then nil else Rules.shouldFight(profile)
-	if strong then
-		return "swap", `Make your {strong.mut} {strong.kind} a fighter!`, level
-	elseif profile.step == "first" then
+	if profile.step == "first" then
 		if profile.best > 0 then
-			return "camp", "Take a cage home!", 1
+			return "camp", "Carry a crate home: a soldier is inside!", 1
 		end
 		return "camp", `Beat a level 1 camp: {Config.Camps[1].name}`, 1
 	elseif
@@ -1125,29 +1148,10 @@ function Rules.nextStep(profile: Profile): string
 				level
 			)}`
 		end
-		local slots, strong = Rules.slots(profile, "army"), 0
-		for _, clone in profile.clones do
-			strong += if clone.job == "army"
-					and multOf(clone) >= Config.Mutations.Frozen.mult
-				then 1
-				else 0
-		end
-		if level == #Config.Camps and strong < slots then -- the last fight takes the best army there is
-			return `Frozen or Lava fighters: {strong}/{slots}, then {Journey.campName(level)}`
-		end
 		if Rules.overSea(level) and profile.coins < Config.BoatPrice then
 			return `Save {Config.BoatPrice} coins for a boat to {Journey.campName(level)}`
 		end
 		return `Beat {Journey.campName(level)}: get {Journey.words(level)}`
-	end
-	local slots, galaxy = Rules.slots(profile, "army"), 0
-	for _, clone in profile.clones do
-		if clone.job == "army" and clone.mut == "Galaxy" then
-			galaxy += 1
-		end
-	end
-	if galaxy < slots then
-		return `Galaxy fighters: {galaxy}/{slots}`
 	end
 	local done, all = 0, 0
 	for name, upgrade in Config.Upgrades :: any do
