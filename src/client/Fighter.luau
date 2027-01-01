@@ -11,7 +11,6 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -32,6 +31,7 @@ local Units = require(script.Parent.Units)
 local Fighter = {}
 Fighter.style = "Sword"
 Fighter.carrying = false
+Fighter.fists = true -- the weapon is on the back (see Powers.plain)
 Fighter.dashing = false -- in the middle of a dash cut
 Fighter.kind = "" -- of the last hit, for the counter
 
@@ -211,8 +211,12 @@ local function slam(root: BasePart, high: number)
 	Body.act(character, name, root.CFrame.LookVector)
 	Leaps.drop()
 	Leaps.stop()
-	Eye.rush(12, 0.5)
-	Sounds.play(if Fighter.style == "Giant" then "GiantSwing" else "Swing", nil, nil, 0.7)
+	Sounds.play(
+		if Fighter.fists or Fighter.style == "Giant" then "GiantSwing" else "Swing",
+		nil,
+		nil,
+		0.7
+	)
 	local begun = os.clock()
 	local link: RBXScriptConnection
 	link = RunService.PreSimulation:Connect(function()
@@ -242,7 +246,7 @@ Leaps.onLand = function(fell: number)
 	Fighter.kind = "slam"
 	Tips.used("slam")
 	Show.special("slam", Fighter.style, root, way, sizeOf(), fell)
-	Eye.shake(0.9)
+	Eye.shake(0.45)
 	Fighter.rumble("GameplayExplosion")
 	act:FireServer("Swing", way, "slam")
 end
@@ -259,7 +263,8 @@ end
 -- Which kind of hit it is now. `last`: the row is at its end.
 local function pick(root: BasePart, human: Humanoid, way: Vector3, foe: any, last: boolean): string?
 	local now = os.clock()
-	if Powers.Styles[Fighter.style].far then
+	local _, look = Powers.plain(Fighter.style, Fighter.fists)
+	if Powers.Styles[look].far then
 		return nil
 	end
 	if Leaps.airborne() and Leaps.height(root) > 2.5 then
@@ -287,8 +292,7 @@ end
 
 local function swing(asked: string?): boolean
 	local root, human = fighter()
-	local style = Fighter.style
-	local attack = Powers.Styles[style].attack
+	local attack, style = Powers.plain(Fighter.style, Fighter.fists)
 	local now = os.clock()
 	if not root or not human or falling or now - swungAt < swungWait then
 		return false
@@ -341,13 +345,14 @@ local function swing(asked: string?): boolean
 			Leaps.float(
 				root,
 				-- up to the height of the enemy, so the two are face to face
-				if kind == "spike" then 12 else Powers.Air.lift + math.clamp((up - high) * 2, 0, 30),
+				if kind == "spike"
+					then 12
+					else Powers.airLift(attack.cooldown) + math.clamp((up - high) * 2, 0, 30),
 				attack.cooldown + 0.12
 			)
 			if far > 5 and far < 20 then
 				Leaps.push(root, way, math.min((far - 4) / 0.1, 90), 0.1, true)
 			end
-			Eye.side(Ground.point(foe.x, foe.z, 3 + up))
 		end
 	elseif shoots then
 		if Leaps.airborne() then -- hangs in the air while the stars fly
@@ -359,10 +364,8 @@ local function swing(asked: string?): boolean
 		local speed = if far < reach then math.clamp((far - 4.5) / 0.1, 12, 85) else 26
 		Leaps.push(root, way, speed, 0.1)
 	end
-	Eye.kick(way, if last or kind then 0.55 else 0.22)
 	if last or kind == "heavy" or kind == "leap" then
-		task.delay(Powers.Combo.land, Eye.shake, 0.45)
-		task.delay(Powers.Combo.land, Eye.punch, 5)
+		task.delay(Powers.Combo.land, Eye.shake, 0.3)
 	end
 	Sounds.play(
 		if style == "Giant"
@@ -399,7 +402,7 @@ local function hold()
 	local now = os.clock()
 	if not held then
 		return
-	elseif Powers.Styles[Fighter.style].far then
+	elseif not Fighter.fists and Powers.Styles[Fighter.style].far then
 		swing()
 		return
 	end
@@ -481,8 +484,8 @@ local function pointed(root: BasePart, way: Vector3, foe: any, reach: number): V
 	return if foe then Vector3.new(foe.x, 0, foe.z) else root.Position + way * reach * 0.6
 end
 
--- The player is carried through the guard and back; the camera waits beside it, or it would be thrown
--- to and fro with them.
+-- The player is carried through the guard and back. The camera glides after them at its own pace, or it
+-- would be thrown to and fro with them.
 local function dashCut(root: BasePart, human: Humanoid, way: Vector3, prey: number?)
 	local camera = workspace.CurrentCamera
 	local up = root.Position.Y - Ground.at(root.Position.X, root.Position.Z)
@@ -492,15 +495,16 @@ local function dashCut(root: BasePart, human: Humanoid, way: Vector3, prey: numb
 	eye.Position = root.Position + Vector3.new(0, 1.5, 0)
 	eye.Parent = workspace
 	Fighter.dashing = true
-	if prey then
-		camera.CameraSubject = eye
-		local at = Units.find(prey)
-		if at then
-			TweenService
-				:Create(eye, TweenInfo.new(0.3), { Position = Ground.point(at.X, at.Z, up + 1.5) })
-				:Play()
+	camera.CameraSubject = eye
+	local pace = 6
+	local follow = RunService.PreRender:Connect(function(dt)
+		local at = if Fighter.dashing and prey then Units.find(prey) else nil
+		local goal = if at then Ground.point(at.X, at.Z, up) else root.Position
+		if not Fighter.dashing then
+			pace += dt * 90 -- catches up with the player before it lets go
 		end
-	end
+		eye.Position = eye.Position:Lerp(goal + Vector3.new(0, 1.5, 0), 1 - math.exp(-dt * pace))
+	end)
 	local ok, problem = pcall(
 		Show.dash,
 		player.UserId,
@@ -515,17 +519,10 @@ local function dashCut(root: BasePart, human: Humanoid, way: Vector3, prey: numb
 		end
 	)
 	Fighter.dashing = false
-	if prey then
-		local back = TweenService:Create(
-			eye,
-			TweenInfo.new(0.2),
-			{ Position = root.Position + Vector3.new(0, 1.5, 0) }
-		)
-		back:Play()
-		back.Completed:Wait()
-		if camera.CameraSubject == eye then
-			camera.CameraSubject = human
-		end
+	task.wait(0.35)
+	follow:Disconnect()
+	if camera.CameraSubject == eye then
+		camera.CameraSubject = human
 	end
 	eye:Destroy()
 	if not ok then
@@ -538,7 +535,10 @@ local function dash(root: BasePart, human: Humanoid, quick: boolean)
 	way = if way.Magnitude > 0.1
 		then way.Unit
 		else (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
-	if not Leaps.mayDash() then
+	if not quick and not Battle.has(Powers.Dash.energy) then
+		Battle.lacks("dash")
+		return
+	elseif not Leaps.mayDash() then
 		Battle.refuse("dash")
 		return
 	end
@@ -553,12 +553,13 @@ local function dash(root: BasePart, human: Humanoid, quick: boolean)
 		Battle.blocking(false)
 	end
 	Show.dashed(root, way, slide)
-	Eye.rush(14, Powers.Dash.seconds)
+	Eye.widen(5, Powers.Dash.seconds)
 	dashAt = os.clock()
 	Units.puff(root.Position - Vector3.new(0, 2, 0), Color3.fromRGB(150, 245, 240), 7, 1.3)
 	Sounds.play("Dash", nil, nil, if air then 1.2 elseif slide then 0.8 else 1)
 	act:FireServer("Dash", way, slide)
 	Battle.used("dash", if quick then 0 else Powers.Dash.cooldown)
+	Battle.spend(if quick then 0 else Powers.Dash.energy)
 end
 
 -- Returns whether it could be done now.
@@ -588,10 +589,14 @@ local function press(slot: string): boolean
 		dash(root, human, quick)
 		return true
 	end
+	local index = if slot == "one" then 1 else 2
+	if not quick and not Battle.has(Powers.Energy.moves[index]) then
+		Battle.lacks(slot)
+		return true
+	end
 	Fighter.block(false)
 	endGather()
 	local style = Fighter.style
-	local index = if slot == "one" then 1 else 2
 	local move = Powers.Moves[Powers.Styles[style].moves[index]]
 	local way, foe = aimAt(root, move.reach or 40)
 	local through = move.shape == "through"
@@ -602,16 +607,34 @@ local function press(slot: string): boolean
 		way,
 		if through then foe and foe.info.id else pointed(root, way, foe, move.reach or 40)
 	)
+	Fighter.fists = false -- a move draws the weapon, on the server as well
 	Body.move(root.Parent :: Model, Powers.Styles[style].moves[index])
 	if through then
 		task.spawn(dashCut, root, human, way, foe and foe.info.id)
 	end
 	Battle.used(slot, if quick then 0 else move.cooldown)
+	Battle.spend(if quick then 0 else Powers.Energy.moves[index])
 	return true
 end
 
+-- Fists or the weapon. The Giant has nothing else.
+function Fighter.hand(fists: boolean)
+	fists = fists and Fighter.style ~= "Giant"
+	if Fighter.fists ~= fists and fighter() then
+		Fighter.fists = fists
+		row = 0
+		endGather()
+		act:FireServer("Hand", fists)
+		Sounds.play("Style", nil, nil, if fists then 0.85 else 1)
+	end
+end
+
 function Fighter.press(slot: string)
-	if slot == "block" then
+	if slot == "hand" then -- a gamepad has one button for both
+		Fighter.hand(not Fighter.fists)
+	elseif slot == "fists" or slot == "weapon" then
+		Fighter.hand(slot == "fists")
+	elseif slot == "block" then
 		Fighter.block(true)
 	elseif not press(slot) then
 		early = { slot = slot, at = os.clock() }
@@ -630,10 +653,13 @@ ProximityPromptService.PromptHidden:Connect(function()
 	prompts = math.max(0, prompts - 1)
 end)
 local KEYS: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.One] = "fists",
+	[Enum.KeyCode.Two] = "weapon",
 	[Enum.KeyCode.Q] = "one",
 	[Enum.KeyCode.E] = "two",
 	[Enum.KeyCode.LeftShift] = "dash",
 	[Enum.KeyCode.R] = "ult",
+	[Enum.KeyCode.ButtonL3] = "hand",
 	[Enum.KeyCode.ButtonL2] = "one",
 	[Enum.KeyCode.ButtonB] = "two",
 	[Enum.KeyCode.ButtonL1] = "dash",
@@ -728,7 +754,13 @@ local function lifted(input: InputObject)
 		return
 	end
 	if finger.rests then
+		-- too long for a tap and too short for a heavy hit: a plain one, so no touch is ever lost
+		local full = gathering and os.clock() - heldAt > Powers.Heavy.full
+		local plain = held and not full and os.clock() - finger.began < Powers.Heavy.full
 		Fighter.attack(false)
+		if plain then
+			swing()
+		end
 	elseif os.clock() - finger.began < TAP and finger.moved < short() * 0.05 then
 		Fighter.attack(true)
 		Fighter.attack(false)
@@ -776,9 +808,6 @@ local function step()
 			early = nil
 		end
 	end
-	if root and not Leaps.airborne() then
-		Eye.side(nil)
-	end
 	local foe = if root
 			and not Eye.filming
 			and not Fighter.carrying
@@ -813,6 +842,16 @@ end
 
 function Fighter.start()
 	Battle.onPress = Fighter.press
+	Battle.fists = function()
+		return Fighter.fists
+	end
+	-- the server has the last word, also after a new start
+	player:GetAttributeChangedSignal("Fists"):Connect(function()
+		Fighter.fists = player:GetAttribute("Fists") == true
+		if not Fighter.fists then -- also drawn by a move: no tip needed
+			Tips.used("weapon")
+		end
+	end)
 	Battle.onLift = function(slot)
 		if slot == "block" then
 			Fighter.block(false)

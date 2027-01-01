@@ -26,6 +26,7 @@ export type Profile = {
 	scale: number, -- see Rules.rescale
 	taught: boolean, -- has made a worker a fighter once
 	journey: number, -- see Rules.keepClasses
+	xp: number, -- all experience so far; the level follows from it
 }
 
 local Rules = {}
@@ -50,7 +51,50 @@ function Rules.newProfile(): Profile
 		taught = false,
 		scale = 2,
 		journey = 1,
+		xp = 0,
 	}
+end
+
+-- All the experience it takes to reach a level.
+function Rules.xpFor(level: number): number
+	local rule, sum = Config.Level, 0
+	for each = 1, level - 1 do
+		sum += math.floor(rule.need * each ^ rule.steep / 10 + 0.5) * 10
+	end
+	return sum
+end
+
+-- The player's own level, and how far they are on the way to the next one, 0 to 1.
+function Rules.level(profile: Profile): (number, number)
+	local level, from = 1, 0
+	while level < Config.Level.most do
+		local to = Rules.xpFor(level + 1)
+		if profile.xp < to then
+			return level, (profile.xp - from) / (to - from)
+		end
+		level, from = level + 1, to
+	end
+	return level, 1
+end
+
+-- Returns the new level if this was enough for one.
+function Rules.addXp(profile: Profile, xp: number): number?
+	local before = Rules.level(profile)
+	profile.xp = math.min(profile.xp + xp, Rules.xpFor(Config.Level.most))
+	local now = Rules.level(profile)
+	return if now > before then now else nil
+end
+
+local function levelBonus(profile: Profile): number
+	return 1 + (Rules.level(profile) - 1) * Config.Level.gain
+end
+
+-- A save from before there were levels starts at one that fits the camps it has beaten.
+-- Must see the save before missing keys are filled in.
+function Rules.startXp(saved: any)
+	if saved.xp == nil then
+		saved.xp = Rules.xpFor(1 + 3 * math.clamp(tonumber(saved.best) or 0, 0, #Config.Camps))
+	end
 end
 
 -- New players used to start stronger. A save from then keeps its strength: it gets the first steps.
@@ -98,6 +142,7 @@ function Rules.repair(profile: Profile)
 	profile.ults = if type(profile.ults) == "table" then profile.ults else {}
 	profile.classes = if type(profile.classes) == "table" then profile.classes else {}
 	profile.power = math.clamp(tonumber(profile.power) or 0, 0, 100)
+	profile.xp = math.max(0, tonumber(profile.xp) or 0)
 	profile.worked = profile.worked == true or Rules.count(profile, "work") > 0
 	profile.taught = profile.taught == true
 	if type(profile.did) ~= "table" then
@@ -348,11 +393,11 @@ function Rules.strengthAt(name: string, level: number): number
 end
 
 function Rules.swordDamage(profile: Profile): number
-	return Rules.strengthAt("Sword", profile.levels.Sword)
+	return Rules.strengthAt("Sword", profile.levels.Sword) * levelBonus(profile)
 end
 
 function Rules.health(profile: Profile): number
-	return Rules.strengthAt("Health", profile.levels.Health)
+	return math.round(Rules.strengthAt("Health", profile.levels.Health) * levelBonus(profile))
 end
 
 -- Classes and finishing moves ---------------------------------------------------------
@@ -569,6 +614,11 @@ function Rules.arcHeight(arc: Arc?, now: number): number
 		high = arc.bounce * t - g / 2 * t * t
 	end
 	return math.max(high, 0)
+end
+
+-- The energy now, when it was `left` some seconds ago.
+function Rules.energy(left: number, seconds: number): number
+	return math.min(Powers.Energy.most, left + Powers.Energy.refill * math.max(seconds, 0))
 end
 
 -- What is left of a blow on someone who blocks, and of their guard (1 whole, 0 broken).

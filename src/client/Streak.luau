@@ -271,10 +271,10 @@ function Streak.start(gui: Instance)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 	Theme.onScreen(function(scale, compact)
-		-- under Roblox's own player list on a computer, above the thumb's buttons on a phone
-		holder.Position = if compact then UDim2.new(1, -16, 0, 4) else UDim2.new(1, -20, 0.3, 0)
+		-- under Roblox's own player list on a computer, left of the army orders on a phone
+		holder.Position = if compact then UDim2.new(1, -196, 0, 4) else UDim2.new(1, -20, 0.3, 0)
 		calls.Position = if compact
-			then UDim2.new(1, -190 * scale, 0, 4)
+			then UDim2.new(1, -196, 0, 4 + 104 * scale)
 			else UDim2.new(1, -20, 0.3, 110 * scale)
 	end)
 	RunService.PreRender:Connect(step)

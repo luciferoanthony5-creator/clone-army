@@ -15,7 +15,7 @@ task.spawn(function()
 	repeat task.wait() until state
 	act:FireServer("Test", "give all") task.wait(0.5) act:FireServer("Test", "go") task.wait(1)
 	for name, style in Powers.Styles do
-		act:FireServer("Style", name) task.wait(0.8)
+		act:FireServer("Style", name) act:FireServer("Hand", false) task.wait(0.8)
 		local character, held = player.Character, Gear.Styles[name]
 		local gear = Gear.of(character)
 		local parts = 0 for _, part in gear:GetChildren() do if not part.Name:find("_glow$") then parts += 1 end end

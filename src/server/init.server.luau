@@ -90,9 +90,12 @@ local function push(player: Player, session: Session)
 	end
 	local carrying = Camps.carriedBy(player) ~= nil
 	local goal, text, level = Rules.goal(profile, carrying)
+	local level_, levelPart = Rules.level(profile)
 	state:FireClient(player, {
 		coins = math.floor(profile.coins),
-		hit = Rules.swordDamage(profile) * Powers.Styles[profile.style].attack.mult, -- a plain hit now
+		hit = Rules.swordDamage(profile) * Powers.plain(profile.style, session.fight.fists).mult, -- a plain hit now
+		level = level_,
+		levelPart = levelPart,
 		income = Rules.income(profile),
 		clones = clones,
 		army = Rules.slots(profile, "army"),
@@ -223,6 +226,7 @@ local function questDid(player: Player, session: Session)
 end
 
 local dressStyle: (Player, Session) -> ()
+local takeHand: (Player, Session, boolean) -> ()
 
 -- `inTown`: at the counter of the shop, which sells the same to everybody.
 local function buyUpgrade(player: Player, session: Session, name: string, inTown: boolean?)
@@ -344,6 +348,7 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		Fight.swing(player, session.profile, session.fight, direction, kind)
 	end,
 	Move = function(player, session, slot, direction, aim)
+		takeHand(player, session, false)
 		Fight.move(player, session.profile, session.fight, slot, direction, aim)
 	end,
 	Dash = function(player, session, direction, slide)
@@ -356,7 +361,11 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		Fight.pose(player, name, direction)
 	end,
 	Ult = function(player, session, direction)
+		takeHand(player, session, false)
 		Fight.ult(player, session.profile, session.fight, direction)
+	end,
+	Hand = function(player, session, fists)
+		takeHand(player, session, fists == true)
 	end,
 	Style = function(player, session, name)
 		if session.profile.style == name then
@@ -409,6 +418,19 @@ Army.onDamage = function(unit, by)
 	end
 end
 
+local function learn(player: Player, session: Session, xp: number)
+	local level = Rules.addXp(session.profile, xp)
+	session.dirty = true
+	if level then -- the new health comes with setPace; a new level also heals
+		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if human and human.Health > 0 then
+			human.MaxHealth = Rules.health(session.profile)
+			human.Health = human.MaxHealth
+		end
+		tell(player, "Level", { level = level })
+	end
+end
+
 Army.onKnockedOut = function(unit, by)
 	if unit.owner then
 		local session = sessions[unit.owner]
@@ -429,6 +451,11 @@ Army.onKnockedOut = function(unit, by)
 			if unit.boss then Powers.Gain.boss else Powers.Gain.guard
 		)
 		session.dirty = true
+		learn(
+			by,
+			session,
+			Config.Level.guard[unit.level] * (if unit.boss then Config.Level.boss else 1)
+		)
 		tell(by, "Kill", {
 			id = unit.id,
 			x = unit.x,
@@ -499,6 +526,7 @@ Camps.onCleared = function(camp, player)
 			camp = camp.model.Name,
 		})
 		questDid(player, session)
+		learn(player, session, Config.Level.clear[camp.level])
 	end
 end
 
@@ -559,9 +587,26 @@ dressStyle = function(player: Player, session: Session)
 			session.fight.size = 1
 			character:ScaleTo(1)
 		end
-		Dress.put(character, session.profile.style, session.profile.levels.Sword)
+		Dress.put(
+			character,
+			session.profile.style,
+			session.profile.levels.Sword,
+			session.fight.fists
+		)
 	end
 end
+
+-- Fists, or the weapon from the back. The Giant has only fists.
+local function hand(player: Player, session: Session, fists: boolean)
+	fists = fists and session.profile.style ~= "Giant"
+	if session.fight.fists ~= fists then
+		session.fight.fists = fists
+		player:SetAttribute("Fists", fists)
+		session.dirty = true
+		dressStyle(player, session)
+	end
+end
+takeHand = hand
 
 local function onCharacter(player: Player, character: Model)
 	local session = sessions[player]
@@ -580,7 +625,7 @@ local function onCharacter(player: Player, character: Model)
 	local start = session.home:FindFirstChild("Start") :: BasePart
 	character:PivotTo(start.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.pi, 0))
 	task.spawn(pcall, player.RequestStreamAroundAsync, player, start.Position, 5) -- the home loads first
-	Dress.put(character, session.profile.style, session.profile.levels.Sword)
+	Dress.put(character, session.profile.style, session.profile.levels.Sword, session.fight.fists)
 	human.Died:Connect(function()
 		Camps.drop(player)
 	end)
@@ -624,6 +669,7 @@ local function join(player: Player)
 		peak = 0,
 		peakAt = 0,
 	}
+	player:SetAttribute("Fists", session.fight.fists)
 	sessions[player] = session
 	Fight.states[player] = session.fight
 	local owner = (home:FindFirstChild("Gate") :: Instance):FindFirstChild(

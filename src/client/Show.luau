@@ -573,7 +573,7 @@ function Show.dash(
 						if last then 7 else 4
 					)
 					if move then
-						Show.shake(if last then 0.7 else 0.2)
+						Show.shake(if last then 0.3 else 0.12)
 					end
 				end
 			end
@@ -1696,7 +1696,7 @@ function Show.move(data: any)
 		end
 	else
 		local heavy = data.move == "Stomp" or data.move == "BigFist"
-		task.delay(info.delay, Show.shake, if heavy then 0.9 else 0.45)
+		task.delay(info.delay, Show.shake, if heavy then 0.4 else 0.25)
 	end
 end
 

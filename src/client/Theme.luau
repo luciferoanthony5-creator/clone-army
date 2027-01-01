@@ -1,8 +1,8 @@
 --!strict
--- The look of the screens, a cartoon toy box. No window has a box round it: its pieces float over
--- the blurred game, each in the shape of what it is (a gift, medals, a clipboard, ribbons, pills).
--- Every piece is made the same way: an outline in a dark shade of its own colour, a bright two-colour
--- face, a thin light rim and a darker lip below. Arcs are concentric: an inner corner is the outer one minus the gap (Theme.plate).
+-- The look of the screens, the owner's pick of 2026-12-31: dark red and gold. Pieces have a near-black
+-- line, a gold edge and a dark face, sharp corners and serif letters; bars and the move list lean to
+-- the right. A colour still says what a thing is (a mutation, a class, yes or no), only deeper.
+-- Windows have no box round them: their pieces float over the blurred game.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TextService = game:GetService("TextService")
@@ -29,9 +29,11 @@ Theme.Color = {
 	Danger = Color3.fromRGB(232, 50, 63),
 	Outline = Color3.fromRGB(12, 10, 24),
 }
-Theme.Cream = Color3.fromRGB(255, 241, 205) -- the number of coins
+Theme.Cream = Color3.fromRGB(255, 216, 115) -- the number of coins
+Theme.Gold = Color3.fromRGB(217, 169, 58)
+Theme.Night = Color3.fromRGB(18, 10, 14) -- the outermost line
 Theme.Line = 3 -- the dark outline of every piece
-Theme.Lip = 5
+Theme.Lip = 0
 
 export type Pair = { Color3 }
 local rgb = Color3.fromRGB
@@ -47,9 +49,11 @@ Theme.Pair = {
 	Blue = { rgb(96, 150, 255), rgb(62, 80, 222) },
 	Paper = { rgb(255, 250, 232), rgb(250, 236, 204) },
 	Wood = { rgb(206, 140, 84), rgb(158, 96, 52) },
+	Ink = { rgb(74, 20, 32), rgb(26, 13, 19) },
+	Lit = { rgb(163, 36, 47), rgb(74, 16, 24) }, -- an ink piece that is in use
 }
 
-Theme.Heavy = Enum.Font.FredokaOne
+Theme.Heavy = Enum.Font.Merriweather
 Theme.Body = Enum.Font.GothamMedium
 
 function Theme.new(class: string, parent: Instance?, props: { [string]: any }): any
@@ -103,7 +107,7 @@ function Theme.plate(parent: Instance?, pair: Pair, radius: number, props: { [st
 		Position = UDim2.fromOffset(line, line),
 		Size = UDim2.new(1, -line * 2, 1, -line * 2 - lipSize),
 	})
-	local colors = Theme.gradient(face, pair, 90)
+	local colors = Theme.gradient(face, pair, 70)
 	new(
 		"UIStroke",
 		new("Frame", face, { -- the light rim
@@ -112,8 +116,7 @@ function Theme.plate(parent: Instance?, pair: Pair, radius: number, props: { [st
 			Size = UDim2.fromScale(1, 1),
 		}),
 		{
-			Color = Color3.new(1, 1, 1),
-			Transparency = 0.55,
+			Color = Theme.Gold,
 			Thickness = 2,
 			BorderStrokePosition = Enum.BorderStrokePosition.Inner,
 		}
@@ -125,11 +128,17 @@ function Theme.plate(parent: Instance?, pair: Pair, radius: number, props: { [st
 	local plate = {} :: Plate
 	plate.frame, plate.face = frame, face
 	plate.tint = function(now)
-		colors.Color = ColorSequence.new(now[1], now[2])
-		lip.BackgroundColor3 = now[2]:Lerp(Theme.Color.Outline, 0.38)
-		frame.BackgroundColor3 = Theme.edge(now[2])
+		local light = now[2].R + now[2].G + now[2].B > 2.2 -- paper and knobs stay light
+		local deep = if light or now == Theme.Pair.Ink or now == Theme.Pair.Lit then 0 else 0.32
+		colors.Color = ColorSequence.new(
+			now[1]:Lerp(Theme.Pair.Ink[1], deep),
+			now[2]:Lerp(Theme.Pair.Ink[2], deep * 1.6)
+		)
+		lip.BackgroundColor3 = Theme.Night
+		frame.BackgroundColor3 = Theme.Night
 	end
 	plate.corner = function(size)
+		size = if size >= 999 then size else math.min(size, 7)
 		for index, each in corners do
 			each.CornerRadius = UDim.new(0, if index == 1 then size else math.max(size - line, 0))
 		end
@@ -168,7 +177,7 @@ function Theme.outline(on: Instance, thickness: number)
 end
 
 -- One white sheet, drawn by art/ui/icon-sheet.js: 8 cells a row, in this order.
-local ICON_SHEET = "rbxassetid://110026690198550"
+local ICON_SHEET = "rbxassetid://93634717813686"
 local CELL = 128
 local ICONS = {
 	"coins",
@@ -200,6 +209,7 @@ local ICONS = {
 	"flask",
 	"star",
 	"heart",
+	"weapon",
 }
 
 function Theme.setIcon(image: ImageLabel, name: string)
@@ -239,6 +249,46 @@ function Theme.shape(parent: Instance?, name: string, size: number, color: Color
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(size, size),
 	})
+end
+
+-- A leaning piece, drawn by art/ui/slant.py: white, a shade darker at the foot, tinted here. `tall` is
+-- the height of the whole bar and `inset` how far this layer lies inside it, so that all edges stay parallel.
+local LEAN = 42 / 128
+function Theme.slant(parent: Instance, color: Color3, tall: number, inset: number): any
+	return new("ImageLabel", parent, {
+		Name = "Slant",
+		Image = "rbxassetid://88166495785854",
+		ImageColor3 = color,
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(43, 0, 213, 128),
+		SliceScale = (tall - inset * 2) / 128,
+		Position = UDim2.fromOffset(math.round(inset * (1.05 + LEAN)), inset),
+		Size = UDim2.new(1, -2 * math.round(inset * (1.05 + LEAN)), 1, -inset * 2),
+	})
+end
+
+-- The dark line, the gold edge and the ink of a leaning piece.
+function Theme.leaning(parent: Instance, tall: number)
+	Theme.slant(parent, Theme.Night, tall, 0)
+	Theme.slant(parent, Theme.Gold, tall, 2)
+	Theme.slant(parent, Theme.Pair.Ink[1]:Lerp(Theme.Pair.Ink[2], 0.5), tall, 4)
+end
+
+-- A small gold tag with a key on it.
+function Theme.key(parent: Instance, key: string, props: { [string]: any }): any
+	local tag = Theme.text(parent, key, 13, {
+		Name = "Key",
+		TextColor3 = Theme.Night,
+		BackgroundColor3 = Theme.Gold,
+		BackgroundTransparency = 0,
+		Size = UDim2.fromOffset(if #key > 1 then 44 else 24, 18),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	for name, value in props do
+		tag[name] = value
+	end
+	return tag
 end
 
 -- A ribbon with its two tails folded behind it. Its frame is as wide as its words; `fit` measures
@@ -415,7 +465,10 @@ function Theme.onScreen(apply: (scale: number, compact: boolean, view: Vector2) 
 	local camera = workspace.CurrentCamera
 	local function run()
 		local view = camera.ViewportSize
-		apply(math.clamp(math.min(view.Y / 620, view.X / 1000), 1, 1.6), view.Y < 500, view)
+		-- a small window on a computer shows everything smaller; on a phone fingers need the size
+		local fingers = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		local least = if fingers then 1 else 0.65
+		apply(math.clamp(math.min(view.Y / 620, view.X / 1000), least, 1.6), view.Y < 500, view)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(run)
 	run()
@@ -463,7 +516,7 @@ function Theme.window(
 		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		BackgroundColor3 = Color3.fromRGB(24, 20, 66),
+		BackgroundColor3 = Color3.fromRGB(26, 8, 14),
 		BackgroundTransparency = 0.55,
 		Position = UDim2.fromOffset(0, -100), -- the bar at the top is shaded too
 		Size = UDim2.new(1, 0, 1, 200),

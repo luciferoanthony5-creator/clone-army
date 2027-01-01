@@ -52,7 +52,7 @@ function row(u, count) for _ = 1, count do u = where[u.id] or u act:FireServer("
 act:FireServer("Ready")
 task.spawn(function()
 	repeat task.wait() until state
-	test("reset") task.wait(0.4) test("god") test("go 3") task.wait(2.5) act:FireServer("Order", "retreat") test("refill") task.wait(1.5)
+	test("reset") act:FireServer("Hand", false) task.wait(0.4) test("god") test("go 3") task.wait(2.5) act:FireServer("Order", "retreat") test("refill") task.wait(1.5)
 	act:FireServer("Ready") task.wait(0.3)
 	-- a kind that is not possible now is a plain hit
 	local u, t, hits
@@ -152,7 +152,7 @@ task.spawn(function()
 	end
 	check("a perfect block sends an arrow back", back, tries)
 	-- the Giant's row in the air ends in a throw
-	test("god") test("give all") task.wait(0.3) test("upgrades 0") act:FireServer("Style", "Giant") test("go 3") task.wait(2) test("refill") task.wait(1.5)
+	test("god") test("give all") task.wait(0.3) test("upgrades 0") act:FireServer("Style", "Giant") act:FireServer("Hand", false) test("go 3") task.wait(2) test("refill") task.wait(1.5)
 	local thrown = airRow() local grabbed = 0
 	for _, hit in thrown or {} do if hit.hurl then grabbed += 1 end end
 	check("a Giant grabs one of them and throws it", grabbed == 1, thrown and #thrown)

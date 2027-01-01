@@ -19,6 +19,9 @@ export type State = {
 	grewAt: number,
 	size: number, -- the scale the character has now
 	readyAt: { [string]: number },
+	energy: number, -- as it was at energyAt
+	energyAt: number,
+	fists: boolean, -- the weapon is on the back
 	safeUntil: number, -- nothing hurts during a finishing move
 	dodgeUntil: number, -- nor during a dash cut
 	quick: boolean, -- testers: no waiting, power always full
@@ -60,6 +63,9 @@ function Fight.new(): State
 		grewAt = 0,
 		size = 1,
 		readyAt = {},
+		energy = Powers.Energy.most,
+		energyAt = 0,
+		fists = true, -- everybody starts with bare hands (owner, 2026-12-31)
 		safeUntil = 0,
 		dodgeUntil = 0,
 		quick = false,
@@ -121,6 +127,21 @@ local function ready(fight: State, name: string, wait: number): boolean
 		return false
 	end
 	fight.readyAt[name] = now + wait * 0.9
+	return true
+end
+
+-- Takes the energy for a dash or a move, or says no. A little less than it costs is enough: the
+-- player's screen counts for itself and may be a moment ahead.
+local function pay(fight: State, cost: number): boolean
+	local now = os.clock()
+	local left = Rules.energy(fight.energy, now - fight.energyAt)
+	if not fight.quick then
+		if left < cost - 3 then
+			return false
+		end
+		left = math.max(0, left - cost)
+	end
+	fight.energy, fight.energyAt = left, now
 	return true
 end
 
@@ -562,8 +583,8 @@ function Fight.swing(
 	asked: any?
 )
 	local way = flat(direction)
-	local attack = Powers.Styles[profile.style].attack
-	local star = Powers.Styles[profile.style].far == true -- a star or an arrow: no weapon to clash with, and no row of hits
+	local attack, look = Powers.plain(profile.style, fight.fists)
+	local star = Powers.Styles[look].far == true -- a star or an arrow: no weapon to clash with, and no row of hits
 	local begun, combo = os.clock(), Powers.Combo
 	if not way or not mayFight(player, fight) or begun < (fight.readyAt.attack or 0) then
 		return
@@ -589,7 +610,7 @@ function Fight.swing(
 	local last = inRow and step == combo.hits
 	local hit = {
 		user = player.UserId,
-		style = profile.style,
+		style = look,
 		dx = way.X,
 		dz = way.Z,
 		size = fight.size,
@@ -669,7 +690,7 @@ function Fight.swing(
 				throw = plain,
 				heavy = special.launch ~= nil or special.spike or counter,
 				launch = special.launch,
-				lift = if kind == "air" then Powers.Air.lift else nil,
+				lift = if kind == "air" then Powers.airLift(attack.cooldown) else nil,
 				spike = special.spike,
 				hurl = if grabs then way * Powers.Air.hurl else nil,
 				counter = counter or nil,
@@ -824,7 +845,12 @@ end
 -- A dash moves only the player's own body; the others get to see it.
 function Fight.dash(player: Player, fight: State, direction: any, slide: boolean?)
 	local way = flat(direction)
-	if not way or not mayFight(player, fight) or not ready(fight, "dash", Powers.Dash.cooldown) then
+	if
+		not way
+		or not mayFight(player, fight)
+		or not ready(fight, "dash", Powers.Dash.cooldown)
+		or not pay(fight, Powers.Dash.energy)
+	then
 		return
 	end
 	fight.dashAt = os.clock()
@@ -858,7 +884,7 @@ function Fight.move(
 		return
 	end
 	local move = Powers.Moves[name]
-	if not ready(fight, name, move.cooldown) then
+	if not ready(fight, name, move.cooldown) or not pay(fight, Powers.Energy.moves[slot]) then
 		return
 	end
 	fight.freshUntil = 0

@@ -48,7 +48,7 @@ task.spawn(function()
 	-- as a new player: nothing is open yet
 	test("reset") task.wait(0.4)
 	check("reset", function() return state.coins < 1000 and (seen.lastPower or 0) == 0 and state.style == "Sword" and count(state.ults) == 0 end)
-	act:FireServer("Style", "Giant") act:FireServer("PickUlt", "BlackSun") task.wait(0.6)
+	act:FireServer("Style", "Giant") act:FireServer("Hand", false) act:FireServer("PickUlt", "BlackSun") task.wait(0.6)
 	check("locked things stay locked", function() return state.style == "Sword" and state.ult == "SkyCut" and count(state.ults) == 0 end)
 	test("coins 1200") check("coins", function() return state.coins >= 1200 end)
 	test("give all") check("give all", function() return state.coins > 1e6 and count(state.ults) == 1 and #state.clones == state.army + state.work end)
@@ -60,7 +60,7 @@ task.spawn(function()
 	-- each style: its gear, its hit and both moves must hurt guards
 	test("go 3") task.wait(2.5)
 	for name, style in Powers.Styles do
-		act:FireServer("Style", name) check(name .. " style", function() local gear = player.Character:FindFirstChild("Gear") return state.style == name and gear and (#gear:GetChildren() > 0 or name == "Giant") and player.Character.Head.Transparency == 0 end)
+		act:FireServer("Style", name) act:FireServer("Hand", false) check(name .. " style", function() local gear = player.Character:FindFirstChild("Gear") return state.style == name and gear and (#gear:GetChildren() > 0 or name == "Giant") and player.Character.Head.Transparency == 0 end)
 		test("refill") act:FireServer("Order", "retreat")
 		local _, far = campNear() check(name .. " stands at a camp", function() return far < 90, far end)
 		local camp = campNear()
@@ -102,7 +102,7 @@ task.spawn(function()
 	end
 	-- the Tank's armour and wall, measured on real blows
 	local function blow(name, wall)
-		act:FireServer("Style", name) task.wait(0.4) test("refill") act:FireServer("Order", "retreat") task.wait(0.3)
+		act:FireServer("Style", name) act:FireServer("Hand", false) task.wait(0.4) test("refill") act:FireServer("Order", "retreat") task.wait(0.3)
 		face()
 		if wall then act:FireServer("Move", 2, Vector3.zAxis) task.wait(0.6) end
 		seen.lastHurt = nil

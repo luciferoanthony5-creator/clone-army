@@ -41,7 +41,7 @@ task.spawn(function()
 		local home = workspace.Map.Homes[state.home]
 		if state.goal .. state.goalText ~= lastGoal then
 			lastGoal = state.goal .. state.goalText
-			note(`goal: {state.goalText} (coins {state.coins}, clones {#state.clones})`)
+			note(`goal: {state.goalText} (coins {state.coins}, clones {#state.clones}, level {state.level})`)
 		end
 		local own = home:GetAttribute("At"):PointToObjectSpace(root.Position)
 		local inside = math.abs(own.X) < 33 and math.abs(own.Z) < 33

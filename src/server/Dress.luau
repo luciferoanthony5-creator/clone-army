@@ -14,7 +14,7 @@ local function limb(character: Model, name: string): BasePart?
 	) :: BasePart?
 end
 
-local function add(gear: Model, character: Model, name: string, held: Gear.Held)
+local function add(gear: Model, character: Model, name: string, held: Gear.Held, fists: boolean)
 	local source = (ReplicatedStorage :: any).PeopleModels:FindFirstChild(name) :: MeshPart?
 	assert(source, `no model {name}: run scripts/import-people.js`)
 	local on = limb(character, held.on)
@@ -36,9 +36,15 @@ local function add(gear: Model, character: Model, name: string, held: Gear.Held)
 	local weld = Instance.new("Weld")
 	weld.Name = "Hang"
 	weld.Part0, weld.Part1 = on, part
-	weld.C0 = Gear.grip(on, held, character:GetScale())
-		* CFrame.new(part:GetAttribute("Middle") :: Vector3 * size)
-	part.CFrame = on.CFrame * weld.C0
+	local middle = CFrame.new(part:GetAttribute("Middle") :: Vector3 * size)
+	local chest = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	if fists and held.back and chest then
+		weld.Part0 = chest :: BasePart
+		weld.C0 = Gear.back(held, character:GetScale()) * middle
+	else
+		weld.C0 = Gear.grip(on, held, character:GetScale()) * middle
+	end
+	part.CFrame = (weld.Part0 :: BasePart).CFrame * weld.C0
 	weld.Parent = part
 	if held.shield then
 		part.Name = Gear.Shield
@@ -46,8 +52,8 @@ local function add(gear: Model, character: Model, name: string, held: Gear.Held)
 	part.Parent = gear
 end
 
--- `sword`: the level of the weapon, which decides the Wizard's staff.
-function Dress.put(character: Model, style: string, sword: number)
+-- `sword`: the level of the weapon, which decides the Wizard's staff. `fists`: the weapon is on the back.
+function Dress.put(character: Model, style: string, sword: number, fists: boolean)
 	if not character:WaitForChild("HumanoidRootPart", 5) then
 		return
 	end
@@ -64,9 +70,9 @@ function Dress.put(character: Model, style: string, sword: number)
 			local staffs = Config.Staffs
 			name = staffs.names[math.min(#staffs.names, sword // staffs.each + 1)]
 		end
-		add(gear, character, name, held)
+		add(gear, character, name, held, fists)
 		if (ReplicatedStorage :: any).PeopleModels:FindFirstChild(name .. "_glow") then
-			add(gear, character, name .. "_glow", held)
+			add(gear, character, name .. "_glow", held, fists)
 		end
 	end
 	gear.Parent = character

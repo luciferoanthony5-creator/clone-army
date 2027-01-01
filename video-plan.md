@@ -1,6 +1,6 @@
 # Plan from the owner's video (2026-12-31)
 
-Source: the owner's recording of Blox Fruits, 89 seconds (`Videos/2026-12-31 20-17-26.mp4`). Nothing here is built yet.
+Source: the owner's recording of Blox Fruits, 89 seconds (`Videos/2026-12-31 20-17-26.mp4`). See "Decided by the owner" for what is built.
 Watched as pictures, up to 15 a second; the sound was only measured, not heard. Picture strips:
 `options/.map/video-2026-12-31/` (not in git). As with the reels: take the feel, keep designs and sounds our own.
 
@@ -53,11 +53,18 @@ We have and the video does not show: a clone army, blocking, air rows, heavy hit
 5. **Level and mastery.** Experience from fights, a level on the screen, skills that open with use of a weapon.
    The largest step, because it has to fit the path and old saves.
 
-## To decide (owner)
+## Decided by the owner (2026-12-31, evening)
 
-1. Are fists for everyone beside the class weapon (Claude's suggestion), or only until the first weapon is earned?
-2. Is the level a real one that makes stronger, or shown from the path and upgrades that exist (Claude's suggestion for now)?
-3. Do moves on Q and E cost energy as well, or only dash and jumps (Claude's suggestion, as moves already have a wait)?
+1. Players start with fists; the class weapon is on the back. In the code.
+2. The level is a real one and makes stronger. In the code. Mastery of weapons is not decided.
+3. Moves on Q and E cost energy and keep their waiting time. In the code.
+4. Camera films only for finishing moves; scaled back for everything else. In the code.
+5. No side dash of its own: A or D and dash. In the code since commit 88da030 (tested; publishing waits for the owner).
+6. Screen: dark red and gold (choice C) with the task bar of A and the move list on the right. In the code.
+7. Arrows on the ground like a conveyor belt. In the code since commit 88da030 (tested; publishing waits for the owner).
+
+Points 1 to 4 and 6 were tested in Studio on 2026-12-31. Open from the list above: the dash's new streaks, air dash and
+whoosh, and all of step 4 (feel of hits).
 
 ## The dash sound
 

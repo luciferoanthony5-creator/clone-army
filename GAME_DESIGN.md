@@ -62,6 +62,12 @@ Earned on the path, never bought. A class changes the fight and the look. In cod
 - On a touch screen the whole screen is the attack button (owner, 2026-12-31): tap to hit, hold for a heavy hit. A drag
   turns the camera. There is no sword button, and no swipe to dodge: a dash goes where the player walks, so A or D and dash is a
   side dash (owner, 2026-12-31).
+- **Everybody starts with fists** (owner, 2026-12-31). The weapon hangs on the back; key 2, a move or the finishing move
+  draws it, key 1 puts it away. Fists hit for 0.8 of a plain hit (`Powers.Fists`). The Giant has only fists.
+- **Levels make stronger** (owner, 2026-12-31): experience from beaten guards, bosses and camps, also by clones. Each level
+  adds 2% damage and health, up to level 50 (`Config.Level`). Older saves start at 1 + 3 for each camp level beaten.
+- **Only finishing moves have a camera of their own** (owner, 2026-12-31). Everything else gets small shakes, and the
+  dash a slightly wider view: no zoom, no push, no tilt, no speed lines (`client/Eye.luau`).
 - The way to the goal is a row of flat arrowheads on the ground that move like a conveyor belt (owner, 2026-12-31).
 
 ## Kept from the old folder's ideas
@@ -210,14 +216,16 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
   picture, the hit is one blink of negative colours, a star of slivers and a second sky. No blink for
   players who ask their device for less motion.
 - There are no loot boxes. Eggs hold clones, cost coins rather than Robux (owner), and show their odds.
-- The battle screen is "Candy tiles" (owner's pick, 2026-12-31): chunky tiles with an outline in their own
-  colour, white icons, a green health bar with a heart over them and round order buttons. The tiles keep the
-  moving pattern and the sweep of light of the "VIP" look.
+- **Energy** (owner, 2026-12-31): dashes and the moves on Q and E use it up and the moves keep their waiting times as
+  well; hits, blocks and finishing moves are free. It fills up all the time, also in a fight. Numbers: `Powers.Energy`.
+- The battle screen is dark red and gold (owner's pick, 2026-12-31: `options/battle-screen/new/final.png`): level, menu,
+  coins, then level, health and energy bars in the lower left, the army orders as small diamonds over them (Z, V, B), a
+  task bar in the middle and the weapon with its moves at the right. On a phone the bars are in the upper left.
 
 ## Screens (owner, 2026-12-27)
 
-The pieces of a window float over the blurred game, each
-shaped like what it is. Moves are hero cards and medals, the
+All windows are in the dark red and gold of the battle screen, with serif letters, and open from the Menu button.
+Their pieces float over the blurred game, each shaped like what it is. Moves are hero cards and medals, the
 army is clone badges, the test tools are a clipboard. Arcs are concentric (`Theme.plate`).
 
 ## Sound (2026-12-27)

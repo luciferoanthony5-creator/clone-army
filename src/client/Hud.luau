@@ -38,13 +38,14 @@ local PAIR = {
 	Galaxy = Theme.Pair.Violet,
 }
 
-local coins, income, goal, carryBar, messages: any
+local coins, income, goal, carryBar, messages, levelWords: any
 local showGoal: () -> () = nil :: any
-local pressArmy, pressJob: any -- "Press here!" signs for making a strong worker a fighter
+local pressMenu, pressArmy, pressJob: any -- "Press here!" signs for making a strong worker a fighter
 local steps: { any } = {}
 local orders: { [string]: any } = {}
 local shown = 0
 local foughtUntil = 0 -- in a fight the goal steps aside, and the messages move up into its place
+local menuWindow: Theme.Window
 local armyWindow: Theme.Window
 local soundWindow: Theme.Window
 local showVolume: { [string]: (number) -> () } = {}
@@ -650,7 +651,7 @@ end
 function Hud.update(now: any)
 	local before = state
 	state = now
-	coins.Text = tostring(now.coins)
+	coins.Text = if coins.TextSize > 20 then `{now.coins} coins` else tostring(now.coins)
 	income.Text = `+{now.income}/s`
 	goal.Text = now.goalText
 	showGoal()
@@ -659,16 +660,11 @@ function Hud.update(now: any)
 		local won = level <= now.best
 		step.ImageColor3 = if won then Color.Accent else Color3.fromRGB(92, 100, 160)
 	end
-	for name, order in orders do -- the one in use is bright, the others wait
-		local on = name == now.order
-		order.plate.tint(if on
-			then order.pair
-			else {
-				order.pair[1]:Lerp(Color.Outline, 0.28),
-				order.pair[2]:Lerp(Color.Outline, 0.28),
-			})
-		order.edge.Enabled = on
+	for name, order in orders do -- the one in use is lit
+		order.tint(if name == now.order then Theme.Pair.Lit else Theme.Pair.Ink)
 	end
+	levelWords.Text = tostring(now.level)
+	Battle.setLevel(now.levelPart)
 	if not before then -- the saved volumes; from here on the sliders lead
 		for name, value in now.volume do
 			showVolume[name](value)
@@ -678,7 +674,7 @@ function Hud.update(now: any)
 		coins.TextColor3 = Color.Coin
 		TweenService:Create(coins, TweenInfo.new(0.5), { TextColor3 = Theme.Cream }):Play()
 	end
-	pressArmy.Visible = now.hint ~= nil
+	pressArmy.Visible, pressMenu.Visible = now.hint ~= nil, now.hint ~= nil
 	Battle.set(now.style, now.ult)
 	Battle.show(not now.carrying and not Theme.anyOpen(), not Theme.anyOpen())
 	PowerWindows.update(now)
@@ -687,30 +683,73 @@ function Hud.update(now: any)
 end
 
 local function makeScreen(touch: boolean)
-	-- a big coin lying on a pill, with what the workers earn on a tag below
-	local purse = new("Frame", gui, { Name = "Purse", BackgroundTransparency = 1 })
-	Theme.fits(purse)
-	local pill = Theme.plate(purse, Theme.Pair.Blue, 999, {})
-	coins = Theme.label(pill.face, "0", 28, {
-		TextColor3 = Theme.Cream,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	local tag = Theme.plate(purse, Theme.Pair.Green, 999, { ZIndex = 2 })
-	income = Theme.label(tag.face, "", 14)
-	local coin = Theme.shape(purse, "coin", 60)
-	coin.ZIndex = 3
-
-	local rail = new("Frame", gui, {
-		Name = "Rail",
+	local small = touch and workspace.CurrentCamera.ViewportSize.Y < 500
+	-- the level, the menu button and the coins; Battle hangs its bars below
+	local purse = new("Frame", gui, {
+		Name = "Purse",
 		BackgroundTransparency = 1,
-		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.fromOffset(if small then 190 else 306, if small then 46 else 74),
 	})
-	Theme.fits(rail)
-	local railList = new("UIListLayout", rail, {
-		Padding = UDim.new(0, 8),
+	Theme.fits(purse)
+	local round = if small then 46 else 74
+	local medal = Theme.plate(purse, Theme.Pair.Ink, 999, { Size = UDim2.fromOffset(round, round) })
+	if not small then
+		Theme.label(medal.face, "LEVEL", 11, {
+			TextColor3 = Theme.Cream,
+			Position = UDim2.fromOffset(0, 11),
+			Size = UDim2.new(1, 0, 0, 14),
+		})
+	end
+	levelWords = Theme.label(medal.face, "1", if small then 20 else 28, {
+		Position = UDim2.fromOffset(0, if small then 0 else 9),
+	})
+	local menu, menuPlate = Theme.candy(purse, Theme.Pair.Gold, 4, {
+		Name = "Menu",
+		Position = UDim2.fromOffset(round + 10, if small then 3 else 2),
+		Size = UDim2.fromOffset(if small then 72 else 124, if small then 40 else 36),
+	}, function()
+		menuWindow.toggle()
+	end)
+	Theme.label(menuPlate.face, "Menu", if small then 15 else 19)
+	pressMenu = pressSign(purse, "Press here!")
+	pressMenu.Position = UDim2.fromOffset(round + (if small then 88 else 142), 4)
+	coins = Theme.text(purse, "0", if small then 17 else 25, {
+		Name = "Coins",
+		TextColor3 = Theme.Cream,
+		Position = if small then UDim2.fromOffset(134, 2) else UDim2.fromOffset(round + 12, 41),
+		Size = UDim2.fromOffset(0, if small then 22 else 32),
+		AutomaticSize = Enum.AutomaticSize.X,
+	})
+	Theme.outline(coins, 2)
+	income = Theme.text(purse, "", if small then 12 else 15, {
+		Name = "Income",
+		TextColor3 = Color3.fromRGB(150, 235, 130),
+		Size = UDim2.fromOffset(0, 18),
+		AutomaticSize = Enum.AutomaticSize.X,
+	})
+	Theme.outline(income, 2)
+	-- what the workers earn stands right behind the coins
+	local function placeIncome()
+		income.Position = if small
+			then UDim2.fromOffset(134, 25)
+			else UDim2.fromOffset(round + 22 + Theme.width(coins), 50)
+	end
+	coins:GetPropertyChangedSignal("Text"):Connect(placeIncome)
+	placeIncome()
+
+	-- the menu: everything that opens a window of its own
+	menuWindow = Theme.window("Menu", "Menu", Theme.Pair.Lit, 560, 220, "Army")
+	local shelf = new("Frame", menuWindow.body, {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	})
+	new("UIListLayout", shelf, {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 12),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
-	local slots = {}
 	for order, each in
 		{
 			{
@@ -719,28 +758,31 @@ local function makeScreen(touch: boolean)
 				function()
 					Hud.toggle()
 				end,
-				Theme.Pair.Cyan,
 			},
-			{ "crown", "Path", PathWindow.toggle, Theme.Pair.Gold },
-			{ "slashes", "Class", PowerWindows.toggleMoves, Theme.Pair.Red },
+			{ "crown", "Path", PathWindow.toggle },
+			{ "weapon", "Class", PowerWindows.toggleMoves },
 			{
 				"speaker",
 				"Sound",
 				function()
 					Hud.toggleSound()
 				end,
-				Theme.Pair.Violet,
 			},
-			{ "flask", "Test", TestMenu.toggle, Theme.Pair.Green },
+			{ "flask", "Test", TestMenu.toggle },
 		} :: { any }
 	do
 		if each[2] ~= "Test" or Config.isTester(Players.LocalPlayer) then
-			local _, slot = Theme.hudButton(rail, each[1], each[2], order, each[4], each[3])
-			table.insert(slots, slot)
+			local press, slot =
+				Theme.hudButton(shelf, each[1], each[2], order, Theme.Pair.Ink, each[3])
+			press.Name = each[2]
+			slot.Size = UDim2.fromOffset(94, 94)
+			if order == 1 then
+				pressArmy = pressSign(slot, "Press here!")
+				pressArmy.AnchorPoint, pressArmy.Position =
+					Vector2.new(0.5, 0), UDim2.new(0.5, 0, 1, 6)
+			end
 		end
 	end
-
-	pressArmy = pressSign(slots[1], "Press here!")
 
 	-- the goal, with the messages under it
 	local front = new("ScreenGui", gui.Parent, { -- messages also show over an open window
@@ -766,7 +808,7 @@ local function makeScreen(touch: boolean)
 	})
 	-- the goal is a ribbon with a star for each camp level beaten
 	local card = new("Frame", top, { BackgroundTransparency = 1 })
-	local ribbon, words, fitRibbon = Theme.ribbon(card, "", Theme.Pair.Blue, 40)
+	local ribbon, words, fitRibbon = Theme.ribbon(card, "", Theme.Pair.Ink, 40)
 	ribbon.AnchorPoint = Vector2.new(0.5, 0)
 	ribbon.Position = UDim2.fromScale(0.5, 0)
 	goal = words
@@ -786,56 +828,44 @@ local function makeScreen(touch: boolean)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 
-	-- orders: bottom left on a computer; on a touch screen under the other buttons at the left,
-	-- because the right thumb has the battle buttons
+	-- orders: over the level on a computer; in the upper right corner on a touch screen
 	local bottom = new("Frame", gui, {
 		Name = "Orders",
 		BackgroundTransparency = 1,
 		AutomaticSize = Enum.AutomaticSize.XY,
-		AnchorPoint = if touch then Vector2.zero else Vector2.new(0, 1),
 	})
 	Theme.fits(bottom)
 	new("UIListLayout", bottom, {
 		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 12),
+		Padding = UDim.new(0, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
-	for index, order in
-		{
-			{ "follow", "Follow", Theme.Pair.Blue },
-			{ "charge", "Charge!", Theme.Pair.Red },
-			{ "retreat", "Retreat", Theme.Pair.Green },
-		} :: { any }
-	do
-		local made, slot, plate = Theme.hudButton(
-			bottom,
-			order[1],
-			order[2],
-			index,
-			order[3],
-			function()
-				Hud.onOrder(order[1])
-			end
-		)
-		-- round, with the word on the lower edge
-		plate.corner(999)
-		made:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
-		plate.face.Icon.Position = UDim2.fromScale(0.5, 0.46)
-		plate.face.Word.Position = UDim2.new(0, -6, 1, 9)
-		orders[order[1]] = {
-			slot = slot,
-			plate = plate,
-			pair = order[3],
-			edge = dash(made, { Color3.new(1, 1, 1) }),
-		}
-		orders[order[1]].edge.Thickness = 3
+	for index, order in { { "follow", "Z" }, { "charge", "V" }, { "retreat", "B" } } do
+		local size = if small then 50 else 62
+		local made = Theme.button(bottom, Color3.new(), {
+			Name = order[1],
+			BackgroundTransparency = 1,
+			LayoutOrder = index,
+			Size = UDim2.fromOffset(size, size),
+		}, function()
+			Hud.onOrder(order[1])
+		end)
+		-- a square on its corner
+		local plate = Theme.plate(made, Theme.Pair.Ink, 3, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.7, 0.7),
+			Rotation = 45,
+		})
+		Theme.icon(made, order[1], size * 0.48)
 		if not touch then
-			Theme.label(plate.face, tostring(index), 13, {
-				Name = "Key",
-				Position = UDim2.new(1, -12, 0, -4),
-				Size = UDim2.fromOffset(16, 15),
+			Theme.key(made, order[2], {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 1, -2),
+				Size = UDim2.fromOffset(20, 16),
 			})
 		end
+		orders[order[1]] = plate
 	end
 
 	carryBar = Theme.plate(gui, Theme.Pair.Gold, 999, {
@@ -864,19 +894,8 @@ local function makeScreen(touch: boolean)
 	end)
 	Theme.label(drop.face, "Drop", 18)
 
-	-- the pill and the ribbon are as wide as what they say
-	local big, bar = 60, 46 -- the coin and its pill
+	-- the ribbon is as wide as what it says
 	local function fitText()
-		local wide = Theme.width(coins) + big * 0.62 + 24
-		purse.Size = UDim2.fromOffset(big * 0.45 + wide, big + 10)
-		coin.Size = UDim2.fromOffset(big, big)
-		coin.Position = UDim2.fromOffset(big / 2, big / 2)
-		pill.frame.Position = UDim2.fromOffset(big * 0.45, (big - bar) / 2 - 5)
-		pill.frame.Size = UDim2.fromOffset(wide, bar)
-		coins.Position = UDim2.fromOffset(big * 0.62, 0)
-		local tall = math.floor(big * 0.42)
-		tag.frame.Size = UDim2.fromOffset(Theme.width(income) + 24, tall)
-		tag.frame.Position = UDim2.fromOffset(big * 0.9, big / 2 + bar / 2 - 11)
 		fitRibbon()
 		local star = ribbon.Size.Y.Offset * 0.72
 		card.Size = UDim2.fromOffset(ribbon.Size.X.Offset, ribbon.Size.Y.Offset + star * 0.72)
@@ -890,62 +909,44 @@ local function makeScreen(touch: boolean)
 			)
 		end
 	end
-	for _, label in { coins, income, goal } do
-		label:GetPropertyChangedSignal("Text"):Connect(fitText)
-	end
+	goal:GetPropertyChangedSignal("Text"):Connect(fitText)
 
-	Theme.onScreen(function(_, compact)
-		edge = if compact then 8 else 16
-		big, bar = if compact then 46 else 60, if compact then 36 else 46
-		purse.Position = UDim2.fromOffset(16, edge)
-		coins.TextSize = if compact then 21 else 28
-		income.TextSize = if compact then 11 else 14
-		railList.FillDirection = if compact
-			then Enum.FillDirection.Horizontal
-			else Enum.FillDirection.Vertical
-		for _, slot in slots do
-			slot.Size = UDim2.fromOffset(if compact then 50 else 68, if compact then 50 else 68)
-		end
-		pressArmy.AnchorPoint = if compact then Vector2.new(0, 0) else Vector2.new(0, 0.5)
-		pressArmy.Position = if compact then UDim2.new(0, 0, 1, 6) else UDim2.new(1, 10, 0.5, 0)
+	Battle.start(gui, touch, purse)
+	-- an open window has the lower part to itself: level and coins go up into the corner
+	local covered = false
+	local function place(scale: number)
+		local low = not touch and not covered
+		local under = purse.Bars.Size.Y.Offset + 8
+		purse.AnchorPoint = Vector2.new(0, if low then 1 else 0)
+		purse.Position = if low
+			then UDim2.new(0, 22, 1, -18 - under * scale)
+			else UDim2.fromOffset(16, edge)
+		menu.Visible = not covered
+		bottom.AnchorPoint = if touch then Vector2.new(1, 0) else Vector2.new(0, 1)
+		bottom.Position = if touch
+			then UDim2.new(1, -16, 0, 4)
+			else UDim2.new(0, 18, 1, -32 - (under + 74) * scale)
+	end
+	local lastScale = 1
+	Theme.onScreen(function(scale, compact)
+		lastScale = scale
+		edge = if compact then 6 else 16
+		place(scale)
 		top.Position = UDim2.new(0.5, 0, 0, edge)
-		ribbon.Size = UDim2.fromOffset(10, if compact then 34 else 42)
+		ribbon.Size = UDim2.fromOffset(10, if compact then 30 else 42)
 		fitText()
-		for _, order in orders do
-			order.slot.Size = if compact then UDim2.fromOffset(52, 52) else UDim2.fromOffset(74, 74)
-		end
-		if not touch then
-			bottom.Position = UDim2.new(0, 16, 1, -22)
-		end
 		carryBar.Position = if touch
 			then UDim2.new(0.5, if compact then -20 else 0, 1, -12) -- clear of the attack buttons
-			else UDim2.new(0.5, 0, 1, -16) -- the health bar is over it
+			else UDim2.new(0.5, 0, 1, -16)
 	end)
-	-- everything at the left stacks up under the coins
-	local function placeRail()
-		local at, size = purse.AbsolutePosition - gui.AbsolutePosition, purse.AbsoluteSize
-		local gap = if railList.FillDirection == Enum.FillDirection.Horizontal then 6 else 8
-		rail.Position = UDim2.fromOffset(at.X, at.Y + size.Y + gap)
-		if touch then
-			bottom.Position = UDim2.fromOffset(at.X, at.Y + size.Y + gap * 2 + rail.AbsoluteSize.Y)
-		end
-	end
-	for _, each in { purse, rail } do
-		each:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeRail)
-	end
-	purse:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeRail)
-	railList:GetPropertyChangedSignal("FillDirection"):Connect(placeRail)
-	placeRail()
-	Battle.start(gui, touch)
-	-- an open window has the screen to itself; coins and the window buttons stay
-	local covered = false
 	showGoal = function() -- no words, no card: the player is on their own now
 		card.Visible = not covered and goal.Text ~= "" and os.clock() > foughtUntil
 	end
 	Theme.onWindow = function(on)
 		covered = on
 		showGoal()
-		bottom.Visible, rail.Visible = not on, not on
+		bottom.Visible = not on
+		place(lastScale)
 		top.Position = if on then UDim2.new(0.5, 0, 1, -64) else UDim2.new(0.5, 0, 0, edge)
 		Battle.show(not on and not (state and state.carrying), not on)
 	end

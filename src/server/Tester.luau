@@ -133,6 +133,15 @@ local COMMANDS: { [string]: Command } = {
 			return "Styles, clones and finishing moves unlocked"
 		end,
 	},
+	level = {
+		use = "/level 10",
+		help = "your own level, 1 to the most",
+		run = function(_, session, words)
+			local level = math.clamp(math.floor(tonumber(words[1]) or 10), 1, Config.Level.most)
+			session.profile.xp = Rules.xpFor(level)
+			return `Level {level}`
+		end,
+	},
 	upgrades = {
 		use = "/upgrades 5",
 		help = "sets every upgrade to a level, or the most",

@@ -10,6 +10,12 @@ local EVERY = 16 -- seconds between two tips
 type Tip = { key: string, keys: string, pad: string, touch: string }
 local LIST: { Tip } = {
 	{
+		key = "weapon",
+		keys = "Press 2 to draw your weapon: it hits harder",
+		pad = "Press the left stick to draw your weapon: it hits harder",
+		touch = "Tap the weapon button to draw it: it hits harder",
+	},
+	{
 		key = "heavy",
 		keys = "Hold the mouse button for a heavy hit",
 		pad = "Hold R2 for a heavy hit",

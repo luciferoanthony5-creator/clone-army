@@ -13,6 +13,7 @@ Powers.Styles = {
 	Sword = {
 		order = 1,
 		name = "Swordsman",
+		weapon = "Long Sword",
 		line = "Fast linked cuts",
 		icon = "slash",
 		hot = rgb(255, 214, 236),
@@ -23,6 +24,7 @@ Powers.Styles = {
 	Archer = {
 		order = 2,
 		name = "Archer",
+		weapon = "Long Bow",
 		line = "Quick arrows from far away",
 		icon = "archer",
 		far = true,
@@ -34,6 +36,7 @@ Powers.Styles = {
 	Giant = {
 		order = 3,
 		name = "Giant",
+		weapon = "Bare Fists",
 		line = "Slow. Hits make you grow!",
 		icon = "fist",
 		tall = 1.25, -- already before it grows
@@ -45,6 +48,7 @@ Powers.Styles = {
 	Tank = {
 		order = 4,
 		name = "Tank",
+		weapon = "War Hammer",
 		line = "Takes a third less damage",
 		icon = "tank",
 		armour = 0.67,
@@ -56,6 +60,7 @@ Powers.Styles = {
 	Wizard = {
 		order = 5,
 		name = "Wizard",
+		weapon = "Magic Staff",
 		line = "Strong magic on many at once",
 		icon = "star",
 		far = true,
@@ -118,7 +123,7 @@ Powers.Moves = {
 		cooldown = 5,
 		mult = 4,
 		shape = "front",
-		ahead = 14,
+		ahead = 9,
 		launch = 24,
 		radius = 12,
 		delay = 0.6,
@@ -256,6 +261,11 @@ Powers.Air = {
 	kick = 40, -- off a wall
 }
 
+-- A slow class lifts harder, or whoever it keeps up would be back on the ground before its next hit.
+function Powers.airLift(cooldown: number): number
+	return math.max(Powers.Air.lift, Powers.Air.gravity * cooldown * 0.53)
+end
+
 -- Defence. perfect, dodge: seconds after the key in which a blow is turned away altogether.
 Powers.Guard = {
 	back = 2, -- an arrow turned back hits the archer this many times as hard
@@ -276,10 +286,27 @@ Powers.Streak = { keep = 3, most = 50, gain = 0.5 } -- a long row of hits charge
 Powers.Broken = { parts = 4, seconds = 1.6, mult = 1.25 } -- a boss loses a part of its bar and reels
 Powers.Crash = 0.3 -- of the hit again, for a guard thrown against a wall or another guard
 
+-- Bare hands, for every class: the weapon hangs on the back meanwhile. Weaker than any weapon, so they are
+-- a choice and never the best one.
+Powers.Fists = { mult = 0.8, range = 11, cooldown = 0.42 }
+
+-- The plain hit of a player, and the class whose way of hitting it has: fists hit as the Giant's do.
+function Powers.plain(style: string, fists: boolean): (any, string)
+	if fists and style ~= "Giant" then
+		return Powers.Fists, "Giant"
+	end
+	return Powers.Styles[style].attack, style
+end
+
+-- Dashes and the moves on Q and E use it up; plain hits, blocks and finishing moves do not.
+-- It fills up again all the time, also in a fight.
+Powers.Energy = { most = 100, refill = 10, moves = { 15, 25 } } -- moves: the first and the second
+
 Powers.Dash = {
 	name = "Dash",
 	icon = "dash",
-	cooldown = 1.5,
+	cooldown = 0.3, -- its energy is what limits it
+	energy = 16,
 	speed = 105,
 	seconds = 0.2,
 	colors = { rgb(95, 230, 224), rgb(12, 148, 184) },

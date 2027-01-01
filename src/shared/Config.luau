@@ -334,6 +334,18 @@ Config.Duel = { share = 0.45, army = 0.08, most = 0.3, mostUlt = 0.6, fresh = 5,
 -- the rest before the next clash with a player or a guard, and the push apart.
 Config.Clash = { window = 0.25, wait = 0.12, rest = 0.8, restGuard = 1.2, push = 42 }
 Config.Sword = { first = { 5, 6, 8, 10, 12 }, full = 14, step = 7, range = 11, cooldown = 0.42 }
+-- The player's own level (owner, 2026-12-31: levels make you stronger). Beaten guards and camps give
+-- experience; clones' kills count too. From level n to n + 1 it takes need * n ^ steep, and each level adds `gain`
+-- of the damage and the health again. guard, clear: for each camp level. boss: as many guards.
+Config.Level = {
+	most = 50,
+	need = 50,
+	steep = 1.4,
+	gain = 0.02,
+	guard = { 10, 18, 30, 50, 80 },
+	clear = { 30, 70, 130, 240, 400 },
+	boss = 10,
+}
 Config.FollowRange = 26 -- while following, clones fight whatever comes this close to you
 Config.ChargeRange = 85
 

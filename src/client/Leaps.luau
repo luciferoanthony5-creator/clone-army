@@ -153,7 +153,6 @@ local function jump()
 	if grounded or human.SeatPart then
 		if since < 0.3 and not human.SeatPart then -- out of a dash: farther
 			Leaps.push(root, fastWay, 62, 0.38)
-			Eye.rush(9, 0.3)
 			Sounds.play("Jump", nil, 0.1, 1.15)
 		end
 		return

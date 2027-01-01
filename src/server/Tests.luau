@@ -70,6 +70,17 @@ local CASES: { [string]: () -> () } = {
 		check(count < 5 and damage == 20, "a broken guard stops nothing")
 		check(Rules.blocked(20, 100, 1, true) > Rules.blocked(20, 100, 1), "a boss's big move")
 	end,
+	["energy pays for some dashes or moves in a row, comes back, and never goes over the top"] = function()
+		local energy = Powers.Energy
+		check(Rules.energy(0, 1) == energy.refill and Rules.energy(energy.most, 9) == energy.most)
+		check(Rules.energy(50, -3) == 50, "a clock that jumps back takes nothing")
+		local dashes = energy.most // Powers.Dash.energy
+		check(dashes >= 4 and dashes <= 8, dashes)
+		check(
+			energy.moves[1] + energy.moves[2] + 2 * Powers.Dash.energy <= energy.most,
+			"both moves and a way out"
+		)
+	end,
 	["holding the button is not much better than tapping it"] = function()
 		local wait = Powers.Styles.Sword.attack.cooldown
 		local combo, hits = Powers.Combo, Powers.Hits
@@ -337,6 +348,34 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.setJob(profile, clone.id, "army") and clone.job == "army")
 		check(Rules.goal(profile, false) == "none")
 		check(Rules.setJob(profile, clone.id, "work") and not Rules.shouldFight(profile))
+	end,
+	["experience makes levels, levels make stronger, and older saves only gain"] = function()
+		local profile, rule = Rules.newProfile(), Config.Level
+		check(Rules.level(profile) == 1)
+		check(
+			Rules.addXp(profile, rule.guard[1] * 3 + rule.clear[1]) == 2,
+			"the first camp gives a level"
+		)
+		check(Rules.swordDamage(profile) > 5 and Rules.health(profile) > 100)
+		for level = 1, rule.most do
+			profile.xp = Rules.xpFor(level)
+			local now, part = Rules.level(profile)
+			check(now == level and (part == 0 or level == rule.most), level)
+		end
+		check(
+			not Rules.addXp(profile, 1e9) and Rules.level(profile) == rule.most,
+			"not past the top"
+		)
+		check(#rule.guard == #Config.Camps and #rule.clear == #Config.Camps)
+		local saved: any = Rules.newProfile()
+		saved.xp, saved.best, saved.levels.Sword = nil, 3, 4
+		local plain = Rules.strengthAt("Sword", 4)
+		Rules.startXp(saved)
+		Rules.repair(saved)
+		check(Rules.level(saved) == 10 and Rules.swordDamage(saved) > plain)
+		saved.xp = 20
+		Rules.startXp(saved)
+		check(saved.xp == 20, "only once")
 	end,
 	["health grows with its upgrade, also in an older save"] = function()
 		local profile = Rules.newProfile()

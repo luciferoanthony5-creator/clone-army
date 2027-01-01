@@ -60,11 +60,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		PathWindow.toggle()
 	elseif input.KeyCode == Enum.KeyCode.T and Config.isTester(player) then
 		TestMenu.toggle()
-	elseif input.KeyCode == Enum.KeyCode.One or input.KeyCode == Enum.KeyCode.DPadLeft then
+	elseif input.KeyCode == Enum.KeyCode.Z or input.KeyCode == Enum.KeyCode.DPadLeft then
 		Hud.onOrder("follow")
-	elseif input.KeyCode == Enum.KeyCode.Two or input.KeyCode == Enum.KeyCode.DPadUp then
+	elseif input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.DPadUp then
 		Hud.onOrder("charge")
-	elseif input.KeyCode == Enum.KeyCode.Three or input.KeyCode == Enum.KeyCode.DPadRight then
+	elseif input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.DPadRight then
 		Hud.onOrder("retreat")
 	elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY then
 		Hud.toggle()
@@ -260,7 +260,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	Thrown = function(data)
 		Show.thrown(data, function(root, way)
 			if not Fighter.dashing and not Eye.filming then
-				Eye.shake(0.8)
+				Eye.shake(0.5)
 				Leaps.push(root, way, if data.soft then 30 else Powers.Combo.throw, 0.22)
 				if data.up then -- high enough for whoever threw to follow
 					root.AssemblyLinearVelocity += Vector3.new(0, data.up * 1.5, 0)
@@ -268,6 +268,12 @@ local FX: { [string]: (any, any?) -> () } = {
 					root.AssemblyLinearVelocity += Vector3.new(0, 26, 0)
 				end
 			end
+		end)
+	end,
+	Level = function(data)
+		task.delay(0.9, function() -- after what brought it
+			Sounds.play("Upgraded")
+			Hud.banner(`LEVEL {data.level}!`, "You hit harder and have more health", YELLOW)
 		end)
 	end,
 	Quest = function(data)
@@ -392,12 +398,12 @@ local FX: { [string]: (any, any?) -> () } = {
 			-- the blow is felt in the arms: everything stops for a blink
 			Body.stop(character, if strong then 0.07 else 0.035)
 		end
-		Eye.shake(if strong then 0.4 else 0.18)
+		Eye.shake(if strong then 0.28 else 0.12)
 		Fighter.rumble(if strong then "GameplayExplosion" else "GameplayCollision")
 		-- a row climbs, hit by hit
 		local step = tonumber(string.match(Fighter.kind, "^row(%d)")) or 1
 		Sounds.play(
-			if style == "Giant" then "HitPunch" else "Hit",
+			if Fighter.fists or style == "Giant" then "HitPunch" else "Hit",
 			nil,
 			nil,
 			0.92 + step * 0.07 + math.min(Streak.count(), 40) * 0.004
@@ -410,7 +416,6 @@ local FX: { [string]: (any, any?) -> () } = {
 			Sounds.play("Launch", first, 0.2)
 		elseif spike then
 			Streak.call("SPIKE!", Color3.fromRGB(255, 150, 60))
-			Eye.punch(7)
 		end
 	end,
 	Arcs = Units.arcs,
@@ -443,7 +448,6 @@ local FX: { [string]: (any, any?) -> () } = {
 		if data.user == player.UserId then
 			Units.slow(Vector3.new(data.x, 0, data.z), 24, 0.45)
 			Streak.call("PERFECT BLOCK!", Color3.fromRGB(150, 240, 255))
-			Eye.punch(8)
 			Fighter.rumble("GameplayExplosion")
 		end
 	end,
@@ -495,7 +499,6 @@ local FX: { [string]: (any, any?) -> () } = {
 		if data.user == player.UserId then
 			Units.slow(root.Position, 26, 0.8)
 			Streak.call("PERFECT DODGE!", Color3.fromRGB(150, 240, 255))
-			Eye.rush(10, 0.5)
 			Sounds.play("Perfect", nil, 0.1, 0.8)
 			Fighter.rumble("GameplayCollision")
 		end
@@ -552,7 +555,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		end
 		if data.boss then
 			Units.cheer(player.UserId)
-			Eye.shake(1.2)
+			Eye.shake(0.6)
 			if not Eye.filming then -- a finishing move has its own
 				Show.freeze()
 			end
@@ -571,7 +574,6 @@ local FX: { [string]: (any, any?) -> () } = {
 			else Vector3.zero
 		way = if way.Magnitude > 0.1 then way.Unit else -root.CFrame.LookVector
 		Eye.shake(0.25 + math.min(share, 0.5) * 1.4)
-		Eye.kick(way, 0.4 + share)
 		Battle.hurt(share, if data.x then way else nil)
 		Numbers.hurt(data.damage, root.Position + Vector3.yAxis * 3, share)
 		Hud.fight()
@@ -592,7 +594,6 @@ local FX: { [string]: (any, any?) -> () } = {
 		local root = rootPart()
 		if root and not Eye.filming then -- the last blow of a camp hangs in the air
 			Units.slow(root.Position, 60, 0.7)
-			Eye.punch(12)
 		end
 		Units.cheer(player.UserId)
 		Sounds.play("Cleared")
