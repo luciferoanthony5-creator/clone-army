@@ -28,6 +28,7 @@ local GROUPS: { any } = {
 	{
 		"You",
 		{ "Give me EVERYTHING", "give all" },
+		{ "EVERYONE gets everything", "everyone", false, "Lent" },
 		{ "Start over", "reset" },
 		{ "Never hurt", "god", false, "God" },
 		{ "No waiting", "nowait", false, "NoWait" },
@@ -37,6 +38,7 @@ local GROUPS: { any } = {
 	{
 		"Go to",
 		{ "Home", "go", true },
+		{ "Arena", "go arena", true },
 		{ "Level 1 camp", "go 1", true },
 		{ "Level 2 camp", "go 2", true },
 		{ "Level 3 camp", "go 3", true },

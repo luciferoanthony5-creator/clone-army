@@ -33,6 +33,8 @@ type Session = {
 	fight: Fight.State,
 	budget: number, -- requests left this second
 	hatching: boolean, -- one egg at a time
+	own: Rules.Profile?, -- their real save, while a tester lends everybody everything
+	fellInArena: boolean?,
 }
 
 local sessions: { [Player]: Session } = {}
@@ -620,10 +622,17 @@ local function onCharacter(player: Player, character: Model)
 	human.MaxSlopeAngle = Config.SteepestWalk
 	task.wait()
 	local start = session.home:FindFirstChild("Start") :: BasePart
-	character:PivotTo(start.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.pi, 0))
-	task.spawn(pcall, player.RequestStreamAroundAsync, player, start.Position, 5) -- the home loads first
+	local spot = start.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.pi, 0)
+	if session.fellInArena then -- back at its gate, for another round
+		session.fellInArena = nil
+		spot = Valley.arenaGate() * CFrame.new(0, 4, 0)
+	end
+	character:PivotTo(spot)
+	task.spawn(pcall, player.RequestStreamAroundAsync, player, spot.Position, 5) -- what is there loads first
 	Dress.put(character, session.profile.style, session.profile.levels.Sword, session.fight.fists)
 	human.Died:Connect(function()
+		local at = Army.leaders[player]
+		session.fellInArena = at ~= nil and Rules.inArena(at.x, at.z)
 		Camps.drop(player)
 	end)
 end
@@ -653,6 +662,7 @@ local function join(player: Player)
 		budget = 40,
 		hatching = false,
 	}
+	Tester.joined(player, session)
 	Army.leaders[player] = {
 		player = player,
 		x = session.homeAt.X,
@@ -797,6 +807,7 @@ Tester.start({
 	session = function(player: Player): any
 		return sessions[player]
 	end,
+	sessions = sessions,
 	tell = tell,
 	muster = muster,
 	open = openCage,
@@ -826,6 +837,7 @@ local function setPace(player: Player)
 		human.Health = most * share
 	end
 	local near, chased = Army.danger(player, Config.Danger)
+	near = near or sessions[player].fight.arena ~= nil -- in the arena they fight, not race
 	local speed
 	if Camps.carriedBy(player) then
 		speed = if chased then Config.CarrySpeed else Config.CarryFree

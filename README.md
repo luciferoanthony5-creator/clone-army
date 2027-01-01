@@ -43,6 +43,9 @@ Studio that has it open.
     node scripts/steps.js "bot scripts/looks.luau"   measures whether every class shows right on the avatar, in Play mode (15 s); block.luau does the block
     node scripts/steps.js "bot scripts/energy.luau 40"   checks energy, the double jump and mastery (start it in a fresh game)
     node scripts/steps.js "bot scripts/climb.luau 85"   tries to get over the mountains with the double jump and a dash (75 s)
+    node scripts/steps.js "edit @scripts/duel.luau"   two stand-in players fight with the real code, in Edit mode (15 s): the arena
+    node scripts/steps.js "bot scripts/everyone.luau 50"   "everyone gets everything", and into the arena and back (start it in a fresh game)
+    bash scripts/palette.sh Calm Gold           photographs the map under recipes of Look.luau; palette_sheet.py lays them side by side
     node scripts/looks.js [scene ...]           plays the fighting features with real keys, films them and lays the pictures on sheets (FPS=12: more pictures a second; CLOSE=1: only the middle)
     python scripts/pace.py                      progression.xlsx: everything in the game and how long it takes to get (needs openpyxl)
     powershell scripts/publish.ps1              publish to live players (stop Play and save the place first)

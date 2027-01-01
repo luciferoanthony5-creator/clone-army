@@ -915,6 +915,160 @@ local function buildTown(parent: Instance)
 	town.Parent = parent
 end
 
+-- The middle of the arena; its two gates look along -Z, to the road, and +Z.
+local function arenaFrame(): CFrame
+	return CFrame.new(Config.Arena.x, Config.Lands[1].y, Config.Arena.z)
+end
+
+-- Before its gate at the road, looking in: where a beaten player comes back.
+function Valley.arenaGate(): CFrame
+	local out = Config.Arena.r + Config.Arena.wall + 8
+	return arenaFrame() * CFrame.new(0, 0, -out) * CFrame.Angles(0, math.pi, 0)
+end
+
+-- The arena: a round of sand in a stone ring, with steps outside to look on from.
+-- Dark red and gold, as on the screen.
+local function buildArena(parent: Instance)
+	local middle, r = arenaFrame(), Config.Arena.r
+	local model = Instance.new("Model")
+	model.Name = "Arena"
+	local red, gold = Color3.fromRGB(140, 30, 42), Color3.fromRGB(217, 169, 58)
+	local sand, stone = Color3.fromRGB(216, 184, 130), Color3.fromRGB(146, 142, 140)
+	local dark = Color3.fromRGB(92, 88, 92)
+	drum(model, "Base", middle * CFrame.new(0, -2.5, 0), (r + 12) * 2, 5, stone)
+	local floor = drum(model, "Floor", middle * CFrame.new(0, -0.3, 0), r * 2, 1, sand)
+	floor.PivotOffset = floor.CFrame:ToObjectSpace(middle)
+	model.PrimaryPart = floor
+	CollectionService:AddTag(floor, "Floor")
+	-- rings in the sand, each a hair higher than the one round it
+	for index, ring in
+		{ { 30, sand:Lerp(dark, 0.22) }, { 28, sand }, { 11, gold }, { 10, red }, { 4, gold } } :: { any }
+	do
+		local disc = drum(
+			model,
+			"Ring",
+			middle * CFrame.new(0, 0.2 + index * 0.03, 0),
+			ring[1] * 2,
+			0.06,
+			ring[2]
+		)
+		disc.CanCollide, disc.CanQuery, disc.CastShadow = false, false, false
+	end
+	local count = 32
+	local wide = 2 * math.tan(math.pi / count)
+	for index = 0, count - 1 do
+		if index % (count / 2) == 0 then
+			continue -- a gate
+		end
+		local side = middle * CFrame.Angles(0, index / count * math.pi * 2, 0)
+		local function ring(
+			name: string,
+			from: number,
+			thick: number,
+			low: number,
+			tall: number,
+			color: Color3
+		)
+			part(
+				model,
+				name,
+				Vector3.new((from + thick) * wide, tall, thick),
+				side * CFrame.new(0, low + tall / 2, -from - thick / 2),
+				color,
+				nil
+			)
+		end
+		ring("Wall", r, 3, 0, 5.4, stone)
+		ring("WallCap", r - 0.4, 3.8, 5.4, 0.8, if index % 2 == 0 then red else dark)
+		ring("Step", r + 3.4, 3.4, 0, 4, stone:Lerp(WHITE, 0.15))
+		ring("Step", r + 6.8, 3.4, 0, 2, stone)
+		if index % 4 == 0 then -- a post with a banner
+			local post = side * CFrame.new(0, 0, -r - 1.5)
+			part(model, "Post", Vector3.new(2, 15, 2), post * CFrame.new(0, 7.5, 0), dark, nil)
+			part(
+				model,
+				"PostTop",
+				Vector3.new(2.8, 1, 2.8),
+				post * CFrame.new(0, 15.5, 0),
+				gold,
+				nil
+			)
+			local cloth = post * CFrame.new(0, 10.6, 1.3)
+			part(model, "Banner", Vector3.new(4.4, 6.4, 0.3), cloth, red, DECOR)
+			part(
+				model,
+				"BannerEdge",
+				Vector3.new(4.8, 0.7, 0.5),
+				cloth * CFrame.new(0, 3.4, 0),
+				gold,
+				DECOR
+			)
+			part(
+				model,
+				"BannerMark",
+				Vector3.new(1.7, 1.7, 0.5),
+				cloth * CFrame.Angles(0, 0, math.pi / 4),
+				gold,
+				DECOR
+			)
+		end
+	end
+	for _, turn in { 0, math.pi } do
+		local gate = middle * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, -r - 3)
+		for side = -1, 1, 2 do
+			local tower = gate * CFrame.new(side * 7.2, 0, 0)
+			part(model, "Tower", Vector3.new(4.6, 15, 7), tower * CFrame.new(0, 7.5, 0), stone, nil)
+			part(
+				model,
+				"TowerCap",
+				Vector3.new(5.6, 1.2, 8),
+				tower * CFrame.new(0, 15.6, 0),
+				gold,
+				nil
+			)
+			part(model, "Bowl", Vector3.new(3, 1.2, 3), tower * CFrame.new(0, 16.8, 0), dark, nil)
+			local fire = part(
+				model,
+				"Fire",
+				Vector3.new(1.8, 2, 1.8),
+				tower * CFrame.new(0, 18, 0) * CFrame.Angles(0, math.pi / 4, 0),
+				Color3.fromRGB(255, 150, 50),
+				DECOR
+			)
+			fire.Material = Enum.Material.Neon
+		end
+		local beam =
+			part(model, "Beam", Vector3.new(11, 3.2, 4), gate * CFrame.new(0, 12.6, 0), red, nil)
+		part(model, "BeamEdge", Vector3.new(11, 0.6, 4.4), gate * CFrame.new(0, 11, 0), gold, DECOR)
+		Valley.label(beam, "Title", 9.5, UDim2.fromScale(16, 4), "ARENA")
+	end
+	model.Parent = parent
+end
+
+-- Builds the arena and the ground under it into the map that is there, and leaves all the rest alone.
+function Valley.renewArena(map: Instance): string
+	local old = map:FindFirstChild("Arena")
+	if old then
+		old:Destroy()
+	end
+	local arena = Config.Arena
+	local clear, gone = arena.r + arena.wall + 14, 0
+	Land.build({ x = arena.x, z = arena.z, r = clear + 46 })
+	for _, each in (map :: any).Scenery:GetChildren() do
+		local at = if each:IsA("PVInstance") then each:GetPivot().Position else nil
+		if
+			at
+			and (Vector3.new(at.X, 0, at.Z) - Vector3.new(arena.x, 0, arena.z)).Magnitude
+				< clear
+		then
+			each:Destroy()
+			gone += 1
+		end
+	end
+	buildArena(map)
+	return `arena built, {gone} plants made room`
+end
+
 -- A camp's open front looks where Config.Places turns it.
 local function campFrame(place: any): CFrame
 	local at, turn = Rules.placeAt(place), math.rad(place.face)
@@ -978,6 +1132,7 @@ function Valley.build()
 		end
 	end
 	buildTown(map)
+	buildArena(map)
 	for index in Config.Homes do
 		home(folders.Homes, index, Land.homeFrame(index))
 	end

@@ -97,6 +97,7 @@ local function rivalAhead(root: BasePart, look: Vector3, reach: number, foe: any
 	if Rules.inTown(at.X, at.Z) then
 		return nil
 	end
+	local inside = Rules.inArena(at.X, at.Z)
 	local least = reach
 	if foe then
 		least = math.min(least, Vector3.new(foe.x - at.X, 0, foe.z - at.Z).Magnitude)
@@ -112,6 +113,7 @@ local function rivalAhead(root: BasePart, look: Vector3, reach: number, foe: any
 				to.Magnitude < least
 				and (to.Magnitude < 4 or to.Unit:Dot(look) > 0.5)
 				and not Rules.inTown(spot.Position.X, spot.Position.Z)
+				and Rules.inArena(spot.Position.X, spot.Position.Z) == inside
 			then
 				best, least = spot.Position, to.Magnitude
 			end

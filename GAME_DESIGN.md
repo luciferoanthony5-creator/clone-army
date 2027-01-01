@@ -187,6 +187,13 @@ than 30% of the other's full health (60% for a finishing move), so strong player
 one hit. Three hits knock a carried cage loose. The clones of both sides join in while their
 player has them on Charge, and fight each other too. It is only combat: no reward, no record, no message about who beat whom, no parties (owner).
 
+**The arena** (owner, 2026-12-31): a stone ring beside the town, for fights between players without clones. No score, no coins,
+nothing won or lost, no record and no message about who beat whom. Claude's decisions, not yet judged by the owner:
+- One walks in. The clones wait outside the wall. Nobody hits over the wall, and whoever carries a cage is left alone.
+- Everybody is equally strong inside: a hit takes the same share of the health, whatever the levels (`Config.Arena`).
+- The finishing move has a charge of its own there, filled by hits; the one saved up outside is kept.
+- Who is beaten comes back before its gate.
+
 **Clashing weapons**, wherever a player fights: two swings that meet within a quarter of a second give sparks and
 a ring of metal, hurt nobody and push both players apart. A guard's blow can be met the same way. Not for
 clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.Duel`, `Config.Clash`.
@@ -249,11 +256,22 @@ there are notes for the next change, the game does not switch by itself. The own
 The stands at home are still plain blocks. The four ideas in `options/gear-stands.png` are older than the look above;
 the chosen one is built in that look.
 
+## The palette (open, 2026-12-31)
+
+The owner finds the game a little bright, likes the light in their Blox Fruits video and wants the world to match the dark red
+and gold screen. `options/look/choices.png` and `places.png` show today's look and three others, photographed in the real game.
+All four are recipes in `src/server/Look.luau`; the chosen one goes in `Look.Now`, then `studio-sync.js --look`. The models keep their colours;
+only the trees are shaded a little.
+
 ## Test version
 
 Studio, and every place other than the live one, has a Test window (T) and chat commands (/commands)
 that reach every fight, move, cage and boss. It keeps its own saves. In the live game only the owner and
 `Config.Testers` see it.
+
+"EVERYONE gets everything" (owner, 2026-12-31) lends every player on the server all classes, moves, upgrades and the highest
+level, also those who join later. It ends when it is pressed again, when a player leaves, or when the last tester leaves. The
+game works on a copy meanwhile, so real saves stay as they were; what is earned in that time is not saved either.
 
 ## Decided for the next steps
 

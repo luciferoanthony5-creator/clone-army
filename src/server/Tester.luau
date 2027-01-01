@@ -2,6 +2,7 @@
 -- Tools for playtesters: every mechanic can be reached at once. The menu (client/TestMenu.luau) and
 -- the chat commands ("/coins 5000") both end in Tester.run. In the live game only the
 -- owner and named testers can use it: see Config.isTester.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
@@ -11,8 +12,10 @@ local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Army = require(script.Parent.Army)
 local Camps = require(script.Parent.Camps)
+local Valley = require(script.Parent.Valley)
 
 local Tester = {}
+local lending = false -- everybody on this server has everything: see Tester.lend
 local game_: any = nil -- what the main script lends: session, tell, muster, open, dress
 
 -- The key of a table a tester means: "gloop" finds "King Gloop", "black" finds "BlackSun".
@@ -89,29 +92,102 @@ local function fillArmy(profile: Rules.Profile, mut: string)
 	end
 end
 
+-- Every class, move and finishing move, every upgrade, the highest level and a full army.
+local function giveAll(profile: Rules.Profile)
+	profile.coins += 1000000
+	profile.best = #Config.Camps
+	profile.xp = Rules.xpFor(Config.Level.most)
+	for name, upgrade in Config.Upgrades :: any do
+		profile.levels[name] = upgrade.max
+	end
+	for name, ult in Powers.Ults do
+		if not ult.style then
+			profile.ults[name] = true
+		end
+	end
+	for name in Powers.Styles do
+		profile.mastery[name] = Powers.Mastery.hits[#Powers.Mastery.hits]
+	end
+	profile.step, profile.worked, profile.taught = "done", true, true -- no first steps to be shown
+	fillArmy(profile, "Galaxy")
+end
+
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local made = {}
+	for key, each in value do
+		made[key] = deepCopy(each)
+	end
+	return made
+end
+
+-- Lends a player everything. From here on the game works on a copy, so their real save stays exactly as it
+-- was: nothing lent can get into it, and nothing earned meanwhile either. Only the sound sliders are shared.
+function Tester.lend(session: any)
+	if not session.own then
+		local copy = deepCopy(session.profile)
+		copy.volume = session.profile.volume
+		session.own, session.profile = session.profile, copy
+		giveAll(copy)
+	end
+end
+
+function Tester.takeBack(session: any)
+	if session.own then
+		session.profile, session.own = session.own, nil
+	end
+end
+
+-- Someone joins: they get everything too while it is lent. Called before their clones are made.
+function Tester.joined(player: Player, session: any)
+	if lending then
+		Tester.lend(session)
+		player:SetAttribute("Lent", true)
+	end
+end
+
+local function setLending(on: boolean)
+	lending = on
+	for player, session in game_.sessions do
+		if on then
+			Tester.lend(session)
+		else
+			Tester.takeBack(session)
+		end
+		player:SetAttribute("Lent", on or nil)
+		game_.dress(player, session)
+		refreshClones(player, session)
+		session.dirty = true
+		game_.tell(
+			player,
+			"Say",
+			if on
+				then "Everybody has everything for now! Your own save waits unchanged"
+				else "Everybody is back to their own save"
+		)
+	end
+end
+
 type Command = { use: string, help: string, run: (Player, any, { string }) -> string? }
 local COMMANDS: { [string]: Command } = {
 	give = {
 		use = "/give all",
 		help = "everything at once",
 		run = function(player, session)
-			local profile: Rules.Profile = session.profile
-			profile.coins += 1000000
-			profile.best = #Config.Camps
-			for name, upgrade in Config.Upgrades :: any do
-				profile.levels[name] = upgrade.max
-			end
-			for name, ult in Powers.Ults do
-				if not ult.style then
-					profile.ults[name] = true
-				end
-			end
-			for name in Powers.Styles do
-				profile.mastery[name] = Powers.Mastery.hits[#Powers.Mastery.hits]
-			end
-			fillArmy(profile, "Galaxy")
+			giveAll(session.profile)
+			game_.dress(player, session) -- the staff may be another one now
 			refreshClones(player, session)
 			return "You have everything!"
+		end,
+	},
+	everyone = {
+		use = "/everyone",
+		help = "lends everything to everybody here, until they leave (again: off). Saves stay as they are",
+		run = function()
+			setLending(not lending)
+			return ""
 		end,
 	},
 	coins = {
@@ -270,8 +346,13 @@ local COMMANDS: { [string]: Command } = {
 	},
 	go = {
 		use = "/go 3",
-		help = "home, or the nearest guarded camp of a level",
+		help = "home, arena, or the nearest guarded camp of a level",
 		run = function(player, session, words)
+			if words[1] == "arena" then
+				local gate = Valley.arenaGate()
+				goTo(player, gate.Position, gate.LookVector)
+				return "Arena"
+			end
 			local level = tonumber(words[1])
 			if not level then
 				goTo(
@@ -397,6 +478,18 @@ end
 
 function Tester.start(tools: any)
 	game_ = tools
+	Players.PlayerRemoving:Connect(function(gone) -- without a tester nobody could end it
+		if not lending then
+			return
+		end
+		for _, player in Players:GetPlayers() do
+			if player ~= gone and Config.isTester(player) then
+				return
+			end
+		end
+		game_.sessions[gone] = nil
+		setLending(false)
+	end)
 	local folder = Instance.new("Folder")
 	folder.Name = "TestCommands"
 	for name in COMMANDS do

@@ -513,6 +513,26 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.duelDamage(1e6, 200) == 200 * Config.Duel.most)
 		check(Rules.duelDamage(1e6, 200, true) == 200 * Config.Duel.mostUlt)
 	end,
+	["in the arena everybody is equally strong, and no clone gets in"] = function()
+		local arena = Config.Arena
+		check(Rules.inArena(arena.x, arena.z + arena.r - 1))
+		check(not Rules.inArena(arena.x, arena.z - arena.r - 1))
+		check(not Rules.inTown(arena.x - arena.r, arena.z))
+		for _, home in Config.Homes do
+			check(not Rules.inArena(home.x, home.z, arena.wall + 50), "too near a home")
+		end
+		for _, strong in { 5, 14, 220 } do -- a new player and one who has everything
+			check(Rules.arenaDamage(strong, strong, 100) == 100 * arena.hit)
+			check(Rules.arenaDamage(strong * 100, strong, 1700) == 1700 * Config.Duel.most)
+			check(Rules.arenaDamage(strong * 100, strong, 1700, true) == 1700 * Config.Duel.mostUlt)
+		end
+		for _, off in { { 0, 0 }, { 5, 9 }, { -43, 2 }, { 55, 0 } } do
+			local x, z = Rules.outOfArena(arena.x + off[1], arena.z + off[2])
+			check(not Rules.inArena(x, z, arena.wall - 0.1), "a clone in the arena")
+		end
+		local x, z = Rules.outOfArena(0, 0)
+		check(x == 0 and z == 0, "moved a clone that is far away")
+	end,
 	["weapons meet only in time, in reach and in front"] = function()
 		local swing = { at = 10, x = 0, z = 0, dx = 0, dz = 1, reach = 11 }
 		check(Rules.meets(swing, 0, 9, 10.1) and Rules.meets(swing, 5, 8, 10.1))

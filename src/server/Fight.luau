@@ -38,6 +38,8 @@ export type State = {
 	blockAt: number?, -- blocking since then
 	blockRest: number, -- before then a block is never perfect
 	guard: number, -- what the block can still take, 0 to 1
+	plain: number, -- what a plain sword hit does to a guard, for Rules.arenaDamage
+	arena: number?, -- in the arena: how full the finishing move is there
 	brokenUntil: number,
 	dashAt: number,
 	slideUntil: number,
@@ -82,6 +84,8 @@ function Fight.new(): State
 		blockAt = nil,
 		blockRest = 0,
 		guard = 1,
+		plain = 1,
+		arena = nil,
 		brokenUntil = 0,
 		dashAt = 0,
 		slideUntil = 0,
@@ -292,6 +296,8 @@ local function exposed(player: Player): boolean
 		and not Fight.isSafe(fight)
 		and os.clock() > fight.freshUntil
 		and not Rules.inTown(leader.x, leader.z)
+		-- a cage cannot be lost in the arena: whoever carries one only looks on
+		and not (Rules.inArena(leader.x, leader.z) and Camps.carriedBy(player) ~= nil)
 end
 
 Army.onCloneHit = function(rival, damage, by)
@@ -316,9 +322,16 @@ local function rivals(player: Player, test: (number, number, number) -> boolean)
 	if not me or me.boat or Rules.inTown(me.x, me.z) then
 		return found
 	end
+	local inside = Rules.inArena(me.x, me.z)
 	for other, leader in Army.leaders do
 		local fight = Fight.states[other]
-		if other ~= player and fight and exposed(other) and test(leader.x, leader.z, 1) then
+		if
+			other ~= player
+			and fight
+			and exposed(other)
+			and Rules.inArena(leader.x, leader.z) == inside -- nobody hits over the wall of the arena
+			and test(leader.x, leader.z, 1)
+		then
 			table.insert(found, other)
 		end
 	end
@@ -335,11 +348,14 @@ local function strikeRivals(
 	up: number?
 )
 	local hits, now = {}, os.clock()
+	local mine = Fight.states[player]
 	for _, other in list do
 		local human = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
 		local leader = Army.leaders[other]
 		if human and leader then
-			local taken = Rules.duelDamage(damage, human.MaxHealth, ult)
+			local taken = if mine and mine.arena
+				then Rules.arenaDamage(damage, mine.plain, human.MaxHealth, ult)
+				else Rules.duelDamage(damage, human.MaxHealth, ult)
 			table.insert(hits, {
 				user = other.UserId,
 				x = leader.x,
@@ -367,6 +383,9 @@ local function strikeRivals(
 		end
 	end
 	if #hits > 0 then
+		if mine and mine.arena and not ult then
+			mine.arena = math.min(100, mine.arena + Config.Arena.charge)
+		end
 		Wire.get("Fx"):FireClient(player, "Hits", hits)
 	end
 end
@@ -1029,7 +1048,8 @@ end
 
 function Fight.ult(player: Player, profile: Rules.Profile, fight: State, direction: any)
 	local way = flat(direction)
-	if not way or not mayFight(player, fight) or (profile.power < 100 and not fight.quick) then
+	local power = fight.arena or profile.power
+	if not way or not mayFight(player, fight) or (power < 100 and not fight.quick) then
 		return
 	end
 	local ult = Powers.Ult
@@ -1046,7 +1066,11 @@ function Fight.ult(player: Player, profile: Rules.Profile, fight: State, directi
 		end
 	end
 	local at = Vector3.new(leader.x, 0, leader.z) + way * ahead
-	profile.power = 0
+	if fight.arena then
+		fight.arena = 0
+	else
+		profile.power = 0
+	end
 	fight.freshUntil = 0
 	fight.noGainUntil = os.clock() + length + 0.5
 	fight.safeUntil = os.clock() + length
@@ -1085,8 +1109,22 @@ end
 
 -- Every tick: tells the player their power and lets a Giant shrink again.
 function Fight.step(player: Player, profile: Rules.Profile, fight: State, dt: number)
+	local me = Army.leaders[player]
+	fight.plain = Rules.swordDamage(profile)
+	if me and me.alive and Rules.inArena(me.x, me.z) then
+		if not fight.arena then
+			fight.arena = 0
+			Wire.get("Fx"):FireClient(player, "Say", "Arena: no clones, nothing to win or lose")
+		end
+	else
+		fight.arena = nil
+	end
 	if fight.quick then
-		profile.power = 100
+		if fight.arena then
+			fight.arena = 100
+		else
+			profile.power = 100
+		end
 	end
 	if fight.blockAt and not Army.leaders[player].alive then
 		Fight.block(player, fight, false)
@@ -1111,9 +1149,10 @@ function Fight.step(player: Player, profile: Rules.Profile, fight: State, dt: nu
 		leader.tally = nil
 		Wire.get("Fx"):FireClient(player, "Clones", list)
 	end
-	if profile.power ~= fight.sent then
-		fight.sent = profile.power
-		Wire.get("Fx"):FireClient(player, "Power", profile.power)
+	local power = fight.arena or profile.power
+	if power ~= fight.sent then
+		fight.sent = power
+		Wire.get("Fx"):FireClient(player, "Power", power)
 	end
 	fight.armour = Powers.Styles[profile.style].armour or 1
 	if profile.style ~= "Giant" then

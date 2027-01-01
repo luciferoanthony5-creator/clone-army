@@ -116,6 +116,8 @@ local function rivalOf(leader: Leader): Leader?
 			and not other.boat
 			and not Rules.inTown(other.x, other.z)
 			and not Rules.inTown(leader.x, leader.z)
+			and not Rules.inArena(other.x, other.z)
+			and not Rules.inArena(leader.x, leader.z)
 		then other
 		else nil
 end
@@ -656,6 +658,9 @@ function Army.step(dt: number)
 		local leader = Army.leaders[player]
 		if leader then
 			stepSquad(leader, squad, guards, clones, dt)
+			for _, unit in squad do -- no clones in the arena: they look on from outside
+				unit.x, unit.z = Rules.outOfArena(unit.x, unit.z)
+			end
 		end
 	end
 	local awake: { [any]: { Unit } } = {}

@@ -63,6 +63,14 @@ We have not tested on a phone, so this one matters most.
 - [ ] Stand in the shop area in town: nobody can be hurt there.
 - [ ] Hit someone who carries a cage. Three hits should knock it loose.
 
+**The arena** (new; the stone ring beside the town, 2 players and both with clones):
+
+- [ ] Walk in together and fight. Do all clones stay outside?
+- [ ] One of you is new and the other strong: is the fight still fair?
+- [ ] Does the finishing move fill up in there, and is your own charge back when you leave?
+- [ ] Whoever is beaten: do you come back before the gate, with all your coins?
+- [ ] One stands inside, one outside the wall: nobody can hit the other, right?
+
 ## 5. Boats and docks (1 or 2 players, about 10 minutes)
 
 - [ ] Walk onto the dock and the boat. Do you fall through, get stuck, or float above the wood?

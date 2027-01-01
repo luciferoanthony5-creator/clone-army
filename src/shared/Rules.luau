@@ -609,6 +609,34 @@ function Rules.inTown(x: number, z: number): boolean
 	return math.sqrt((x - Config.Town.x) ^ 2 + (z - Config.Town.z) ^ 2) < Config.TownSize + 6
 end
 
+-- On the sand of the arena. `more`: studs beyond its edge.
+function Rules.inArena(x: number, z: number, more: number?): boolean
+	local arena = Config.Arena
+	return math.sqrt((x - arena.x) ^ 2 + (z - arena.z) ^ 2) < arena.r + (more or 0)
+end
+
+-- What a hit does to a player in the arena, where everybody is equally strong.
+-- `plain`: what a plain sword hit of the same player does to a guard.
+function Rules.arenaDamage(damage: number, plain: number, health: number, ult: boolean?): number
+	local duel = Config.Duel
+	local share = Config.Arena.hit * damage / math.max(plain, 1)
+	return health * math.min(share, if ult then duel.mostUlt else duel.most)
+end
+
+-- Where a clone stands that would walk into the arena: outside its wall, where the others look on.
+function Rules.outOfArena(x: number, z: number): (number, number)
+	local arena = Config.Arena
+	local out = arena.r + arena.wall
+	local dx, dz = x - arena.x, z - arena.z
+	local far = math.sqrt(dx * dx + dz * dz)
+	if far >= out then
+		return x, z
+	elseif far < 0.1 then
+		return arena.x, arena.z - out
+	end
+	return arena.x + dx / far * out, arena.z + dz / far * out
+end
+
 -- What a hit that does `damage` to a guard does to a player.
 function Rules.duelDamage(damage: number, health: number, ult: boolean?): number
 	local duel = Config.Duel

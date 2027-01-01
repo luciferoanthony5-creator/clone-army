@@ -330,6 +330,11 @@ Config.RecoverSeconds = 30 -- a knocked-out clone is back after this, so it miss
 -- fresh: seconds of peace after a start, or until the first attack. lasts: seconds after the last hit
 -- during which the clones still fight the other side.
 Config.Duel = { share = 0.45, army = 0.08, most = 0.3, mostUlt = 0.6, fresh = 5, lasts = 8 }
+-- The arena beside the town (owner, 2026-12-31): players fight there without clones, and nothing is won,
+-- lost or counted. Everybody is equally strong in it: a plain sword hit takes `hit` of the other's full health,
+-- whatever the levels. The finishing move has a charge of its own there, `charge` for each hit that lands
+-- (100 is full), so the one saved up outside is not spent. r: of the sand, inside the wall.
+Config.Arena = { x = -1790, z = 80, r = 44, wall = 12, hit = 0.06, charge = 7 }
 -- Two weapons that meet: how close in time the swings are, the wait before a hit on a player counts,
 -- the rest before the next clash with a player or a guard, and the push apart.
 Config.Clash = { window = 0.25, wait = 0.12, rest = 0.8, restGuard = 1.2, push = 42 }

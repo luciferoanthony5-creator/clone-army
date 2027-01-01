@@ -90,6 +90,12 @@ table.insert(pads, {
 	y = Config.Lands[1].y - 0.7,
 	r = Config.TownSize + 10,
 })
+table.insert(pads, {
+	x = Config.Arena.x,
+	z = Config.Arena.z,
+	y = Config.Lands[1].y - 0.7,
+	r = Config.Arena.r + Config.Arena.wall + 6,
+})
 for _, place in Config.Places do
 	local at = Rules.placeAt(place)
 	table.insert(
@@ -312,19 +318,22 @@ local COLORS: { [Enum.Material]: Color3 } = {
 	[M.Rock] = Color3.fromRGB(150, 152, 160),
 }
 
--- The colours of the land; the shape stays.
-function Land.paint()
+-- The colours of the land; the shape stays. `other`: colours that replace the ones above (see Look.luau).
+function Land.paint(other: { [Enum.Material]: Color3 }?, water: Color3?)
 	local terrain = workspace.Terrain
 	for material, color in COLORS do
-		terrain:SetMaterialColor(material, color)
+		terrain:SetMaterialColor(material, other and other[material] or color)
 	end
-	terrain.WaterColor = Color3.fromRGB(30, 140, 205)
+	terrain.WaterColor = water or Color3.fromRGB(30, 140, 205)
 end
 
-function Land.build()
+-- `only`: shapes just the ground round this spot again, { x, z, r }, and leaves all the rest as it is.
+function Land.build(only: { x: number, z: number, r: number }?)
 	local terrain = workspace.Terrain
-	terrain:Clear()
-	Land.paint()
+	if not only then
+		terrain:Clear()
+		Land.paint()
+	end
 	terrain.WaterTransparency = 0.4
 	terrain.WaterWaveSize = 0.12
 
@@ -332,18 +341,26 @@ function Land.build()
 	-- cells from the middle to the edges
 	local wide = math.ceil((Config.Wide + SKIRT) / (CELL * CHUNK)) * CHUNK
 	local deep = math.ceil((Config.Deep + SKIRT) / (CELL * CHUNK)) * CHUNK
+	local west, east, north, south = -wide, wide - 1, -deep, deep - 1
+	if only then -- whole chunks
+		local size = CELL * CHUNK
+		west = math.floor((only.x - only.r) / size) * CHUNK
+		east = math.ceil((only.x + only.r) / size) * CHUNK - 1
+		north = math.floor((only.z - only.r) / size) * CHUNK
+		south = math.ceil((only.z + only.r) / size) * CHUNK - 1
+	end
 	local heights, uses = {}, {}
-	for i = -wide - 1, wide do
+	for i = west - 1, east do
 		heights[i], uses[i] = {}, {}
-		for j = -deep - 1, deep do
+		for j = north - 1, south do
 			heights[i][j], uses[i][j] = Land.at((i + 0.5) * CELL, (j + 0.5) * CELL)
 		end
 		if i % 24 == 0 then
 			task.wait()
 		end
 	end
-	for ci = -wide, wide - 1, CHUNK do
-		for cj = -deep, deep - 1, CHUNK do
+	for ci = west, east, CHUNK do
+		for cj = north, south, CHUNK do
 			local highest = 0
 			for i = ci, ci + CHUNK - 1 do
 				for j = cj, cj + CHUNK - 1 do
