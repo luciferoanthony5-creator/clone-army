@@ -86,7 +86,9 @@ local function push(player: Player, session: Session)
 	local level_, levelPart = Rules.level(profile)
 	state:FireClient(player, {
 		coins = math.floor(profile.coins),
-		hit = Rules.swordDamage(profile) * Powers.plain(profile.style, session.fight.hand).mult, -- a plain hit now
+		hit = Rules.swordDamage(profile)
+			* Powers.plain(profile.style, session.fight.hand).mult
+			* Config.Hero, -- a plain hit now
 		level = level_,
 		levelPart = levelPart,
 		mastery = profile.mastery,

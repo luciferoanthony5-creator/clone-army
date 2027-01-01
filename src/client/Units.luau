@@ -45,6 +45,7 @@ type View = {
 	way: { from: number, seconds: number, at: Vector2, to: Vector2 }?, -- a boss under way in a big move
 	struck: number, -- when it last struck
 	blow: any?, -- how: one of BLOWS
+	raised: number?, -- since when it holds its weapon up against a player, before the blow
 	aboard: boolean?, -- on the deck of its owner's boat
 	height: number?, -- of that spot
 	deck: Vector3?, -- where on it, seen from the middle of the deck
@@ -470,6 +471,7 @@ function Units.tell(id: number)
 		task.delay(0.14, Vfx.tween, ray, 0.17, { Size = Vector3.one * 0.05 })
 	end
 	if not view.beast then
+		view.raised = os.clock()
 		Vfx.blink(model, red, 0.3, 0.6) -- mostly the outline: a whole group may do it at once
 	end
 end
@@ -889,11 +891,30 @@ local BLOWS: { [string]: { Blow } } = {
 } :: any
 
 local STILL: Pose = { at = 0 }
+local RAISED = Config.Tell + 0.35 -- the longest it holds the weapon up: the blow comes after Config.Tell and the way here
+
+-- hits: how many blows it has struck, as it crosses the network (modulo 16).
+local function nextBlow(view: View, hits: number): Blow
+	local list = BLOWS[view.info.kind] or BLOWS.Brawler
+	return list[(view.info.id + hits % 16) % #list + 1]
+end
+
 local function posed(view: View): Pose?
 	local blow = view.blow
 	local since = os.clock() - view.struck
 	if not blow then
-		return nil
+		local raised = os.clock() - (view.raised or -9)
+		if raised > RAISED then
+			return nil
+		end
+		-- up in the first part of the time it gives a warning, and down again when nothing comes of it
+		local share = math.min(raised / (Config.Tell * 0.6), (RAISED - raised) / 0.15, 1)
+		share = share * share * (3 - 2 * share)
+		local held: Pose = { on = share }
+		for key, value in nextBlow(view, view.hits + 1).poses[1] do
+			held[key] = value * share
+		end
+		return held
 	end
 	local before = STILL
 	for _, pose in blow.poses do
@@ -984,11 +1005,12 @@ local function flash(view: View, foe: View, blow: Blow)
 end
 
 local function strike(view: View, foe: View)
-	local list = BLOWS[view.info.kind] or BLOWS.Brawler
-	local blow = list[(view.info.id + view.hits) % #list + 1]
-	view.blow, view.struck = blow, os.clock()
+	local blow = nextBlow(view, view.hits)
+	-- a weapon that is up already comes straight down
+	local up = if view.raised and os.clock() - view.raised < RAISED then blow.poses[1].at else 0
+	view.blow, view.struck, view.raised = blow, os.clock() - up, nil
 	if view.model and view.model.Parent and not view.beast then
-		task.delay(blow.cut, flash, view, foe, blow)
+		task.delay(math.max(blow.cut - up, 0), flash, view, foe, blow)
 	end
 end
 
@@ -1050,7 +1072,23 @@ end
 local function foeOf(view: View): any
 	local owner = view.info.owner
 	if owner == 0 then
-		return Units.nearestFoe(view.x, view.z, 45, false)
+		-- clones and players alike; the server goes by the same distances
+		local foe: any = Units.nearestFoe(view.x, view.z, 45, false)
+		local best = if foe then math.sqrt((foe.x - view.x) ^ 2 + (foe.z - view.z) ^ 2) else 45
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local human = character and character:FindFirstChildOfClass("Humanoid")
+			if root and human and human.Health > 0 then
+				local at = root.Position
+				local far = math.sqrt((at.X - view.x) ^ 2 + (at.Z - view.z) ^ 2)
+					+ (if view.raised then -8 else 4) -- a raised weapon is meant for a player
+				if far < best then
+					foe, best = { x = at.X, z = at.Z, info = { scale = 1 } }, far
+				end
+			end
+		end
+		return foe
 	end
 	local leader = Players:GetPlayerByUserId(owner)
 	local id = leader and leader:GetAttribute("Rival") :: number?

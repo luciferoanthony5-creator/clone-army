@@ -12,7 +12,7 @@ Wire.get("Move").OnClientEvent:Connect(function(packed) for _, unit in Wire.unpa
 Wire.get("State").OnClientEvent:Connect(function(now) state = now end)
 fx.OnClientEvent:Connect(function(name, data, more) if name == "Hits" and not data[1].crash then table.insert(hits, { at = os.clock(), list = data, more = more }) end end)
 local function test(line) act:FireServer("Test", line) end
-act:FireServer("Ready")
+act:FireServer("Ready") act:FireServer("Hand", "fists") -- the hands start empty
 task.spawn(function()
 	repeat task.wait() until state
 	test("reset") test("style sword") act:FireServer("Hand", "weapon") task.wait(0.5) test("god") test("go 3") task.wait(3) act:FireServer("Order", "retreat")

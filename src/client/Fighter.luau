@@ -31,7 +31,7 @@ local Units = require(script.Parent.Units)
 local Fighter = {}
 Fighter.style = "Sword"
 Fighter.carrying = false
-Fighter.hand = "fists" :: Powers.Hand
+Fighter.hand = "empty" :: Powers.Hand
 Fighter.armed = false -- has a weapon at all
 Fighter.dashing = false -- in the middle of a dash cut
 Fighter.kind = "" -- of the last hit, for the counter
@@ -891,7 +891,7 @@ function Fighter.start()
 	end
 	-- the server has the last word, also after a new start
 	player:GetAttributeChangedSignal("Hand"):Connect(function()
-		Fighter.hand = player:GetAttribute("Hand") :: any or "fists"
+		Fighter.hand = player:GetAttribute("Hand") :: any or "empty"
 		if Fighter.hand == "weapon" then -- also drawn by a move: no tip needed
 			Tips.used("weapon")
 		end

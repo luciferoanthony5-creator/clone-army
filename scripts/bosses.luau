@@ -7,7 +7,7 @@ local log, seen = {}, {}
 local function note(line) table.insert(log, line) workspace:SetAttribute("BotLog", table.concat(log, "\n")) end
 fx.OnClientEvent:Connect(function(name, data) seen[name] = (seen[name] or 0) + 1 if name == "Kill" and data.boss then seen.Boss = (seen.Boss or 0) + 1 end end)
 local function test(line) act:FireServer("Test", line) end
-act:FireServer("Ready")
+act:FireServer("Ready") act:FireServer("Hand", "fists") -- the hands start empty
 task.spawn(function()
 	test("give all") task.wait(1) test("god") test("style sword") test("upgrades 5")
 	for _, boss in { "kaboom", "gloop", "bonejaw" } do

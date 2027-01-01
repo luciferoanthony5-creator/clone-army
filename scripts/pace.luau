@@ -74,7 +74,7 @@ local ok, answer = pcall(function()
 				end
 			end
 			-- hits and moves with a weapon; fists have no moves
-			damage += Rules.swordDamage(profile) * (if Rules.armed(profile) then 3 else Powers.Fists.mult / Powers.Fists.cooldown)
+			damage += Rules.swordDamage(profile) * Config.Hero * (if Rules.armed(profile) then 3 else Powers.Fists.mult / Powers.Fists.cooldown)
 			local theirs, hurt = camp.guards * camp.hp, camp.guards * camp.damage * 0.75
 			if camp.boss then
 				theirs += camp.boss.hp

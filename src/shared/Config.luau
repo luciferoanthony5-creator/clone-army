@@ -71,8 +71,9 @@ Config.Mutations = {
 }
 
 -- Camps by level. `heal`: health each guard wins back every second of a fight, shared out among the players who
--- fight there: whoever hits too weakly never gets one down, however well they dodge. That takes clones, better
--- gear or friends. Balanced with scripts/fights.luau. `pods` lists what the frozen pod can hold; the camp's sign shows which it is
+-- fight there: whoever hits too weakly never gets one down. Only the last camp has it (owner, 2027-01-01: balance
+-- by damage, not health); before it, hard hits are what stop a player who comes too early or without clones.
+-- Balanced with scripts/fights.luau. `pods` lists what the frozen pod can hold; the camp's sign shows which it is
 -- before anyone fights for it, so nothing is a hidden roll.
 -- `folk` says who stands guard there (client/Bodies.luau has their looks).
 Config.Camps = {
@@ -81,9 +82,9 @@ Config.Camps = {
 		folk = "Raider",
 		style = "RaiderTents",
 		guards = 3,
-		hp = 36,
-		damage = 4,
-		heal = 12,
+		hp = 370,
+		damage = 2,
+		heal = 0,
 		clear = 40,
 		kill = 4,
 		pods = { "Normal", "Slimy" },
@@ -94,9 +95,9 @@ Config.Camps = {
 		folk = "Raider",
 		style = "LogFort",
 		guards = 7, -- fresh clones lose here: upgrades and an egg or two come first
-		hp = 170,
-		damage = 12,
-		heal = 18,
+		hp = 210,
+		damage = 21,
+		heal = 0,
 		clear = 120,
 		kill = 8,
 		pods = { "Slimy", "Golden" },
@@ -107,9 +108,9 @@ Config.Camps = {
 		folk = "Dark",
 		style = "RockTowers",
 		guards = 7,
-		hp = 270,
-		damage = 16,
-		heal = 40,
+		hp = 300,
+		damage = 32,
+		heal = 0,
 		clear = 350,
 		kill = 18,
 		pods = { "Golden", "Frozen" },
@@ -120,9 +121,9 @@ Config.Camps = {
 		folk = "Troll",
 		style = "TrollTents",
 		guards = 9,
-		hp = 480,
-		damage = 21,
-		heal = 85,
+		hp = 750,
+		damage = 65,
+		heal = 0,
 		clear = 1000,
 		kill = 40,
 		pods = { "Frozen", "Lava" },
@@ -140,7 +141,7 @@ Config.Camps = {
 		kill = 80,
 		pods = { "Galaxy" },
 		kinds = { "Tank" },
-		boss = { hp = 20000, damage = 60, heal = 1500, scale = 2.6 },
+		boss = { hp = 27000, damage = 60, heal = 1500, scale = 2.6 },
 	},
 }
 
@@ -359,6 +360,9 @@ Config.Arena = { x = -1790, z = 80, r = 44, wall = 12, hit = 0.06, charge = 7 }
 -- Two weapons that meet: how close in time the swings are, the wait before a hit on a player counts,
 -- the rest before the next clash with a player or a guard, and the push apart.
 Config.Clash = { window = 0.25, wait = 0.12, rest = 0.8, restGuard = 1.2, push = 42 }
+-- The player is the main fighter, clones help (owner, 2027-01-01): a blow does this many times the damage to guards
+-- and bosses, and the plain amount to players.
+Config.Hero = 2
 Config.Sword = { first = { 5, 6, 8, 10, 12 }, full = 14, step = 7, range = 11, cooldown = 0.42 }
 -- The player's own level (owner, 2026-12-31: levels make you stronger). Beaten guards and camps give
 -- experience; clones' kills count too. From level n to n + 1 it takes need * n ^ steep, and each level adds `gain`

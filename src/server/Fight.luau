@@ -67,7 +67,7 @@ function Fight.new(): State
 		readyAt = {},
 		energy = Powers.Energy.most,
 		energyAt = 0,
-		hand = "fists", -- everybody starts with bare hands (owner, 2026-12-31)
+		hand = "empty", -- nothing in the hands until the player asks (owner, 2027-01-01)
 		safeUntil = 0,
 		dodgeUntil = 0,
 		quick = false,
@@ -203,7 +203,7 @@ local function strike(player: Player, units: { Army.Unit }, damage: number, blow
 	for _, unit in units do
 		guards = guards or not unit.owner
 		local more: any = { counter = blow.counter }
-		local amount = damage
+		local amount = damage * (if unit.owner then 1 else Config.Hero)
 		if not unit.owner and math.random() < Powers.Crit.chance then
 			amount *= Powers.Crit.mult
 			more.crit = true
@@ -870,7 +870,7 @@ end
 
 -- The others see how a player flips, rolls or lands. Only a picture, so nothing is checked but the name;
 -- a flip is a jump in the air and costs energy.
-local POSES = { Flip = true, Roll = true, Land = true, Skid = true, Kick = true, Dive = true }
+local POSES = { Flip = true, Roll = true, Land = true, Kick = true, Dive = true }
 function Fight.pose(player: Player, fight: State, name: any, direction: any)
 	local way = flat(direction)
 	if type(name) ~= "string" or not POSES[name] or not way then
