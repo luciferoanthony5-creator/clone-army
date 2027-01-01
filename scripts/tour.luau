@@ -60,7 +60,7 @@ task.spawn(function()
 	-- each style: its gear, its hit and both moves must hurt guards
 	test("go 3") task.wait(2.5)
 	for name, style in Powers.Styles do
-		act:FireServer("Style", name) check(name .. " style", function() local worn = player.Character:FindFirstChild("Outfit") local real = game.ReplicatedStorage.PeopleModels[style.body] return state.style == name and worn and worn.MeshId == real.MeshId and player.Character.Head.Transparency == 1 end)
+		act:FireServer("Style", name) check(name .. " style", function() local gear = player.Character:FindFirstChild("Gear") return state.style == name and gear and (#gear:GetChildren() > 0 or name == "Giant") and player.Character.Head.Transparency == 0 end)
 		test("refill") act:FireServer("Order", "retreat")
 		local _, far = campNear() check(name .. " stands at a camp", function() return far < 90, far end)
 		local camp = campNear()

@@ -13,7 +13,7 @@ local LIST: { Tip } = {
 		key = "heavy",
 		keys = "Hold the mouse button for a heavy hit",
 		pad = "Hold R2 for a heavy hit",
-		touch = "Hold the sword button for a heavy hit",
+		touch = "Hold a finger on the screen for a heavy hit",
 	},
 	{
 		key = "up",

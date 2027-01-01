@@ -2,7 +2,10 @@
 -- How a body moves in an attack: poses by the second, set on the joints on top of the walking
 -- animation. The player's own starts with the key press (init), everyone else's with the server's
 -- message (Show). The blocky R6 body has fewer joints, so there only the arms move.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Gear = require(ReplicatedStorage.Shared.Gear)
 
 -- right, left: how far that arm is raised (0 hangs, 1.6 straight ahead, 3 straight up).
 -- A sword points forward out of a hanging hand, so it stands straight up at 1.6.
@@ -23,6 +26,7 @@ type Pose = {
 	turn: number?,
 	out: number?,
 	blade: number?,
+	guard: number?, -- the shield turned to the front (0 to 1)
 }
 
 local Body = {}
@@ -216,16 +220,43 @@ MOVES.ArrowRain = { -- shoots straight at the sky, twice
 -- The Tank: the shield does the talking.
 MOVES.ShieldBash = {
 	{ at = 0 },
-	{ at = 0.12, left = 0.4, le = 1.6, right = -0.5, twist = 0.6, lean = 0.3, drop = 0.8 },
-	{ at = 0.22, left = 1.5, lx = -0.4, right = -0.8, twist = -0.7, lean = 0.6, drop = 0.6 },
-	{ at = 0.42, left = 1.5, lx = -0.4, right = -0.8, twist = -0.75, lean = 0.55, drop = 0.6 },
+	{
+		at = 0.12,
+		left = 0.4,
+		le = 1.6,
+		right = -0.5,
+		twist = 0.6,
+		lean = 0.3,
+		drop = 0.8,
+		guard = 1,
+	},
+	{
+		at = 0.22,
+		left = 1.5,
+		lx = -0.4,
+		right = -0.8,
+		twist = -0.7,
+		lean = 0.6,
+		drop = 0.6,
+		guard = 1,
+	},
+	{
+		at = 0.42,
+		left = 1.5,
+		lx = -0.4,
+		right = -0.8,
+		twist = -0.75,
+		lean = 0.55,
+		drop = 0.6,
+		guard = 1,
+	},
 	{ at = 0.72 },
 }
 MOVES.IronWall = { -- the shield up, then planted in the ground, and he stands behind it
 	{ at = 0 },
-	{ at = 0.25, left = 2.6, le = 0.3, right = 0.6, lean = -0.3 },
-	{ at = 0.4, left = 0.9, le = 0.9, lx = -0.5, right = 0.4, lean = 0.5, drop = 1.2 },
-	{ at = 0.9, left = 0.9, le = 0.9, lx = -0.5, right = 0.4, lean = 0.4, drop = 1.1 },
+	{ at = 0.25, left = 2.6, le = 0.3, right = 0.6, lean = -0.3, guard = 1 },
+	{ at = 0.4, left = 0.9, le = 0.9, lx = -0.5, right = 0.4, lean = 0.5, drop = 1.2, guard = 1 },
+	{ at = 0.9, left = 0.9, le = 0.9, lx = -0.5, right = 0.4, lean = 0.4, drop = 1.1, guard = 1 },
 	{ at = 1.2 },
 }
 
@@ -322,14 +353,34 @@ MOVES.ArrowStorm = { -- kneels, draws longer than anyone can, and shoots it all 
 }
 MOVES.ShieldFall = { -- beats his shield twice, calls it down with both arms, and braces
 	{ at = 0 },
-	{ at = 0.35, left = 1.3, le = 1.3, right = 0.2, re = 1.2, lean = 0.2, drop = 0.6 },
-	{ at = 0.5, left = 1.3, le = 1.3, right = 1.3, rx = 0.8, re = 0.8, lean = 0.3, drop = 0.7 },
-	{ at = 0.75, left = 1.3, le = 1.3, right = 0.2, re = 1.2, lean = 0.2, drop = 0.6 },
-	{ at = 0.9, left = 1.3, le = 1.3, right = 1.3, rx = 0.8, re = 0.8, lean = 0.3, drop = 0.7 },
+	{ at = 0.35, left = 1.3, le = 1.3, right = 0.2, re = 1.2, lean = 0.2, drop = 0.6, guard = 1 },
+	{
+		at = 0.5,
+		left = 1.3,
+		le = 1.3,
+		right = 1.3,
+		rx = 0.8,
+		re = 0.8,
+		lean = 0.3,
+		drop = 0.7,
+		guard = 1,
+	},
+	{ at = 0.75, left = 1.3, le = 1.3, right = 0.2, re = 1.2, lean = 0.2, drop = 0.6, guard = 1 },
+	{
+		at = 0.9,
+		left = 1.3,
+		le = 1.3,
+		right = 1.3,
+		rx = 0.8,
+		re = 0.8,
+		lean = 0.3,
+		drop = 0.7,
+		guard = 1,
+	},
 	{ at = 1.35, left = 2.8, lx = 0.4, right = 2.8, rx = -0.4, lean = -0.45 },
 	{ at = 2, left = 2.9, lx = 0.4, right = 2.9, rx = -0.4, lean = -0.5 },
-	{ at = 2.2, left = 1.2, le = 0.8, right = 0.4, lean = 0.8, drop = 1.4 },
-	{ at = 2.95, left = 1.2, le = 0.8, right = 0.4, lean = 0.75, drop = 1.4 },
+	{ at = 2.2, left = 1.2, le = 0.8, right = 0.4, lean = 0.8, drop = 1.4, guard = 1 },
+	{ at = 2.95, left = 1.2, le = 0.8, right = 0.4, lean = 0.75, drop = 1.4, guard = 1 },
 	{ at = 3.25 },
 }
 MOVES.StarFall = { -- draws a slow circle at the sky with the staff, then pulls the stars down
@@ -352,8 +403,21 @@ MOVES.BlackSun = { -- kneels in the dark, raises it with one hand, and crushes i
 	{ at = 6.35 },
 }
 
-local FIELDS =
-	{ "right", "left", "lean", "drop", "turn", "out", "rx", "lx", "re", "le", "twist", "blade" }
+local FIELDS = {
+	"right",
+	"left",
+	"lean",
+	"drop",
+	"turn",
+	"out",
+	"rx",
+	"lx",
+	"re",
+	"le",
+	"twist",
+	"blade",
+	"guard",
+}
 
 local function poseAt(poses: { Pose }, now: number): { [string]: number }
 	local from, to = poses[1], poses[#poses]
@@ -371,6 +435,16 @@ local function poseAt(poses: { Pose }, now: number): { [string]: number }
 		pose[field] = a + (b - a) * share
 	end
 	return pose
+end
+
+-- How far a body holds its shield before it: 1 in a block. It sinks again when nothing holds it up.
+local guards: { [Model]: { up: number, at: number } } = setmetatable({}, { __mode = "k" }) :: any
+local function shield(character: Model, up: number)
+	guards[character] = { up = up, at = os.clock() }
+end
+function Body.guard(character: Model): number
+	local now = guards[character]
+	return if now then now.up * math.clamp(1.4 - (os.clock() - now.at) / 0.12, 0, 1) else 0
 end
 
 -- A body's own clock: it stands still for a blink when a blow lands, so the hit is felt in the arms.
@@ -760,6 +834,21 @@ local ACTS: { [string]: Act } = {
 			})
 		end,
 	},
+	ShieldBlock = { -- the left side first, the forearm across the chest, the blade waits behind
+		seconds = 0.09,
+		held = true,
+		pose = function()
+			return with(legs(0.5), {
+				Root = CFrame.new(0, -0.5, 0) * A(0, -0.35, 0),
+				Waist = A(-0.2, -0.15, 0),
+				Neck = A(0.1, 0.45, 0),
+				LeftShoulder = A(0.75, 0, 0) * A(0, -1.1, 0),
+				LeftElbow = A(1.45, 0, 0),
+				RightShoulder = A(-0.55, 0, 0.4),
+				RightElbow = A(1.1, 0, 0),
+			})
+		end,
+	},
 	Fall = { -- down with the blade first
 		seconds = 0.12,
 		held = true,
@@ -872,7 +961,8 @@ Body.Acts = ACTS
 local acting: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
 -- `way`: where it goes, in the world. One body does one thing: a swing or a dash ends it.
 function Body.act(character: Model, name: string, way: Vector3?)
-	local act = ACTS[name]
+	local shielded = name == "Block" and Gear.shield(character) ~= nil
+	local act = if shielded then ACTS.ShieldBlock else ACTS[name]
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not act or not root or (running[character] and running[character].Connected) then
 		return
@@ -912,6 +1002,9 @@ function Body.act(character: Model, name: string, way: Vector3?)
 			then math.min(1, now / 0.08)
 			else math.clamp(math.min(share / slope, (1 - share) / slope), 0, 1)
 		local size = character:GetScale()
+		if shielded then
+			shield(character, part)
+		end
 		for joint, to in act.pose(share, axis) do
 			if joint == "Root" and not joints.Root then
 				-- the blocky body: its root joint is turned, so the turn is brought into its frame
@@ -1051,6 +1144,9 @@ function Body.move(character: Model, name: string, plain: boolean?)
 			return
 		end
 		local size = character:GetScale()
+		if pose.guard > 0 then
+			shield(character, pose.guard)
+		end
 		set("RightShoulder", CFrame.Angles(0, pose.rx, 0) * CFrame.Angles(pose.right, 0, 0.12))
 		set("LeftShoulder", CFrame.Angles(0, pose.lx, 0) * CFrame.Angles(pose.left, 0, -0.12))
 		set("RightElbow", CFrame.Angles(0.15 + pose.re, 0, 0))

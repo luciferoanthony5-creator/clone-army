@@ -575,7 +575,7 @@ function Battle.show(on: boolean, alive: boolean)
 	health.frame.Visible = alive
 end
 
--- `touch`: round the thumb's Hit button; otherwise a row at the bottom with its keys.
+-- `touch`: round the jump button; otherwise a row at the bottom with its keys.
 function Battle.start(gui: Instance, touch: boolean)
 	holder = new("Frame", gui, {
 		Name = "Battle",
@@ -605,21 +605,21 @@ function Battle.start(gui: Instance, touch: boolean)
 	end
 	Theme.onScreen(function(scale, compact)
 		if touch then
-			-- the jump button is in the corner, the Hit button to its left (see Hud)
+			-- the jump button is in the corner; the plain hit is a tap anywhere (see Fighter)
 			holder.Size = UDim2.fromScale(1, 1)
 			holder.Position = UDim2.fromScale(0.5, 1)
 			if compact then
-				place("one", 62, 200, 16)
-				place("two", 62, 190, 90)
-				place("dash", 62, 274, 16)
-				place("block", 62, 264, 90)
+				place("one", 62, 112, 16)
+				place("two", 62, 108, 90)
+				place("dash", 62, 186, 16)
+				place("block", 62, 182, 90)
 				place("ult", 80, 16, 108)
 				bar(236, 24, UDim.new(1, -16), 198)
 			else
-				place("one", 86, 312, 92)
-				place("two", 86, 292, 194)
-				place("dash", 86, 412, 92)
-				place("block", 86, 392, 194)
+				place("one", 86, 196, 92)
+				place("two", 86, 190, 194)
+				place("dash", 86, 296, 92)
+				place("block", 86, 290, 194)
 				place("ult", 112, 60, 216)
 				bar(318, 28, UDim.new(1, -60), 338)
 			end

@@ -20,7 +20,6 @@ local TestMenu = require(script.Parent.TestMenu)
 local Theme = require(script.Parent.Theme)
 
 local Hud = {}
-Hud.onAttack = function(_down: boolean) end
 Hud.onOrder = function(_order: string) end
 
 local Color = Theme.Color
@@ -45,6 +44,7 @@ local pressArmy, pressJob: any -- "Press here!" signs for making a strong worker
 local steps: { any } = {}
 local orders: { [string]: any } = {}
 local shown = 0
+local foughtUntil = 0 -- in a fight the goal steps aside, and the messages move up into its place
 local armyWindow: Theme.Window
 local soundWindow: Theme.Window
 local showVolume: { [string]: (number) -> () } = {}
@@ -590,6 +590,20 @@ function Hud.say(value: string, color: Color3?, seconds: number?)
 	end)
 end
 
+function Hud.fight()
+	local hidden = os.clock() < foughtUntil
+	foughtUntil = os.clock() + 4
+	if not hidden then
+		showGoal()
+		task.spawn(function()
+			while os.clock() <= foughtUntil do
+				task.wait(0.25)
+			end
+			showGoal()
+		end)
+	end
+end
+
 function Hud.banner(title: string, line: string, color: Color3)
 	local holder = new("Frame", gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -823,34 +837,6 @@ local function makeScreen(touch: boolean)
 			})
 		end
 	end
-	local hit: any = nil
-	if touch then
-		hit = new("TextButton", gui, {
-			Name = "Hit",
-			Text = "",
-			AnchorPoint = Vector2.new(1, 1),
-			BackgroundTransparency = 1,
-		})
-		local red = Theme.plate(
-			hit,
-			{ Color3.fromRGB(255, 112, 104), Color3.fromRGB(222, 32, 52) },
-			999,
-			{
-				Size = UDim2.fromScale(1, 1),
-			}
-		)
-		Theme.icon(red.face, "brawler", 10).Size = UDim2.fromScale(0.56, 0.56)
-		hit.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch then
-				Hud.onAttack(true)
-			end
-		end)
-		hit.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch then
-				Hud.onAttack(false)
-			end
-		end)
-	end
 
 	carryBar = Theme.plate(gui, Theme.Pair.Gold, 999, {
 		Name = "Carry",
@@ -932,14 +918,8 @@ local function makeScreen(touch: boolean)
 			bottom.Position = UDim2.new(0, 16, 1, -22)
 		end
 		carryBar.Position = if touch
-			then UDim2.new(0.5, if compact then -20 else 0, 1, -12) -- clear of the hit button
+			then UDim2.new(0.5, if compact then -20 else 0, 1, -12) -- clear of the attack buttons
 			else UDim2.new(0.5, 0, 1, -16) -- the health bar is over it
-		if hit then
-			hit.Size = if compact then UDim2.fromOffset(76, 76) else UDim2.fromOffset(100, 100)
-			hit.Position = if compact
-				then UDim2.new(1, -112, 1, -20)
-				else UDim2.new(1, -196, 1, -100)
-		end
 	end)
 	-- everything at the left stacks up under the coins
 	local function placeRail()
@@ -960,7 +940,7 @@ local function makeScreen(touch: boolean)
 	-- an open window has the screen to itself; coins and the window buttons stay
 	local covered = false
 	showGoal = function() -- no words, no card: the player is on their own now
-		card.Visible = not covered and goal.Text ~= ""
+		card.Visible = not covered and goal.Text ~= "" and os.clock() > foughtUntil
 	end
 	Theme.onWindow = function(on)
 		covered = on
@@ -968,9 +948,6 @@ local function makeScreen(touch: boolean)
 		bottom.Visible, rail.Visible = not on, not on
 		top.Position = if on then UDim2.new(0.5, 0, 1, -64) else UDim2.new(0.5, 0, 0, edge)
 		Battle.show(not on and not (state and state.carrying), not on)
-		if hit then
-			hit.Visible = not on
-		end
 	end
 end
 

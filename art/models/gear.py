@@ -75,6 +75,67 @@ def shield_iron_wood(g):
     g.crystal((0, 0, -0.44), (0, 0, -0.95), 0.16, "steel_l", 4, 0.1)
 
 
+# -- the long weapons of the player classes (server/Dress.luau); the player stays their own avatar ------------
+
+def long_sword(g, L=6.2):
+    """A slim curved blade, about as long as its owner is tall. Held at the origin, the edge to +X."""
+    bend = lambda y: 0.016 * y * y
+    n = 12
+    ys = [0.62 + (L - 0.62) * i / n for i in range(n + 1)]
+    spine = [(bend(y) - 0.13, y) for y in ys[:-1]] + [(bend(L) + 0.06, L)]
+    edge = [(bend(y) + 0.13 * (1 if i < n - 1 else 0.7), y) for i, y in enumerate(ys[:-1])]
+    g.prism((0, 0, 0), spine + edge[::-1], 0.09, "steel_l", bevel=0.015)
+    g.prism((0, 0, 0), [(x + 0.065, y) for x, y in edge] + [(x - 0.01, y) for x, y in edge[::-1]], 0.06, "white")
+    g.cyl((0, 0.56, 0), 0.32, 0.1, "gold", segs=16)
+    g.box((0, 0.7, 0), (0.3, 0.22, 0.16), "gold", bevel=0.03)
+    g.cyl((0, -0.12, 0), 0.125, 1.3, "black", segs=10)
+    for i in range(6):
+        g.box((0, -0.6 + i * 0.2, 0), (0.2, 0.09, 0.27), "cream", (0, 0, 45 if i % 2 else -45), 0.01)
+    g.cyl((0, -0.8, 0), 0.155, 0.13, "gold", segs=10)
+
+
+def long_bow(g, H=3.1):
+    """Held at its middle: the string side faces +X, the arrow flies toward -X."""
+    for s in (-1, 1):
+        g.path([(0, s * 0.1, 0), (-0.16, s * 0.9, 0), (0.06, s * 1.9, 0), (0.5, s * (H - 0.35), 0), (0.66, s * H, 0), (0.52, s * (H + 0.32), 0)], [0.13, 0.17, 0.15, 0.11, 0.09, 0.03], "leather_d", 8)
+        for x, y, r in ((-0.1, 0.5, 0.2), (-0.1, 1.15, 0.2), (0.5, H - 0.35, 0.15)):
+            g.cyl((x, s * y, 0), r, 0.14, "gold", segs=8)
+        g.path([(0.62, s * (H - 0.06), 0), (0.66, 0, 0)], 0.026, "white", 4)
+    g.cyl((-0.03, 0, 0), 0.17, 0.8, "black", segs=10)
+
+
+def war_hammer(g):
+    """Held at the origin, the head up at +Y and its faces to both sides."""
+    g.cyl((0, 1.3, 0), 0.12, 6.2, "leather_d", segs=10)
+    for y in (-0.5, 0.5):
+        g.cyl((0, y, 0), 0.16, 0.14, "gold_d", segs=10)
+    g.cyl((0, 4.3, 0), 0.5, 1.5, "iron", (0, 0, 90), 8)
+    for s in (-1, 1):
+        g.cyl((s * 0.84, 4.3, 0), 0.62, 0.3, "gold_d", (0, 0, 90), 8)
+        g.cyl((s * 1.02, 4.3, 0), 0.5, 0.1, "steel", (0, 0, 90), 8)
+    g.crystal((0, 4.7, 0), (0, 5.4, 0), 0.16, "steel_l", 6, 0.3)
+    g.cyl((0, -1.8, 0), 0.2, 0.24, "gold_d", segs=8)
+
+
+def tower_shield(g):
+    """The Tank's. Its middle at the origin, the front to -Z."""
+    o = mirror([(0, 2.0), (0.8, 1.8), (1.15, 1.25), (1.15, -1.1), (0.7, -1.8), (0, -2.1)])
+    k = lambda q: [(x * q, y * q) for x, y in o]
+    g.prism((0, 0, 0), o, 0.22, "gold_d", bevel=0.05)
+    g.prism((0, 0, -0.1), k(0.9), 0.14, "iron", bevel=0.03)
+    g.prism((0, 0, -0.17), k(0.66), 0.08, "steel", bevel=0.02)
+    g.prism((0, 0.1, -0.23), mirror([(0, 1.1), (0.14, 0.16), (0.6, 0.0), (0.14, -0.16), (0, -1.15)]), 0.1, "gold", bevel=0.01)
+
+
+def knight_shield(g):
+    """The Swordsman's, seen only in a block. Its middle at the origin, the front to -Z."""
+    o = mirror([(0, 1.5), (0.66, 1.42), (1.2, 1.5), (1.2, 0.15), (0.94, -0.7), (0.48, -1.3), (0, -1.65)])
+    k = lambda q: [(x * q, y * q) for x, y in o]
+    g.prism((0, 0, 0), o, 0.2, "gold", bevel=0.05)
+    g.prism((0, 0, -0.1), k(0.88), 0.13, "navy", bevel=0.03)
+    g.prism((0, 0.05, -0.18), mirror([(0, 0.95), (0.13, 0.16), (0.72, 0.03), (0.13, -0.1), (0, -1.1)]), 0.08, "gold", bevel=0.01)
+
+
 def storm_claw(g):
     g.path([(0, -3.0, 0), (0.06, -1, 0), (-0.05, 1.0, 0), (0, 2.2, 0)], [0.12, 0.15, 0.15, 0.18], "navy", 8)
     for y in (-2.6, -0.4, 0.4, 1.9):

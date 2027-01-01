@@ -7,7 +7,7 @@ local rgb = Color3.fromRGB
 local Powers = {}
 
 -- The five player classes. When a player gets them is in Journey.luau.
--- body: the model it wears (art/models/modern.py). attack: the plain hit (range in studs).
+-- What each carries is in Gear.luau. attack: the plain hit (range in studs).
 -- far: it shoots, so it has no row of linked hits. armour: the share of all damage it takes.
 Powers.Styles = {
 	Sword = {
@@ -15,7 +15,6 @@ Powers.Styles = {
 		name = "Swordsman",
 		line = "Fast linked cuts",
 		icon = "slash",
-		body = "knight",
 		hot = rgb(255, 214, 236),
 		glow = rgb(255, 110, 180),
 		attack = { mult = 1, range = 11, cooldown = 0.42 },
@@ -26,7 +25,6 @@ Powers.Styles = {
 		name = "Archer",
 		line = "Quick arrows from far away",
 		icon = "archer",
-		body = "forest_hood",
 		far = true,
 		hot = rgb(236, 255, 190),
 		glow = rgb(70, 190, 90),
@@ -38,7 +36,7 @@ Powers.Styles = {
 		name = "Giant",
 		line = "Slow. Hits make you grow!",
 		icon = "fist",
-		body = "mountain_man",
+		tall = 1.25, -- already before it grows
 		hot = rgb(255, 226, 120),
 		glow = rgb(255, 146, 50),
 		attack = { mult = 1.9, range = 13, cooldown = 0.7 },
@@ -49,7 +47,6 @@ Powers.Styles = {
 		name = "Tank",
 		line = "Takes a third less damage",
 		icon = "tank",
-		body = "steel_guard",
 		armour = 0.67,
 		hot = rgb(255, 240, 170),
 		glow = rgb(96, 140, 190),
@@ -61,7 +58,6 @@ Powers.Styles = {
 		name = "Wizard",
 		line = "Strong magic on many at once",
 		icon = "star",
-		body = "crystal_sage",
 		far = true,
 		hot = rgb(226, 246, 255),
 		glow = rgb(150, 110, 255),

@@ -74,13 +74,15 @@ class Geo:
 
         class Frame:
             def __enter__(s):
-                geo.stack.append(geo.stack[-1] @ m)
+                geo.stack.append(geo.stack[-1] @ s.m)
                 geo.held += held
 
             def __exit__(s, *_):
                 geo.stack.pop()
                 geo.held -= held
-        return Frame()
+        f = Frame()
+        f.m = m
+        return f
 
     def _bm(self, bm, color, pos=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, jitter=0.03):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)

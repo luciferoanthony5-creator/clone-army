@@ -5,6 +5,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Gear = require(game:GetService("ReplicatedStorage").Shared.Gear)
 local Powers = require(game:GetService("ReplicatedStorage").Shared.Powers)
 local Theme = require(script.Parent.Theme)
 
@@ -131,13 +132,13 @@ function Streak.knockout(with: string)
 	end
 end
 
--- The fighter glows with the row; a full finishing move makes the whole body glow.
+-- The weapon glows with the row; a full finishing move makes the whole body glow.
 local blade: Highlight? = nil
 local aura: ParticleEmitter? = nil
-local dressed: MeshPart? = nil
+local dressed: Model? = nil
 local function glow(now: number)
 	local character = Players.LocalPlayer.Character
-	local gear = character and character:FindFirstChild("Outfit") :: MeshPart?
+	local gear = Gear.of(character)
 	if gear ~= dressed then
 		if blade then
 			blade:Destroy()

@@ -1566,17 +1566,17 @@
 	"knight": {
 		"scale": 1,
 		"size": [
-			4.152,
+			4.479,
 			5.922,
 			3.214
 		],
 		"middle": [
-			-0.013,
+			-0.176,
 			2.961,
 			-0.574
 		],
-		"id": "121711401370449",
-		"print": "a2431bad24c0678018914a24c58b0bbb5f516b9b"
+		"id": "122541194946160",
+		"print": "2162a1aa59d1a39049aeff8a7c4224e6eb6dee5b"
 	},
 	"mountain_man": {
 		"scale": 1.36,
@@ -1626,17 +1626,17 @@
 	"steel_guard": {
 		"scale": 1.04,
 		"size": [
-			4.315,
+			4.871,
 			5.462,
-			2.939
+			2.859
 		],
 		"middle": [
-			-0.084,
+			-0.362,
 			2.731,
-			-0.474
+			-0.514
 		],
-		"id": "106159722806045",
-		"print": "f0895abc4022f3b50f11db3b6ea0d277d35d56ba"
+		"id": "105180606396109",
+		"print": "e0cf85c124ca9a57a6ec8ef3d6fd659505384fdf"
 	},
 	"knight_Worker": {
 		"scale": 1,
@@ -1652,5 +1652,85 @@
 		],
 		"id": "126395074638155",
 		"print": "f6ec1e6b7ebf92013a2ece4318d2dc9e8ef612f1"
+	},
+	"long_sword": {
+		"triangles": 451,
+		"size": [
+			1.002,
+			7.065,
+			0.624
+		],
+		"middle": [
+			0.181,
+			2.667,
+			0
+		],
+		"map": true,
+		"id": "135868637476055",
+		"print": "32b1d5848f54d6f7a4b151733b712a347af241f8"
+	},
+	"war_hammer": {
+		"triangles": 490,
+		"size": [
+			2.14,
+			7.32,
+			1.24
+		],
+		"middle": [
+			0,
+			1.74,
+			0
+		],
+		"map": true,
+		"id": "136460247256927",
+		"print": "862a2a0622cf7a05f87313bb8956eb5a9d78c82f"
+	},
+	"long_bow": {
+		"triangles": 612,
+		"size": [
+			1.06,
+			6.862,
+			0.4
+		],
+		"middle": [
+			0.213,
+			0,
+			0
+		],
+		"map": true,
+		"id": "117289140578831",
+		"print": "9b5ebc8e5e0bfe72b4cb409c217bfd571f39036e"
+	},
+	"knight_shield": {
+		"triangles": 100,
+		"size": [
+			2.4,
+			3.15,
+			0.32
+		],
+		"middle": [
+			0,
+			-0.075,
+			-0.06
+		],
+		"map": true,
+		"id": "128901280416929",
+		"print": "b4ccdf9b815fda544fa559c5d6e3e773bb83f9df"
+	},
+	"tower_shield": {
+		"triangles": 114,
+		"size": [
+			2.3,
+			4.1,
+			0.39
+		],
+		"middle": [
+			0,
+			-0.05,
+			-0.085
+		],
+		"map": true,
+		"id": "71382503256430",
+		"print": "32e5a17aea6ed0d8be3e3f224482051c02ef122d"
 	}
 }

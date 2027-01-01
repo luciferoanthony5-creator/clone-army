@@ -134,6 +134,16 @@ class Avatar:
         o.vertex_groups.new(name=bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
         return self.wear(o)
 
+    def hinge(self, name, parent, at):
+        """A joint of its own for a held thing, so the game can turn it without the arm. Before reshape."""
+        bpy.context.view_layer.objects.active = self.arm
+        bpy.ops.object.mode_set(mode="EDIT")
+        b = self.arm.data.edit_bones.new(name)
+        b.head, b.tail = C.to_3x3() @ Vector(at), C.to_3x3() @ (Vector(at) + Vector((0, 0.3, 0)))
+        b.parent, b.use_connect = self.arm.data.edit_bones[parent], False
+        bpy.ops.object.mode_set(mode="OBJECT")
+        return name
+
     def split(self, o, second, weight):
         """Lets part of a hard piece follow a second joint; weight(point) is that joint's share."""
         first = o.vertex_groups[0]
@@ -273,6 +283,15 @@ def grip(g, s=1, k=0.56):
     return g.at((s * 1.325, 2.70, -0.01), (-90, 0, 0), k)
 
 
+STRAP = (-1.134, 3.228, 0.04)  # where a player's shield sits on the left forearm
+
+
+def on_strap(g, k):
+    """The frame of that shield, facing out and forward. Wear.luau turns it in front of the body for a block
+    and knows this angle, so every class with a shield is drawn in it, on the joint LeftShield."""
+    return g.at(tuple(Vector(STRAP) + 0.24 * Vector((-math.cos(math.radians(TILT)), math.sin(math.radians(TILT)), 0))), (0, 0, -TILT)), g.at((0, 0.05, -0.06), (0, 52, 0), k)
+
+
 def plate(g, s, color, trim, w=0.36, tiers=2):
     """Round shoulder armour in layers."""
     with shoulder(g, s, 0.02, 0.05):
@@ -378,14 +397,15 @@ def knight(bare=False):
     if bare:
         return a
     g = Geo(8)
-    with shoulder(g, -1, 0.80, 0.2):  # strapped to the forearm, facing out and forward
-        with g.at((0, 0.05, -0.06), (0, 52, 0), 0.72):
+    arm_, face = on_strap(g, 1.08)
+    with arm_:
+        with face:
             g.prism((0, 0, 0), heater(0.98, 1.2), 0.18, "gold", bevel=0.05)
             g.prism((0, 0, -0.09), grow(heater(0.98, 1.2), 0.86), 0.12, "blue", bevel=0.03)
             g.box((0, 0.02, -0.17), (0.2, 2.02, 0.08), "white", bevel=0.02)
             g.box((0, 0.42, -0.17), (1.62, 0.2, 0.08), "white", bevel=0.02)
             g.cyl((0, 0.42, -0.22), 0.27, 0.16, "gold", (90, 0, 0), 16)
-    a.rigid("LeftLowerArm", g, (-1.134, 3.228, 0.04))
+    a.rigid(a.hinge("LeftShield", "LeftLowerArm", STRAP), g, STRAP)
     return a
 
 
@@ -588,8 +608,10 @@ def steel_guard():
         a.rigid(side + "LowerLeg", g)
     a.boots("steel_d", "ink")
     weapon(a, m, 0.6)
-    g = collect([q for q in shapes(m, "LArm") if shield(q[0])], lambda p: p - Vector((-1.35, 2.55, -0.95)))
-    carry(a, g, -1, "LeftLowerArm", (-1.05, 3.36, 0.04), (0.1, -0.1, -0.98), (0, 10, 0), 0.62)
+    arm_, face = (f.m for f in on_strap(Geo(1), 0.84))
+    place = arm_ @ face
+    g = collect([q for q in shapes(m, "LArm") if shield(q[0])], lambda p: place @ (p - Vector((-1.35, 2.55, -0.95))))
+    a.rigid(a.hinge("LeftShield", "LeftLowerArm", STRAP), g, STRAP)
     return a
 
 

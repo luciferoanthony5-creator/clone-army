@@ -41,9 +41,6 @@ local function address(id: any): string
 	return if type(id) == "number" then "rbxassetid://" .. id else id
 end
 
--- Which option of each sound plays. Only the sound board changes it.
-Sounds.choice = {} :: { [string]: number }
-
 -- Ends a cut sound softly instead of with a click.
 local function fade(sound: Sound, after: number, still: () -> boolean)
 	task.delay(math.max(after - 0.15, 0.05), function()
@@ -57,7 +54,7 @@ end
 -- `pitch` 1 is the usual one.
 function Sounds.play(name: string, at: Vector3?, gap: number?, pitch: number?)
 	local row = SoundList.byName[name]
-	local layers = row and row.options[Sounds.choice[name] or 1]
+	local layers = row and row.options[1]
 	local now = os.clock()
 	if not layers or now - (lastAt[name] or 0) < (gap or 0.04) then
 		return
@@ -121,26 +118,13 @@ end
 local songs: { [string]: Sound } = {}
 local current = ""
 
--- While the sound board is open it says what plays: a song, or "Quiet".
-Sounds.hold = nil :: string?
-
--- The songs of a place change: the next call of Sounds.music starts them.
-function Sounds.changeSong(name: string)
-	if songs[name] then
-		songs[name]:Destroy()
-		songs[name] = nil
-	end
-	current = ""
-end
-
 function Sounds.music(name: string)
-	name = Sounds.hold or name
 	if name == current then
 		return
 	end
 	current = name
 	for _, row in SoundList.Music do
-		local key, list = row.name, row.options[Sounds.choice[row.name] or 1]
+		local key, list = row.name, row.options[1]
 		if not songs[key] then
 			local song = Instance.new("Sound")
 			song.Name = "Music" .. key
@@ -149,9 +133,6 @@ function Sounds.music(name: string)
 			song.Parent = SoundService
 			local turn = 0
 			local function nextSong()
-				if songs[key] and songs[key] ~= song then
-					return -- another song took its place
-				end
 				turn = turn % #list + 1
 				song.SoundId = "rbxassetid://" .. list[turn]
 				song.Looped = #list == 1

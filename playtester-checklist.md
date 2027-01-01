@@ -30,7 +30,9 @@ We have not tested on a phone, so this one matters most.
 - [ ] Steer a boat.
 - [ ] Does the game get slower, or the phone hot, after ten minutes? Which phone is it?
 
-- [ ] (New) Hold the sword button for a heavy hit, hold the shield to block, tap jump twice. Do the thumbs reach it?
+- [ ] (New) Tap anywhere to attack, rest a finger for a heavy hit. Does it ever hit
+  when you only wanted to turn the camera? Does a tap ever do nothing?
+- [ ] (New) Hold the shield to block, tap jump twice. Do the thumbs reach it?
 - [ ] (New) Does the phone buzz on hits? Is that nice or annoying?
 
 ## 3. Your army (alone, about 10 minutes)

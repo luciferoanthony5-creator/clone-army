@@ -18,7 +18,7 @@ TREES = {n.lower().replace(" ", "_"): fn for n, (fn, _) in nature.TREES.items()}
 TREES["palm"] = lambda g: camps.palm(g, 10.0)
 RADIUS = {"raider_tents": 23, "log_fort": 26, "rock_towers": 28, "troll_tents": 30, "volcano_throne": 35, "jungle_ruin": 35, "frozen_bowl": 35}
 SIGNS = {"sign_" + n.lower().replace(" ", "_"): n for n in camps.THEMES}
-GEAR = ("hunter_bow", "bone_bow", "shield_knight", "shield_moss", "shield_iron_wood", "storm_claw", "raw_crystal", "horned_skull", "ember_root")
+GEAR = ("hunter_bow", "bone_bow", "shield_knight", "shield_moss", "shield_iron_wood", "storm_claw", "raw_crystal", "horned_skull", "ember_root", "long_sword", "long_bow", "war_hammer", "tower_shield", "knight_shield")
 GROUPS = {"gear": list(GEAR), "trees": list(TREES), "camps": list(RADIUS)[:4], "bosses": list(RADIUS)[4:], "eggs": ["egg_stripes", "egg_lava", "egg_star"], "shops": ["market_stall", "egg_house"], "signs": list(SIGNS)}
 
 

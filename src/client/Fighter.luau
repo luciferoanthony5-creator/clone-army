@@ -3,6 +3,8 @@
 -- screen shows an attack at once and tells the server, which decides what it hits (server/Fight).
 --   tap: the next hit of the row. The fourth: walking forward a stab, back an uppercut, else a spin.
 --   hold: gathers a heavy hit that throws up. In the air: hits that keep both up, or a slam.
+--   on a touch screen: tap anywhere, hold anywhere.
+--   a dash goes where the player walks: A or D and the dash key is a dash to the side.
 --   out of a dash or a run: a hit of its own. C: block; just in time it turns the blow away.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -23,6 +25,7 @@ local Hud = require(script.Parent.Hud)
 local Leaps = require(script.Parent.Leaps)
 local Show = require(script.Parent.Show)
 local Sounds = require(script.Parent.Sounds)
+local Theme = require(script.Parent.Theme)
 local Tips = require(script.Parent.Tips)
 local Units = require(script.Parent.Units)
 
@@ -337,7 +340,8 @@ local function swing(asked: string?): boolean
 		if up > 1 then -- both stay up; each hit lifts them a little higher
 			Leaps.float(
 				root,
-				if kind == "spike" then 12 else Powers.Air.lift,
+				-- up to the height of the enemy, so the two are face to face
+				if kind == "spike" then 12 else Powers.Air.lift + math.clamp((up - high) * 2, 0, 30),
 				attack.cooldown + 0.12
 			)
 			if far > 5 and far < 20 then
@@ -662,11 +666,104 @@ function Fighter.key(input: InputObject): boolean
 	return true
 end
 
+-- Touch ---------------------------------------------------------------------------------------------
+
+-- The whole screen is the attack button. A short tap hits, a finger that rests gathers a heavy hit, one
+-- that moves turns the camera, as always. On the stick at the left only taps count, because a thumb
+-- rests there to walk.
+local TAP = 0.28 -- the longest it takes, in seconds
+type Finger = {
+	at: Vector3,
+	began: number,
+	stick: boolean,
+	moved: number,
+	rests: boolean,
+}
+local fingers: { [InputObject]: Finger } = {}
+
+-- What lies under a finger: a button of ours, the walking stick, or only the world.
+local function under(at: Vector3): (boolean, boolean)
+	local button, stick = false, false
+	local screens = player:FindFirstChildOfClass("PlayerGui")
+	for _, each in if screens then screens:GetGuiObjectsAtPosition(at.X, at.Y) else {} do
+		if each:IsA("GuiButton") then
+			button = true
+		elseif each:FindFirstAncestor("TouchGui") and string.find(each.Name, "Thumbstick") then
+			stick = true
+		end
+	end
+	return button, stick
+end
+
+local function short(): number
+	local size = workspace.CurrentCamera.ViewportSize
+	return math.min(size.X, size.Y)
+end
+
+local function touched(input: InputObject, processed: boolean)
+	local button, stick = under(input.Position)
+	if button or (processed and not stick) or Theme.anyOpen() then
+		return
+	end
+	fingers[input] = {
+		at = input.Position,
+		began = os.clock(),
+		stick = stick,
+		moved = 0,
+		rests = false,
+	}
+end
+
+local function slid(input: InputObject)
+	local finger = fingers[input]
+	if finger then
+		finger.moved = math.max(finger.moved, (input.Position - finger.at).Magnitude)
+	end
+end
+
+local function lifted(input: InputObject)
+	local finger = fingers[input]
+	fingers[input] = nil
+	if not finger then
+		return
+	end
+	if finger.rests then
+		Fighter.attack(false)
+	elseif os.clock() - finger.began < TAP and finger.moved < short() * 0.05 then
+		Fighter.attack(true)
+		Fighter.attack(false)
+	end
+end
+
+local function rest()
+	for _, finger in fingers do
+		if
+			not finger.rests
+			and not finger.stick
+			and not held
+			and finger.moved < short() * 0.05
+			and os.clock() - finger.began > TAP
+		then
+			finger.rests = true
+			held, heldAt = true, finger.began
+		end
+	end
+end
+
+local function letGo()
+	table.clear(fingers)
+	held = false
+	endGather()
+	Fighter.block(false)
+end
+
 -- Every frame ----------------------------------------------------------------------------------------
 
 local glow: Highlight? = nil -- round whoever the next hit will reach
 local crowdAt = 0
+local taught = false
 local function step()
+	rest()
 	hold()
 	watchBlocks()
 	local root, now = rootPart(), os.clock()
@@ -687,6 +784,12 @@ local function step()
 			and not Fighter.carrying
 		then foeNear(root, if locked then 70 else Powers.Styles[Fighter.style].attack.range + 9)
 		else nil
+	if foe and not taught and UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		taught = true
+		if swungAt == 0 then
+			Hud.say("Tap anywhere to attack!", Color3.fromRGB(150, 240, 255), 5)
+		end
+	end
 	local model = foe and foe.model
 	if model and model.Parent and not foe.beast then
 		local line = glow or Instance.new("Highlight")
@@ -709,7 +812,6 @@ local function step()
 end
 
 function Fighter.start()
-	Hud.onAttack = Fighter.attack
 	Battle.onPress = Fighter.press
 	Battle.onLift = function(slot)
 		if slot == "block" then
@@ -729,19 +831,14 @@ function Fighter.start()
 			Fighter.block(false)
 		end
 	end)
-	UserInputService.WindowFocusReleased:Connect(function()
-		held = false
-		endGather()
-		Fighter.block(false)
-	end)
+	UserInputService.TouchStarted:Connect(touched)
+	UserInputService.TouchMoved:Connect(slid)
+	UserInputService.TouchEnded:Connect(lifted)
+	UserInputService.WindowFocusReleased:Connect(letGo)
 	RunService:BindToRenderStep("CloneArmyFight", Enum.RenderPriority.Input.Value + 1, step)
 end
 
 -- The menu of Roblox lies over the game: nothing stays held.
-GuiService.MenuOpened:Connect(function()
-	held = false
-	endGather()
-	Fighter.block(false)
-end)
+GuiService.MenuOpened:Connect(letGo)
 
 return Fighter

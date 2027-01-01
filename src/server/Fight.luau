@@ -1071,7 +1071,8 @@ function Fight.step(player: Player, profile: Rules.Profile, fight: State, dt: nu
 	local human = character and character:FindFirstChildOfClass("Humanoid")
 	local size = if Camps.carriedBy(player)
 		then fight.size -- the cage on the back must not change size on the way
-		else 1 + math.round(fight.grow * 6) / 6 * Powers.Grow.size
+		else (Powers.Styles[profile.style].tall or 1)
+			* (1 + math.round(fight.grow * 6) / 6 * Powers.Grow.size)
 	if character and human and human.Health > 0 and math.abs(size - fight.size) > 0.01 then
 		fight.size = size
 		character:ScaleTo(size)

@@ -12,7 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
-local Outfit = require(ReplicatedStorage.Shared.Outfit)
+local Gear = require(ReplicatedStorage.Shared.Gear)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Body = require(script.Parent.Body)
 local Impact = require(script.Parent.Impact)
@@ -183,6 +183,7 @@ local function shine(who: Model, seconds: number)
 	line.FillTransparency = 1
 	line.OutlineColor = WHITE
 	line.DepthMode = Enum.HighlightDepthMode.Occluded
+	line.Adornee = who
 	line.Parent = who
 	task.delay(seconds, line.Destroy, line)
 end
@@ -448,10 +449,14 @@ end
 
 -- A frozen copy of the hero, all in one colour of light: only the body, so it costs little.
 local function ghost(character: Model, color: Color3, seconds: number)
-	for _, each in character:GetChildren() do
-		if each:IsA("BasePart") and each.Transparency < 1 then -- the avatar under a class body is unseen
+	local parts = character:GetChildren()
+	local gear = Gear.of(character)
+	if gear then
+		table.move(gear:GetChildren(), 1, #gear:GetChildren(), #parts + 1, parts)
+	end
+	for _, each in parts do
+		if each:IsA("BasePart") and each.Transparency < 1 then -- a shield is unseen until a block
 			local copy = each:Clone()
-			CollectionService:RemoveTag(copy, Outfit.Tag)
 			for _, inside in copy:GetChildren() do
 				if not inside:IsA("DataModelMesh") and not inside:IsA("Bone") then
 					inside:Destroy()

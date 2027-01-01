@@ -5,9 +5,9 @@ while the guards chase you. A Roblox game, separate from the scrap rocket game i
 
 | Folder | What is in it |
 | --- | --- |
-| `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Journey` (what unlocks when, in one list), `Powers` (classes, moves, finishing moves), `Outfit` (how a class body hangs on a player), `Layout` (the map, written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
-| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (hits and moves), `Dress` (puts a class body on a player), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (colours, surfaces and light of the parts of the map), `Sculpt` (puts the models of camps, plants and shops on it),  `Data` (saves), `Tests` |
-| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves), `Fighter` (keys, aim and which hit comes out), `Leaps` (jumps, flips, landings), `Eye` (camera), `Impact` (what flies when a blow lands), `Numbers`, `Bars` (health bars of others), `Streak` (hit counter), `Tips`, `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (classes), `PathWindow` (the journey), `Wear` (moves the class bodies of players), `TestMenu`, `Hud`, `Sounds`, `SoundBoard` |
+| `src/shared` | `Config` (every number), `SoundList` (every sound and song, with other choices), `Journey` (what unlocks when, in one list), `Powers` (classes, moves, finishing moves), `Gear` (what each class carries and how it lies in the hand), `Layout` (the map, written by `scripts/layout.py`), `Rules` (prices, slots, goals), `Paths` (the way the floor arrow shows), `Ground` (how high the ground is), `Wire` (network) |
+| `src/server` | `init` (the game), `Army` (moves all units), `Camps` (guards and pods), `Beasts` (the bosses' big moves), `Fight` (hits and moves), `Dress` (puts the weapon of the class on the avatar), `Boats` (docks and boats; `src/client/Boat` steers them), `Tester` (test commands), `Valley` (homes, town, camps, bridges, signs, scenery), `Land` (the shape of the ground), `Look` (colours, surfaces and light of the parts of the map), `Sculpt` (puts the models of camps, plants and shops on it),  `Data` (saves), `Tests` |
+| `src/client` | `init` (input, arrow, effects), `Units` (draws the clones), `Beasts` (the bosses and their big moves), `Show` (moves and finishing films), `Body` (how the player's body moves), `Fighter` (keys, aim and which hit comes out), `Leaps` (jumps, flips, landings), `Eye` (camera), `Impact` (what flies when a blow lands), `Numbers`, `Bars` (health bars of others), `Streak` (hit counter), `Tips`, `Vfx`, `Theme` (the look), `Battle` (attack buttons), `PowerWindows` (classes), `PathWindow` (the journey), `Guard` (holds the shield before the body in a block), `TestMenu`, `Hud`, `Sounds`, `Guide` (the arrows on the ground) |
 | `art/models` | Blender scripts for the characters, bosses, camps, plants, shops and gear, in the game's look ("Look" in `GAME_DESIGN.md`); `kit.py` has the colours and shapes to start from |
 | `art` | The home models, the sword, fists and hat, the store pictures and the UI mockups (`ui/shots.js`). `beasts.py`, `picks.py`, `sheets.py`, `styles.py` and `maps.py` drew earlier ideas and are not the look to follow |
 | `scripts` | Studio tools |
@@ -38,6 +38,8 @@ Studio that has it open.
                                                 a save that loads as slowly as in the live game: the guards must still show. Never send
                                                 "Ready" by hand in this test, it hides the fault. Set SlowSave to nil afterwards
     node scripts/check.mjs                      format and lint
+    node scripts/steps.js "bot scripts/looks.luau"   measures whether every class shows right on the avatar, in Play mode (15 s); block.luau does the block
+    node scripts/looks.js [scene ...]           plays the fighting features with real keys, films them and lays the pictures on sheets
     python scripts/pace.py                      progression.xlsx: everything in the game and how long it takes to get (needs openpyxl)
     powershell scripts/publish.ps1              publish to live players (stop Play and save the place first)
 
@@ -45,8 +47,16 @@ Studio that has it open.
 place; `--rebuild-map` replaces the map and the terrain, including edits made in Studio;
 follow it with `--dress --docks --look --sculpt` in the same call.
 
-In a test version, **B** opens the sound board: four choices for every sound and song.
+The sound board is a tool inside Studio, not in the game: `node scripts/install-soundboard.js`, restart Studio, then Plugins >
+Sound board. It plays every sound with all its layers together, also as a fight mixes them.
 `art/gear.py` draws the sword, fist, hat and home stand designs into `options/`.
+
+## Before publishing: look at it
+
+Rule tests and the tour do not see a torn arm. After any change to models, poses, effects or the screen, run `looks.luau`
+and the scenes of `looks.js` it touches, and look at every sheet: does anything float, tear, point backward, cover the
+fight or break the look in `GAME_DESIGN.md`? Look at one class after a class change too, not only the one worn at the start.
+On 2026-12-31 torn bodies went live because every automatic check was green.
 
 ## Testing in the live game
 

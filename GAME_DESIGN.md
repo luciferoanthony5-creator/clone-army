@@ -45,22 +45,28 @@ ones are as before. Saves from before keep their strength.
 
 Earned on the path, never bought. A class changes the fight and the look. In code and saves they are `style`.
 
-| Class | Body | Fights | Moves | Finishing move |
+| Class | Carries | Fights | Moves | Finishing move |
 | --- | --- | --- | --- | --- |
-| Swordsman | Knight | linked cuts | Dash cut, Cut storm | Sky Cut |
-| Archer | Forest Hood | quick arrows from afar | Power shot (through a whole line), Arrow rain | Arrow Storm |
-| Giant | Mountain Man, larger | slow fists, grows with hits | Stomp, Big fist | Giant You |
-| Tank | Steel Guard | mace; takes a third less damage | Shield bash, Iron wall (4 s almost nothing gets through) | Shield Fall |
-| Wizard | Crystal Sage | stars from afar | Star drop, Magic ring | Star Fall |
+| Swordsman | long sword, shield in a block | linked cuts | Dash cut, Cut storm | Sky Cut |
+| Archer | long bow | quick arrows from afar | Power shot (through a whole line), Arrow rain | Arrow Storm |
+| Giant | nothing, but is larger | slow fists, grows with hits | Stomp, Big fist | Giant You |
+| Tank | long hammer, tall shield | slow blows; takes a third less damage | Shield bash, Iron wall (4 s almost nothing gets through) | Shield Fall |
+| Wizard | staff | stars from afar | Star drop, Magic ring | Star Fall |
 
-- No giant fists and no wizard hat any more (owner). The Wizard's staff still changes every 4 sword steps.
-- The avatar stays under the class body, unseen, and does all the moving; `client/Wear.luau` bends the class body the same
-  way. So a new animation or move needs nothing extra for the classes.
-- Plain clones wear the class of their kind: Brawler the Knight, Archer the Forest Hood, Tank the Steel Guard.
+- **Players are their own Roblox avatar** (owner, 2026-12-31, after turning down the class bodies and seven drawn styles).
+  A class shows in a long weapon and in its moves: `shared/Gear.luau` says what each carries, `server/Dress.luau` hangs it on.
+- No giant fists and no wizard hat (owner). The Giant fights with bare hands and is a quarter taller from the start. The
+  Wizard's staff still changes every 4 sword steps.
+- Big shields (owner): the Tank wears a tall one on the arm; the Swordsman's is only seen in a block. In a block
+  `client/Guard.luau` holds it upright before the body.
+- On a touch screen the whole screen is the attack button (owner, 2026-12-31): tap to hit, hold for a heavy hit. A drag
+  turns the camera. There is no sword button, and no swipe to dodge: a dash goes where the player walks, so A or D and dash is a
+  side dash (owner, 2026-12-31).
+- The way to the goal is a row of flat arrowheads on the ground that move like a conveyor belt (owner, 2026-12-31).
 
 ## Kept from the old folder's ideas
 
-- Clones are copies of the player. Since the classes (2026-12-31) that means the class bodies, not the avatar.
+- Clones are copies of the player: the same avatar, with a weapon for their kind.
 - A clone fights or works. Workers earn coins but are not there to protect you.
 - Raids are walked in the shared world, and the prize is carried home by hand.
 - Clones beaten in battle are back after 30 seconds (was ten; too quick for the owner, 2026-12-28).
@@ -217,8 +223,8 @@ army is clone badges, the test tools are a clipboard. Arcs are concentric (`Them
 ## Sound (2026-12-27)
 
 Every attack, move, finishing move, boss and action has its own sound; home, island and boss each have
-their own music. The sound board (B, or the Test window) has four pads for each: a tap plays it and the
-game uses it at once. The owner's picks are option 1, which is what plays now; gift sounds are still to be chosen. Lists:
+their own music. The sound board is a tool in Studio with four pads for each (see README): picks made
+there are notes for the next change, the game does not switch by itself. The owner's picks are option 1, which is what plays now; gift sounds are still to be chosen. Lists:
 `src/shared/SoundList.luau`, licensed libraries only.
 
 ## Home stands (waiting for the owner's choice)

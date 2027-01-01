@@ -4,8 +4,6 @@
 -- Units says where a body is and what its blow looks like; this turns the joints.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Outfit = require(ReplicatedStorage.Shared.Outfit)
-
 export type Joint = { bone: Bone, rest: CFrame, back: CFrame }
 export type Body = {
 	model: Model,
@@ -95,9 +93,6 @@ local STANCES: { [string]: Stance } = {
 	},
 }
 
--- Plain clones look like the player class that fights the way they do.
-local PLAIN = { Brawler = "knight", Archer = "forest_hood", Tank = "steel_guard" }
-
 -- Trolls and golems (art/models/brutes.py) hold their weapons in other ways.
 local function brute(like: Stance, changes: Turns): Stance
 	local own = table.clone(like)
@@ -108,12 +103,6 @@ local function brute(like: Stance, changes: Turns): Stance
 	return own
 end
 local OWN: { [string]: Stance } = {
-	knight = brute(STANCES.Tank, {
-		RArm = { 4, 0, 20 },
-		RFore = { 62, 0, 0 },
-		LArm = { 14, 0, -24 },
-		LFore = { 56, 0, 0 },
-	}),
 	troll = brute(STANCES.Brawler, {
 		Torso = { -7, 8, 0 },
 		RArm = { 8, 0, 16 },
@@ -171,11 +160,8 @@ function Bodies.name(info: any): string?
 		name = group and group[info.kind]
 	else
 		local own = (MADE :: any)[info.mut]
-		if own then
-			name = own .. "_" .. (if info.working then "Worker" else info.kind)
-		else
-			name = if info.working then "knight_Worker" else (PLAIN :: any)[info.kind]
-		end
+		-- a plain clone is a copy of its owner
+		name = own and own .. "_" .. (if info.working then "Worker" else info.kind)
 	end
 	local all = models()
 	return if name and all and all:FindFirstChild(name) then name else nil
@@ -184,7 +170,6 @@ end
 -- The mesh looks to +Z, the game's characters to -Z.
 local HALF = CFrame.Angles(0, math.pi, 0)
 local TORSO = { UpperTorso = 0.4, Spine = 0.35, Chest = 0.25 }
-Bodies.Torso = TORSO
 local SIDES = { { "R", "Right", 1 }, { "L", "Left", -1 } }
 
 local function turned(x: number, y: number, z: number): CFrame
@@ -222,29 +207,22 @@ function Bodies.fingers(joints: { [string]: Joint }, fists: { [string]: boolean 
 	end
 end
 
--- The joints of a mesh that lies at `at`.
-function Bodies.rig(mesh: MeshPart, at: CFrame): { [string]: Joint }
+-- The joints of a mesh. How each rests is worked out from the joints over it, not from where it is in the
+-- world: a body that was just put on a player is still on its way there.
+function Bodies.rig(mesh: MeshPart): { [string]: Joint }
 	local joints: { [string]: Joint } = {}
 	for _, each in mesh:GetDescendants() do
 		if each:IsA("Bone") then
 			-- how the resting joint lies, seen by a character that looks to -Z
-			local rest = (HALF * at:ToObjectSpace(each.WorldCFrame)).Rotation
-			joints[(string.gsub(each.Name, "^" .. Outfit.Bone, ""))] =
-				{ bone = each, rest = rest, back = rest:Inverse() }
+			local within, over = each.CFrame, each.Parent
+			while over and over:IsA("Bone") do
+				within, over = over.CFrame * within, over.Parent
+			end
+			local rest = (HALF * within).Rotation
+			joints[each.Name] = { bone = each, rest = rest, back = rest:Inverse() }
 		end
 	end
 	return joints
-end
-
--- How far it is from the hip to the ankle.
-function Bodies.legOf(joints: { [string]: Joint }): number
-	return (joints.RightUpperLeg.bone.WorldPosition - joints.RightFoot.bone.WorldPosition).Magnitude
-end
-
--- How a joint is turned now, seen by the character.
-function Bodies.turnOf(mesh: MeshPart, joint: Joint): CFrame
-	local now = mesh.CFrame:ToObjectSpace(joint.bone.TransformedWorldCFrame).Rotation
-	return HALF * now * joint.back
 end
 
 function Bodies.build(name: string, kind: string, scale: number): Body
@@ -255,7 +233,7 @@ function Bodies.build(name: string, kind: string, scale: number): Body
 	mesh.Parent = model
 	model.PrimaryPart = mesh
 	local own = (mesh:GetAttribute("Scale") :: number?) or 1
-	local joints = Bodies.rig(mesh, CFrame.identity)
+	local joints = Bodies.rig(mesh)
 	local function at(joint: string): Vector3
 		return joints[joint].bone.WorldPosition
 	end

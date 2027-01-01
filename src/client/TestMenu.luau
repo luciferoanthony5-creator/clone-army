@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Wire = require(ReplicatedStorage.Shared.Wire)
-local SoundBoard = require(script.Parent.SoundBoard)
 local Theme = require(script.Parent.Theme)
 
 local TestMenu = {}
@@ -18,32 +17,23 @@ local COLORS = { -- one for each group below
 	Theme.Pair.Red,
 	Theme.Pair.Violet,
 	Theme.Pair.Cyan,
-	Theme.Pair.Green,
-	{ Color3.fromRGB(255, 130, 190), Color3.fromRGB(214, 58, 150) },
 }
 local new = Theme.new
 local window: Theme.Window
 local help: any
 
 -- { heading, { words, command, close the window?, attribute that says it is on } ... }
+-- Only what is used all the time; every other command still works in the chat (/commands).
 local GROUPS: { any } = {
 	{
-		"Quick start",
-		{ "Sound board", "@sounds" },
+		"You",
 		{ "Give me EVERYTHING", "give all" },
-		{ "+10,000 coins", "coins 10000" },
-		{ "Unlock everything", "unlock" },
-		{ "Best upgrades", "upgrades" },
-		{ "No upgrades", "upgrades 0" },
 		{ "Start over", "reset" },
-	},
-	{
-		"Fighting",
 		{ "Never hurt", "god", false, "God" },
 		{ "No waiting", "nowait", false, "NoWait" },
-		{ "Fill power", "power" },
 	},
-	{ "Finishing moves (then press R)" },
+	{ "Class" },
+	{ "Finishing move (then press R)" },
 	{
 		"Go to",
 		{ "Home", "go", true },
@@ -55,29 +45,11 @@ local GROUPS: { any } = {
 		{ "King Gloop", "boss gloop", true },
 		{ "Bonejaw", "boss bonejaw", true },
 	},
-	{
-		"Camps and cages",
-		{ "Beat nearest camp", "clear", true },
-		{ "Bring guards back", "refill" },
-		{ "Open slimy cage", "cage slimy", true },
-		{ "Open golden cage", "cage golden archer", true },
-		{ "Open frozen cage", "cage frozen tank", true },
-		{ "Open lava cage", "cage lava", true },
-		{ "Open galaxy cage", "cage galaxy tank", true },
-	},
-	{
-		"Eggs and army",
-		{ "Start first quest", "quest", true },
-		{ "Open an egg (at home)", "egg", true },
-		{ "Plain army", "army normal" },
-		{ "Golden army", "army golden" },
-		{ "Galaxy army", "army galaxy" },
-	},
 }
 
 function TestMenu.start()
 	for name, style in Powers.Styles do
-		GROUPS[2][4 + style.order] = { style.name, "style " .. name }
+		GROUPS[2][1 + style.order] = { style.name, "style " .. name }
 	end
 	for name, ult in Powers.Ults do
 		GROUPS[3][1 + ult.order] = { ult.name, "ult " .. name, true }
@@ -129,17 +101,13 @@ function TestMenu.start()
 		for index = 2, #group do
 			local each = group[index]
 			local slot = new("Frame", grid, { BackgroundTransparency = 1, LayoutOrder = index })
-			local usual = if order == 1 and index == 3 then Theme.Pair.Gold else pair
+			local usual = if order == 1 and index == 2 then Theme.Pair.Gold else pair
 			local _, plate = Theme.candy(slot, usual, 14, {
 				Name = each[2],
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromScale(1, 1),
 			}, function()
-				if each[2] == "@sounds" then
-					SoundBoard.toggle()
-					return
-				end
 				Wire.get("Act"):FireServer("Test", each[2])
 				if each[3] then
 					window.toggle(false)
@@ -157,13 +125,7 @@ function TestMenu.start()
 			end
 		end
 	end
-	Theme.text(
-		list,
-		"The same as chat commands",
-		17,
-		{ LayoutOrder = 90, TextColor3 = INK, Size = UDim2.new(1, 0, 0, 24) }
-	)
-	help = Theme.text(list, "Type /commands in the chat to list them here.", 14, {
+	help = Theme.text(list, "More: type /commands in the chat.", 14, {
 		Font = Theme.Body,
 		TextColor3 = INK,
 		LayoutOrder = 91,

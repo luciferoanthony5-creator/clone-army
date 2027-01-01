@@ -276,6 +276,7 @@ function Vfx.blink(who: Model, color: Color3?, seconds: number?, thin: number?)
 	line.FillColor, line.OutlineColor = tint, tint
 	line.FillTransparency, line.OutlineTransparency = thin or 0.1, if thin then 0 else 0.4
 	line.DepthMode = Enum.HighlightDepthMode.Occluded
+	line.Adornee = who
 	line.Parent = who
 	TweenService:Create(
 		line,

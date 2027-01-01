@@ -142,14 +142,7 @@ local function arm(model: Model, kind: string, working: boolean, id: number)
 		weldTo(right, Vector3.new(0.3, 0.3, 2), grip * CFrame.new(0, 0, -0.8), WOOD)
 		weldTo(right, Vector3.new(1, 1, 1), grip * CFrame.new(0, 0, -2), STEEL, Enum.Material.Metal)
 	else
-		weldTo(right, Vector3.new(0.9, 0.25, 0.25), grip * CFrame.new(0, 0, -0.4), GOLD)
-		weldTo(
-			right,
-			Vector3.new(0.4, 0.14, 2.7),
-			grip * CFrame.new(0, 0, -1.8),
-			STEEL,
-			Enum.Material.Metal
-		)
+		hold(right, "long_sword", grip * CFrame.Angles(math.rad(-75), 0, 0), 0.62)
 	end
 end
 

@@ -19,6 +19,7 @@ local Body = require(script.Body)
 local Bars = require(script.Bars)
 local Eye = require(script.Eye)
 local Fighter = require(script.Fighter)
+local Guide = require(script.Guide)
 local Hud = require(script.Hud)
 local Impact = require(script.Impact)
 local Leaps = require(script.Leaps)
@@ -26,14 +27,13 @@ local Numbers = require(script.Numbers)
 local PathWindow = require(script.PathWindow)
 local PowerWindows = require(script.PowerWindows)
 local Show = require(script.Show)
-local SoundBoard = require(script.SoundBoard)
 local Sounds = require(script.Sounds)
 local Streak = require(script.Streak)
 local Tips = require(script.Tips)
 local TestMenu = require(script.TestMenu)
 local Units = require(script.Units)
 local Vfx = require(script.Vfx)
-local Wear = require(script.Wear)
+local Guard = require(script.Guard)
 local Beasts = require(script.Beasts)
 
 local player = Players.LocalPlayer
@@ -60,8 +60,6 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		PathWindow.toggle()
 	elseif input.KeyCode == Enum.KeyCode.T and Config.isTester(player) then
 		TestMenu.toggle()
-	elseif input.KeyCode == Enum.KeyCode.B and Config.isTester(player) then
-		SoundBoard.toggle()
 	elseif input.KeyCode == Enum.KeyCode.One or input.KeyCode == Enum.KeyCode.DPadLeft then
 		Hud.onOrder("follow")
 	elseif input.KeyCode == Enum.KeyCode.Two or input.KeyCode == Enum.KeyCode.DPadUp then
@@ -94,30 +92,6 @@ marker.Color = YELLOW
 marker.Material = Enum.Material.Neon
 marker.Anchored, marker.CanCollide, marker.CanQuery, marker.CanTouch, marker.CastShadow =
 	true, false, false, false, false
-local toAttachment = Instance.new("Attachment")
-toAttachment.Parent = marker
-local beam = Instance.new("Beam")
-beam.Width0, beam.Width1 = 1.4, 1.4
-beam.Color = ColorSequence.new(YELLOW)
-beam.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.8),
-	NumberSequenceKeypoint.new(0.25, 0.35),
-	NumberSequenceKeypoint.new(1, 0.35),
-})
-beam.LightEmission = 0.6
-beam.FaceCamera = true
-beam.Attachment1 = toAttachment
-beam.Parent = marker
--- At the own home the way bends through the open front: the line does, and the marker stays on what
--- lies behind it, so nobody is sent to an empty doorway.
-local bend = Instance.new("Attachment")
-bend.Name = "Bend"
-bend.Parent = workspace.Terrain
-local beyond = beam:Clone()
-beyond.Transparency = NumberSequence.new(0.35)
-beyond.Attachment0, beyond.Attachment1 = bend, toAttachment
-beyond.Enabled = false
-beyond.Parent = marker
 marker.Parent = workspace
 
 local function homeDistance(root: BasePart): number
@@ -411,6 +385,7 @@ local FX: { [string]: (any, any?) -> () } = {
 			sum += hit.damage
 		end
 		Streak.hit(Fighter.kind, 1, sum)
+		Hud.fight()
 		Tips.fight()
 		local strong = last or launch or spike or heavy == true
 		if not still then
@@ -599,6 +574,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		Eye.kick(way, 0.4 + share)
 		Battle.hurt(share, if data.x then way else nil)
 		Numbers.hurt(data.damage, root.Position + Vector3.yAxis * 3, share)
+		Hud.fight()
 		Streak.hurt()
 		local character = root.Parent :: Model
 		Vfx.blink(character, RED, 0.18)
@@ -701,7 +677,7 @@ Beasts.onStep = function(at, weight) -- you feel a boss walk before you see it
 	Units.hop(at, 20, 0.9 * weight)
 end
 Units.start()
-Wear.start()
+Guard.start()
 Wire.get("State").OnClientEvent:Connect(function(now)
 	local learned = state and state.goal == "work" and now.income > state.income
 	state = now
@@ -775,15 +751,11 @@ task.spawn(function()
 end)
 RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local root = rootPart()
-	if root then
-		beam.Attachment0 = root:FindFirstChild("RootAttachment") :: Attachment?
-			or root:FindFirstChildOfClass("Attachment")
-	end
-	beam.Enabled = target ~= nil and root ~= nil and not Eye.filming
-	beyond.Enabled = beam.Enabled and doorway ~= nil
-	beam.Attachment1 = if doorway then bend else toAttachment
-	if doorway then
-		bend.WorldPosition = doorway
+	if root and target and shown and not Eye.filming then
+		-- at the own home the way bends through the open front
+		Guide.draw(root.Position, if doorway then { doorway, shown } else { shown }, dt)
+	else
+		Guide.hide()
 	end
 	local close = target and root and (target - root.Position).Magnitude < 26
 	marker.Transparency = if target
