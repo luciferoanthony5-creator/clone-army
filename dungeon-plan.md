@@ -1,10 +1,11 @@
-# The new loop: camps and dungeons (draft, 2027-01-01)
+# The new game: an RPG of camps and dungeon raids (draft, 2027-01-01)
 
 Not built. The owner asked for this draft on a voice call on 2027-01-01. Once decided it moves into `GAME_DESIGN.md`.
 
 ## What the owner said
 
 - "I think the dungeons is a good idea. I think we should lean towards that direction."
+- "It's not a clone game. It's like an RPG dungeon raid game." (the last word on it; before that: "we can keep calling it a clone game")
 - Shrink the clone part; "maybe the main part of the game should be like dungeons and camps".
 - "You can do like zero damage to the army camp, and your clones like do all the damage."
 - "Most of the balancing should shift away from health and shift towards damage."
@@ -17,7 +18,7 @@ Everything below is Claude's proposal.
 
 ## In one sentence
 
-A clone RPG of camps and dungeons. Steal crates from camps, use them to open the land's dungeon, beat its boss and get out with the big crate.
+An RPG dungeon raid game: with a small party, steal crates from camps, use them to open the land's dungeon, beat its boss and get out with the big crate.
 
 ## The loop
 
@@ -33,12 +34,15 @@ A clone RPG of camps and dungeons. Steal crates from camps, use them to open the
 
 The owner's question (voice, 2027-01-01): how to beat camps, "and who like does the most work". Claude's proposal:
 
-**The player does about 70% of the damage, all soldiers together at most about 30%.** They mostly keep some of the guards busy.
+**The party does it together, and the player's skill makes the difference.** The owner first wanted 70% of the work from the player and then changed
+that: the clones are "equal to you".
 
-- Today a clone hits for a number of its own, so the clones overtake the player as soon as there are enough of them. New: a soldier's hit is a
-  **share of the player's own**, see "Clones". So the split holds from the first camp to the last, and every stronger hit the player buys makes
-  the soldiers stronger too.
-- A skilled player can beat a camp alone, slower and with more danger. Soldiers make it easier but are never the key to it.
+- A soldier of your level has your health and your plain hit. That replaces the numbers of their own which clones have today.
+- What the player has on top is skill: rows of hits, heavy hits, moves, finishing moves, blocks and dodges. Soldiers only use plain hits and one
+  move of their role. So a good player still does the most in the party, and one who stands and watches does not.
+- Measure it with `scripts/fights.luau` (it prints the player's share): with three equal soldiers a player who only uses plain hits does a quarter;
+  aim for 40% or more for one who uses what they have.
+- A skilled player can beat a camp alone, slower and with more danger.
 
 **A camp in three beats**, about a minute:
 
@@ -104,7 +108,7 @@ everybody who likes the camps sees a dungeon in the first session.
 - **The way out** with his crate, about 30 seconds, while the place collapses.
 - **Falling**: each player gets up twice, at the last door. If all are down at once, the run is over and everybody is back at the queue. What was
   earned in the rooms is kept.
-- **Strength goes by the number of players**: more health for each one more, never more damage for a single blow.
+- **Strength stays the same**, because the party is always four: soldiers fill the places that friends leave free.
 - **Harder levels**: each win opens the next, 1 to 10. Enemies hit harder and use more moves rather than only having more health.
 - **Record**: wins, hardest level and best time for each boss; who took part is written down by the server at the start.
 
@@ -115,34 +119,30 @@ everybody who likes the camps sees a dungeon in the first session.
 - A blow from an enemy of your strength takes about an eighth of your health, a boss's big move about a third.
 - Later upgrades give damage; the health row gets shorter.
 
-## Clones: a few soldiers, not an army
+## The party: you and your soldiers
 
 The owner (voice, 2027-01-01):
-- "focus this on more of like camp fighting and like dungeon RPG game"
-- "we can keep calling it a clone game", but not an army game; "at most you should have like 5 to 10"
-- "a few like soldiers", still clones, who are "basically equal to your skill. At the moment you buy them. They're obviously not going to stay equal
-  because you can level them up and you can level up."
-- The last words were cut off: "set that ... out as number one, like level one". Not clear: whether every new soldier starts at level 1.
+- "a few like soldiers", who still look like clones, "basically equal to your skill. At the moment you buy them. They're obviously not going to stay
+  equal because you can level them up and you can level up."
+- "At most you should have like 5 to 10"; not an army, and no clone game either.
+- Cut off: "set that ... out as number one, like level one". Not clear: whether every new soldier starts at level 1.
 
 Today it is at most 18 fighters and 15 workers, all alike and without a level.
 
 Claude's proposal within that:
 
-- **A soldier is a copy of you with a soldier's gear and a level of their own**, shown over the head: "Archer Lv. 7". A new player is level 1, and so
-  are the first two soldiers.
-- **A soldier you buy has your level at that moment.** From then on both go their own way: you level by fighting, a soldier by fighting beside you, and
-  faster for coins ("Train"). Whoever stays at home falls behind.
-- **Own up to 8, take up to 4 along.** Four can be told apart and levelled with care, eight leave a choice: which four for which dungeon? Start
-  with 2; the six steps of "Bigger army" become places for more soldiers, so that saves keep what was bought.
-- **Roles instead of numbers**: Fighter, Archer and Tank, as the three kinds today. The special ones (Golden, Frozen, Lava, Galaxy) are rare soldiers
-  with something of their own instead of up to 6 times the strength: Frozen slows, Lava burns, Golden finds more coins.
-- **Equal in level, not in damage.** Four soldiers who hit as hard as the player would do 80% of the work. So at the same level a soldier has about
-  the player's health, but hits for about a ninth; four of them together then do 30%. One who is trained above the player does more, one left behind less.
+- **A raid party is four**: you and three soldiers, or friends in their places. So a dungeon is built for four, whether one plays or four do, and
+  nobody has to wait for other players.
+- **Own up to 8 soldiers**, and choose which three come along. Each has a name, a role and a level over the head: "Archer Lv. 7".
+- **Equal when bought**: a soldier has your level at that moment. From then on you level by fighting; a soldier levels by fighting beside you, and faster
+  for coins ("Train"). Whoever stays at home falls behind.
+- **Roles**: Fighter, Archer and Tank, as the three kinds today; a Healer would be new and fits a raid. The special ones (Golden, Frozen, Lava,
+  Galaxy) become rare soldiers with something of their own instead of up to 6 times the strength: Frozen slows, Lava burns, Golden finds more coins.
 - A soldier who falls is out for the rest of the camp or room, and back after it.
-- Nobody loses a clone: those a player has beyond 8 stay at home and earn coins.
+- Nobody loses a clone: those beyond 8 stay at home and earn coins, as workers do today.
 
 This ends three rules decided earlier the same day: the first camp takes both clones, Old Kaboom takes the largest army, and a friend counts as six
-clones. The word "army" goes from the screen, the shop and the store page; the store pictures show an army as well.
+clones. The words "army" and "clone" go from the screen, the shop and the store page; the store pictures show an army as well.
 
 ## How it is built
 
@@ -160,6 +160,6 @@ clones. The word "army" goes from the screen, the shop and the store page; the s
 
 ## For the owner to decide
 
-1. **Soldiers**: does one bought later start at your level (proposed) or at level 1? Own up to 8 and take 4 along (proposed)?
+1. **Soldiers**: does one bought later start at your level (proposed) or at level 1? Own up to 8 and take 3 along (proposed)?
 2. **The way over the sea**: opened by King Gloop (proposed), or 200 coins for each crossing as it is now? Both can be true together.
 3. **The name**: "Grow a Clone Army" no longer fits. A new one is an experience setting, so the owner changes it.
