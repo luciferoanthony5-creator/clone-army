@@ -33,16 +33,16 @@ Steal crates from camps, use them to open the land's dungeon, beat its boss and 
 
 The owner's question (voice, 2027-01-01): how to beat camps, "and who like does the most work". Claude's proposal:
 
-**The player does about 70% of the damage, three helpers together about 30%.** Helpers mostly keep some of the guards busy.
+**The player does about 70% of the damage, all assistants together at most about 30%.** They mostly keep some of the guards busy.
 
-- Today a clone hits for a number of its own, so the clones overtake the player as soon as there are enough of them. New: a helper's hit is a
-  **share of the player's own**, about a seventh, and more for special ones. So the split stays the same from the first camp to the last, and every
-  stronger hit the player buys makes the helpers stronger too.
-- A skilled player can beat a camp alone, slower and with more danger. Helpers make it easier but are never the key to it.
+- Today a clone hits for a number of its own, so the clones overtake the player as soon as there are enough of them. New: an assistant's hit is a
+  **share of the player's own**, see "Clones". So the split holds from the first camp to the last, and every stronger hit the player buys makes
+  the assistants stronger too.
+- A skilled player can beat a camp alone, slower and with more danger. Assistants make it easier but are never the key to it.
 
 **A camp in three beats**, about a minute:
 
-1. **The guards.** At most two or three go for the player at once, the others circle or fight the helpers. Every blow shows before it lands.
+1. **The guards.** At most two or three go for the player at once, the others circle or fight the assistants. Every blow shows before it lands.
 2. **The captain**, tougher, with one big move that has to be dodged or blocked. When he falls the rest run away, so a bold player can go
    straight for him.
 3. **The crate**: grab it, the alarm sounds, get out.
@@ -66,7 +66,7 @@ to the nearest home, from level 3 76 to 103, from level 4 more than 160, and the
 - **Key crates open the dungeon.** Camps of levels 3 and 4 guard them. They are carried to the gate of the land's dungeon; three open it the first
   time, one each time after that. From the nearest camps that takes 16 to 29 seconds to King Gloop, 13 to 31 to Bonejaw and 14 to 32 to Old Kaboom
   (distances from `Layout.luau`, at the carrying speed once nobody chases; a little longer with guards behind you).
-- **Loot crates** at levels 1 and 2 go home as now, a short way: coins, a helper, or a discount on the next weapon. The sign
+- **Loot crates** at levels 1 and 2 go home as now, a short way: coins, an assistant, or a discount on the next weapon. The sign
   still shows what is inside before the fight.
 - **The boss's crate ends every dungeon.** When he falls the place begins to collapse. One player carries the crate and cannot fight, the others
   clear the way; alone, you throw it ahead, fight, and pick it up again. Whoever gets it out opens it for the whole party.
@@ -115,17 +115,24 @@ everybody who likes the camps sees a dungeon in the first session.
 - A blow from an enemy of your strength takes about an eighth of your health, a boss's big move about a third.
 - Later upgrades give damage; the health row gets shorter.
 
-## Clones
+## Clones: assistants, not an army
 
-Proposal: **three helpers at your side**, the best you have; all others work at home and earn coins, as workers do today. No clone is taken from
-anybody's save. Together they do about 30% of the damage, see "Beating a camp".
+The owner (voice, 2027-01-01): "we should stop calling this an army game"; "we can keep calling it a clone game"; "at most you should have like 5 to
+10 kind of like assistants". Today it is at most 18 fighters and 15 workers.
 
-- "Bigger army" goes from the shop, and what was paid for it comes back as coins.
-- Loot crates stay a way to better helpers. Galaxy helpers come from harder dungeon levels instead of from the last boss alone.
-- The orders (follow, charge, retreat) become one: helpers fight what you fight.
+Claude's proposal within that:
 
-This would end three things decided earlier the same day: the first camp takes both clones, Old Kaboom takes the largest army, and the game's name
-promises an army. The store pictures show one too.
+- **Start with 2, at most 8.** The shop row "Bigger army" has six steps, from 5 to 18 places. The same six steps become 2, 3, 4, 5, 6, 7, 8 and are called
+  "More assistants". So every save keeps its steps and nothing has to be paid back.
+- **70% you, 30% assistants is meant for the full team.** The first two do about 15% together, eight about 30%. What they do is a share
+  of the player's own hit, so they cannot overtake the player.
+- **Special ones** (Golden, Lava, Galaxy) hit up to 6 times as hard today. Eight of those would do most of the work again. They get a small bonus and
+  something of their own instead: Frozen slows, Lava burns, Golden finds more coins.
+- Clones that do not come along stay at home and earn coins, as workers do today. No clone is taken from anybody's save.
+- The orders (follow, charge, retreat) become one: assistants fight what you fight.
+
+This ends three rules decided earlier the same day: the first camp takes both clones, Old Kaboom takes the largest army, and a friend counts as six
+clones. The word "army" goes from the screen, the shop and the store page; the store pictures show an army as well.
 
 ## How it is built
 
@@ -137,13 +144,12 @@ promises an army. The store pictures show one too.
 - Each step can be played and published by itself:
   1. King Gloop's dungeon with plain rooms: key crates at the gate, queue, three rooms, boss, the way out, prize, record.
   2. The owner plays it. Then the trap rooms and the feel.
-  3. Clones become helpers, camps and prices follow.
+  3. Clones become assistants, camps and prices follow.
   4. Bonejaw and Old Kaboom.
   5. Harder levels.
 
 ## For the owner to decide
 
-1. **Clones**: three helpers (proposed), a small squad of about six, or none in dungeons but the army stays at camps?
+1. **Assistants**: start with 2 and at most 8 (proposed, within the owner's 5 to 10)?
 2. **The way over the sea**: opened by King Gloop (proposed), or 200 coins for each crossing as it is now? Both can be true together.
-3. **Who does the work**: player 70%, helpers 30% (proposed)?
-4. **The name**: does "Grow a Clone Army" still fit when dungeons are the main part?
+3. **The name**: "Grow a Clone Army" no longer fits. A new one is an experience setting, so the owner changes it.
