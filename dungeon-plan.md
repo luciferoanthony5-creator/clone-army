@@ -72,8 +72,15 @@ to the nearest home, from level 3 76 to 103, from level 4 more than 160, and the
   clear the way; alone, you throw it ahead, fight, and pick it up again. Whoever gets it out opens it for the whole party.
 - **Stealing feels like a heist**: the alarm sounds at the grab, chasers come, three hits knock it loose, as today. New: the carrier can throw it,
   to a friend or out of reach.
-- **Stealing from other players** comes later, if the owner wants it: today only those who fought at a camp can pick up its crate, and the owner
-  decided on 2026-12-28 that fights between players bring no reward.
+- **Stealing from other players** (owner, voice, 2027-01-01): "from each other if someone drops it and it's on the ground. And it has like 5 seconds
+  before it goes back to the camp." So a crate is never taken out of somebody's hands: it has to be knocked loose, dropped or thrown first.
+  Once it lies on the ground anybody can pick it up; after 5 seconds it is back at its camp.
+  - Today it lies for 15 seconds (`Config.DropSeconds`), and only those who fought at the camp can pick it up (`Camps.grab`).
+  - Today the guards give up when a crate is dropped and do not come back for the next carrier. They have to chase whoever carries it, or a
+    thief gets away for free.
+  - Claude's additions: back at the camp it belongs again to those who beat the camp; nobody can take a new player's very first crate; in a
+    dungeon only the party is there, so nothing can be stolen.
+  - This changes the rule of 2026-12-28 that fights between players bring no reward: for a crate on the ground they now do.
 
 ## The journey
 
@@ -139,5 +146,4 @@ promises an army. The store pictures show one too.
 1. **Clones**: three helpers (proposed), a small squad of about six, or none in dungeons but the army stays at camps?
 2. **The way over the sea**: opened by King Gloop (proposed), or 200 coins for each crossing as it is now? Both can be true together.
 3. **Who does the work**: player 70%, helpers 30% (proposed)?
-4. **Stealing**: only from enemies (proposed for now), or from other players as well?
-5. **The name**: does "Grow a Clone Army" still fit when dungeons are the main part?
+4. **The name**: does "Grow a Clone Army" still fit when dungeons are the main part?
