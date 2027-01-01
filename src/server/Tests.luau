@@ -386,7 +386,6 @@ local CASES: { [string]: () -> () } = {
 		for _ = 1, 3 do
 			Rules.addClone(first, "Brawler", "Normal")
 		end
-		first.worked = true
 		check(
 			Rules.goal(first, false) == "shop",
 			"the ribbon says when the first one can be bought"

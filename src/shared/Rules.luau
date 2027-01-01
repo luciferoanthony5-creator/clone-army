@@ -224,7 +224,6 @@ function Rules.repair(profile: Profile)
 	for name, landed in profile.mastery do
 		profile.mastery[name] = math.max(0, tonumber(landed) or 0)
 	end
-	profile.worked = profile.worked == true or Rules.count(profile, "work") > 0
 	profile.taught = profile.taught == true
 	if type(profile.did) ~= "table" then
 		profile.did = Rules.newProfile().did
