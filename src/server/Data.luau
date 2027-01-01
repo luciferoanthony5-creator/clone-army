@@ -44,6 +44,7 @@ function Data.load(player: Player): Rules.Profile?
 	Rules.rescale(session.Data)
 	Rules.keepClasses(session.Data)
 	Rules.startXp(session.Data)
+	Rules.startMastery(session.Data)
 	session:Reconcile()
 	Rules.repair(session.Data)
 	-- Studio only: DebugBest on ServerScriptService starts players with that camp level beaten and

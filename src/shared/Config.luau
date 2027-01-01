@@ -395,6 +395,9 @@ Config.Staffs = {
 -- Measured with scripts/measure.luau: { where the recording is first heard in seconds, the volume
 -- that makes them all equally loud }.
 Config.SoundTrim = {
+	[9114373663] = { 0.29, 2.2 },
+	[9114374236] = { 0.14, 1.5 },
+	[9114374796] = { 0.18, 2.7 },
 	[9125881620] = { 0.9, 0.73 },
 	[9116394545] = { 0, 6 },
 	[9116394876] = { 0.13, 5.1 },

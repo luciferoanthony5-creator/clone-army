@@ -22,6 +22,9 @@ Leaps.free = function(): boolean -- whether the body is the player's to move
 end
 Leaps.onLand = function(_fell: number) end
 Leaps.onFlip = function() end
+Leaps.pay = function(_cost: number): boolean -- takes the energy, or says no
+	return true
+end
 
 local WHITE = Color3.new(1, 1, 1)
 local EDGE = 0.13 -- seconds after an edge in which a jump still counts
@@ -58,8 +61,15 @@ local function wayOf(human: Humanoid, root: BasePart): Vector3
 end
 
 -- Pushes the player over the ground for a moment. A new push takes the place of the old one.
--- level: no falling meanwhile.
-function Leaps.push(root: BasePart, way: Vector3, speed: number, seconds: number, level: boolean?)
+-- level: no falling meanwhile. ending: the speed it slows down to on the way.
+function Leaps.push(
+	root: BasePart,
+	way: Vector3,
+	speed: number,
+	seconds: number,
+	level: boolean?,
+	ending: number?
+)
 	pushId += 1
 	local id, till = pushId, os.clock() + seconds
 	local link: RBXScriptConnection
@@ -71,8 +81,9 @@ function Leaps.push(root: BasePart, way: Vector3, speed: number, seconds: number
 			link:Disconnect()
 			root.AssemblyLinearVelocity = way * 20 + Vector3.new(0, math.min(0, now.Y), 0)
 		else
-			root.AssemblyLinearVelocity = way * speed
-				+ Vector3.new(0, if level then 0 else now.Y, 0)
+			local share = 1 - (till - os.clock()) / seconds
+			local fast = speed + ((ending or speed) - speed) * share * share
+			root.AssemblyLinearVelocity = way * fast + Vector3.new(0, if level then 0 else now.Y, 0)
 		end
 	end)
 end
@@ -175,13 +186,14 @@ local function jump()
 		pose(character, "Kick", wall)
 		Vfx.hoop(root.Position - wall * 1.5, wall, 4, WHITE, 0.3)
 		Sounds.play("Jump", nil, 0.1, 0.9)
-	elseif not second then
+	elseif not second and Leaps.pay(Powers.Air.energy) then
 		second, jumped = true, true
 		Leaps.onFlip()
 		Leaps.drop()
+		Leaps.stop()
 		root.AssemblyLinearVelocity = flat + Vector3.new(0, Powers.Air.jump, 0)
 		pose(character, "Flip", wayOf(human, root))
-		Vfx.hoop(root.Position - Vector3.yAxis * 2.6, Vector3.yAxis, 4.5, WHITE, 0.3)
+		Vfx.rings(root.Position)
 		Sounds.play("Jump", nil, 0.1, 1.25)
 	end
 	peak = math.max(peak, root.Position.Y)
@@ -280,7 +292,17 @@ local function step(dt: number)
 		local body = each.Character
 		local at = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if body and at and (at.Position - eye).Magnitude < 120 then
-			Body.flow(body, at, dt)
+			local legs = body:FindFirstChildOfClass("Humanoid")
+			local state = legs and legs:GetState()
+			Body.flow(
+				body,
+				at,
+				dt,
+				each:GetAttribute("Fists") == true
+					and not each:GetAttribute("Carrying")
+					and state ~= Enum.HumanoidStateType.Swimming
+					and state ~= Enum.HumanoidStateType.Seated
+			)
 		end
 	end
 	if not character or not human or not root then

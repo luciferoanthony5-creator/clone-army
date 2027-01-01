@@ -1,5 +1,5 @@
 --!strict
--- The numbers that fly off whoever is hit. Each bursts away along the blow and falls; fast hits on
+-- The numbers that fly off whoever is hit. Each starts white, flies along the blow, turns red and sinks; fast hits on
 -- one enemy also add up over its head. One loop moves them all.
 local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
@@ -17,11 +17,12 @@ type Number = {
 	pop: number, -- how big it starts
 	fall: number,
 	burst: boolean?,
+	from: Color3?, -- turns red from this colour on its way
 }
 type Total = { sum: number, count: number, till: number, number: Number?, at: Vector3 }
 
 local Numbers = {}
-local GOLD, RED = Color3.fromRGB(255, 206, 40), Color3.fromRGB(255, 72, 72)
+local GOLD, RED = Color3.fromRGB(255, 206, 40), Color3.fromRGB(255, 52, 52)
 local BLUE, GREEN = Color3.fromRGB(130, 206, 255), Color3.fromRGB(110, 235, 120)
 local MOST = 36 -- at once; the oldest go first
 local alive: { Number } = {}
@@ -68,13 +69,12 @@ local function make(words: string, at: Vector3, tall: number, color: Color3, lif
 	return number
 end
 
--- way: where the blow goes. color: that of the fighting style.
+-- way: where the blow goes.
 export type Hit = {
 	key: any, -- who was hit
 	damage: number,
 	at: Vector3,
 	way: Vector3,
-	color: Color3,
 	last: boolean?, -- of a row
 	crit: boolean?,
 	kill: boolean?,
@@ -82,11 +82,11 @@ export type Hit = {
 }
 function Numbers.hit(hit: Hit)
 	local size = math.clamp(1.25 + (hit.strong - 1) * 0.45, 1.05, 2.6)
-	local color = Color3.new(1, 1, 1):Lerp(hit.color, 0.35)
+	local color = Color3.new(1, 1, 1)
 	if hit.crit then
 		size, color = size * 1.25, GOLD
 	elseif hit.last then
-		size, color = size * 1.12, hit.color
+		size *= 1.12
 	end
 	if hit.kill then
 		size *= 1.25
@@ -97,10 +97,12 @@ function Numbers.hit(hit: Hit)
 		hit.at + Vector3.yAxis * (fan % 2) * 0.8,
 		size,
 		color,
-		if hit.kill then 1 else 0.8
+		1
 	)
+	number.from = color
 	number.pop = if hit.crit or hit.last or hit.kill then 2.3 else 1.6
-	number.speed = CFrame.Angles(0, (fan - 2) * 0.42, 0) * hit.way * 11 + Vector3.yAxis * (13 + fan)
+	number.speed = CFrame.Angles(0, (fan - 2) * 0.42, 0) * hit.way * 8 + Vector3.yAxis * (11 + fan)
+	number.fall = 27
 	number.burst = hit.kill
 	-- the sum over the head
 	local now = os.clock()
@@ -189,6 +191,9 @@ RunService.PreRender:Connect(function(dt)
 			then number.pop + (1 - number.pop) * (age / 0.16)
 			else 1
 		local fade = math.clamp((age - number.life * 0.65) / (number.life * 0.35), 0, 1)
+		if number.from then
+			number.label.TextColor3 = number.from:Lerp(RED, math.clamp((age - 0.22) / 0.33, 0, 1))
+		end
 		number.scale.Scale = grow * (1 - fade * 0.4)
 		number.label.TextTransparency = fade
 		local edge = number.label:FindFirstChildOfClass("UIStroke")

@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Journey = require(ReplicatedStorage.Shared.Journey)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
 local Bars = require(script.Parent.Bars)
 local Battle = require(script.Parent.Battle)
@@ -38,7 +39,7 @@ local PAIR = {
 	Galaxy = Theme.Pair.Violet,
 }
 
-local coins, income, goal, carryBar, messages, levelWords: any
+local coins, income, goal, carryBar, messages, levelWords, earned: any
 local showGoal: () -> () = nil :: any
 local pressMenu, pressArmy, pressJob: any -- "Press here!" signs for making a strong worker a fighter
 local steps: { any } = {}
@@ -605,7 +606,36 @@ function Hud.fight()
 	end
 end
 
-function Hud.banner(title: string, line: string, color: Color3)
+-- What was earned, in two small lines at the top; what comes while they stand there is added up.
+local earnedUntil, earnedCoins, earnedXp = 0, 0, 0
+function Hud.earned(moreCoins: number, xp: number)
+	local now = os.clock()
+	if now > earnedUntil then
+		earnedCoins, earnedXp = 0, 0
+		task.spawn(function()
+			repeat
+				task.wait(0.1)
+			until os.clock() > earnedUntil
+			earned.Visible = false
+		end)
+	end
+	earnedUntil = now + 2.2
+	earnedCoins += moreCoins
+	earnedXp += xp
+	earned.Coins.Text, earned.Xp.Text = `+{earnedCoins} coins`, `+{earnedXp} experience`
+	earned.Visible = true
+end
+
+-- Big words in the middle. They take turns; an urgent one does not wait but takes the place of the others.
+local waiting: { { title: string, line: string, color: Color3 } } = {}
+local banner: { holder: Frame }? = nil
+function Hud.banner(title: string, line: string, color: Color3, urgent: boolean?)
+	if banner and not urgent then
+		table.insert(waiting, { title = title, line = line, color = color })
+		return
+	elseif banner then
+		banner.holder:Destroy()
+	end
 	local holder = new("Frame", gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.33),
@@ -621,12 +651,26 @@ function Hud.banner(title: string, line: string, color: Color3)
 		TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		{ Scale = 1 }
 	):Play()
-	task.delay(2.6, function()
-		local out = TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 0 })
-		out.Completed:Once(function()
-			holder:Destroy()
-		end)
-		out:Play()
+	local mine = { holder = holder }
+	banner = mine
+	task.spawn(function()
+		local begun = os.clock()
+		repeat -- shorter when another one waits
+			task.wait(0.1)
+		until banner ~= mine or os.clock() - begun > (if waiting[1] then 1.7 else 2.6)
+		if banner ~= mine then
+			return
+		end
+		TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 0 }):Play()
+		task.wait(0.2)
+		holder:Destroy()
+		if banner == mine then
+			banner = nil
+			local next_ = table.remove(waiting, 1)
+			if next_ then
+				Hud.banner(next_.title, next_.line, next_.color)
+			end
+		end
 	end)
 end
 
@@ -676,6 +720,7 @@ function Hud.update(now: any)
 	end
 	pressArmy.Visible, pressMenu.Visible = now.hint ~= nil, now.hint ~= nil
 	Battle.set(now.style, now.ult)
+	Battle.setMastery(Rules.mastery(now, now.style))
 	Battle.show(not now.carrying and not Theme.anyOpen(), not Theme.anyOpen())
 	PowerWindows.update(now)
 	PathWindow.update(now)
@@ -818,8 +863,22 @@ local function makeScreen(touch: boolean)
 	end
 	Bars.start(top)
 	Streak.start(gui)
-	messages = new("Frame", top, {
+	earned = new("Frame", top, {
+		BackgroundTransparency = 1,
 		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 34),
+		Visible = false,
+	})
+	for index, line in { { "Coins", Theme.Cream }, { "Xp", Color3.fromRGB(206, 160, 255) } } do
+		Theme.label(earned, "", 15, {
+			Name = line[1],
+			TextColor3 = line[2],
+			Position = UDim2.fromOffset(0, (index - 1) * 17),
+			Size = UDim2.new(1, 0, 0, 17),
+		})
+	end
+	messages = new("Frame", top, {
+		LayoutOrder = 4,
 		Size = UDim2.new(1, 0, 0, 100),
 		BackgroundTransparency = 1,
 	})

@@ -41,8 +41,9 @@ Studio that has it open.
                                                 "Ready" by hand in this test, it hides the fault. Set SlowSave to nil afterwards
     node scripts/check.mjs                      format and lint
     node scripts/steps.js "bot scripts/looks.luau"   measures whether every class shows right on the avatar, in Play mode (15 s); block.luau does the block
-    node scripts/steps.js "bot scripts/energy.luau 40"   checks that dashes and moves cost energy and that it comes back
-    node scripts/looks.js [scene ...]           plays the fighting features with real keys, films them and lays the pictures on sheets
+    node scripts/steps.js "bot scripts/energy.luau 40"   checks energy, the double jump and mastery (start it in a fresh game)
+    node scripts/steps.js "bot scripts/climb.luau 85"   tries to get over the mountains with the double jump and a dash (75 s)
+    node scripts/looks.js [scene ...]           plays the fighting features with real keys, films them and lays the pictures on sheets (FPS=12: more pictures a second; CLOSE=1: only the middle)
     python scripts/pace.py                      progression.xlsx: everything in the game and how long it takes to get (needs openpyxl)
     powershell scripts/publish.ps1              publish to live players (stop Play and save the place first)
 

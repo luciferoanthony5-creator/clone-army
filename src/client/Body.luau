@@ -592,9 +592,9 @@ function Body.swing(character: Model, step: number)
 	swinging[character] = link
 end
 
--- A dash: the body lies down into the way it goes, arms and legs trail behind.
-local DASH = 0.36
-function Body.dash(character: Model, way: Vector3)
+-- A dash. On the ground one long stride, leaning into it with the arms behind; in the air the body lies down
+-- into the way it goes and glides.
+function Body.dash(character: Model, way: Vector3, air: boolean?)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root or running[character] then
 		return
@@ -602,12 +602,13 @@ function Body.dash(character: Model, way: Vector3)
 	if swinging[character] then
 		swinging[character]:Disconnect()
 	end
+	local long, up = if air then 0.52 else 0.36, if air then 0.36 else 0.22 -- when it is over, when it starts to rise
 	local joints = jointsOf(character)
 	local begun = clock(character)
 	local link: RBXScriptConnection
 	link = RunService.PreSimulation:Connect(function()
 		local now = clock(character) - begun
-		if now >= DASH or not character.Parent or running[character] then
+		if now >= long or not character.Parent or running[character] then
 			link:Disconnect()
 			if swinging[character] == link then
 				swinging[character] = nil
@@ -615,7 +616,7 @@ function Body.dash(character: Model, way: Vector3)
 			return
 		end
 		-- down at once, up again slowly
-		local part = math.min(1, now / 0.06) * (1 - math.clamp((now - 0.2) / (DASH - 0.2), 0, 1))
+		local part = math.min(1, now / 0.06) * (1 - math.clamp((now - up) / (long - up), 0, 1))
 		local own = root.CFrame:VectorToObjectSpace(way)
 		local axis = Vector3.new(own.Z, 0, -own.X) -- across the way, so the head goes first
 		local function set(name: string, to: CFrame)
@@ -630,12 +631,23 @@ function Body.dash(character: Model, way: Vector3)
 			return
 		end
 		-- all the way, not blended: a joint that no walk moves would keep what it was given
-		joints.Root.Transform = CFrame.new(0, -0.5 * part * character:GetScale(), 0)
-			* CFrame.fromAxisAngle(axis, 0.95 * part)
+		joints.Root.Transform = CFrame.new(
+			0,
+			-(if air then 0.5 else 0.75) * part * character:GetScale(),
+			0
+		) * CFrame.fromAxisAngle(axis, (if air then 0.95 else 0.42) * part)
 		set("Waist", CFrame.Angles(-0.15, 0, 0))
 		set("Neck", CFrame.Angles(0.6, 0, 0))
 		set("RightShoulder", CFrame.Angles(-1.1, 0, 0.35))
 		set("LeftShoulder", CFrame.Angles(-1.1, 0, -0.35))
+		if not air then -- the front knee high, the other leg stretched out behind
+			set("RightHip", CFrame.Angles(1.5, 0, 0))
+			set("RightKnee", CFrame.Angles(-1.1, 0, 0))
+			set("LeftHip", CFrame.Angles(-0.75, 0, 0))
+			set("LeftKnee", CFrame.Angles(-0.3, 0, 0))
+			set("LeftAnkle", CFrame.Angles(-0.5, 0, 0))
+			return
+		end
 		set("RightHip", CFrame.Angles(0.5, 0, 0))
 		set("RightKnee", CFrame.Angles(-1.2, 0, 0))
 		set("LeftHip", CFrame.Angles(-0.35, 0, 0))
@@ -1060,19 +1072,28 @@ end
 type Flow = {
 	lean: number,
 	side: number,
+	fists: number, -- how far the guard is up, 0 to 1
 	look: Vector3,
 	last: { [string]: CFrame },
 	joints: any,
 	rig: any,
 }
+local GUARD = { -- both fists up, the left one ahead
+	LeftShoulder = A(1.05, 0, 0) * A(0, -0.35, 0),
+	LeftElbow = A(1.5, 0, 0),
+	RightShoulder = A(0.75, 0, 0) * A(0, 0.4, 0),
+	RightElbow = A(1.9, 0, 0),
+}
 local flows: { [Model]: Flow } = setmetatable({}, { __mode = "k" }) :: any
-function Body.flow(character: Model, root: BasePart, dt: number)
+-- fists: bare hands, which are held up before the chin; the walk still shows in them a little.
+function Body.flow(character: Model, root: BasePart, dt: number, fists: boolean)
 	local flow = flows[character]
 	local rig = character:FindFirstChild("UpperTorso")
 	if not flow or flow.rig ~= rig then
 		flow = {
 			lean = 0,
 			side = 0,
+			fists = 0,
 			look = root.CFrame.LookVector,
 			last = {},
 			joints = jointsOf(character),
@@ -1087,11 +1108,21 @@ function Body.flow(character: Model, root: BasePart, dt: number)
 	local speed = math.clamp(-own.Z / 34, 0, 1)
 	flow.lean += (speed ^ 2 * 0.3 - flow.lean) * pull
 	flow.side += (math.clamp(turned * 0.07, -0.35, 0.35) * speed - flow.side) * pull
-	if
-		swinging[character]
-		or running[character]
-		or (flow.lean < 0.01 and math.abs(flow.side) < 0.01)
-	then
+	if swinging[character] or running[character] then
+		flow.fists = 0 -- and up again afterwards
+		return
+	end
+	flow.fists += ((if fists then 1 else 0) - flow.fists) * pull
+	if flow.fists > 0.02 and flow.joints.Waist then
+		local part = flow.fists * 0.85
+		for name, to in GUARD do
+			local joint = flow.joints[name]
+			if joint then
+				joint.Transform = joint.Transform:Lerp(to, part)
+			end
+		end
+	end
+	if flow.lean < 0.01 and math.abs(flow.side) < 0.01 then
 		return
 	end
 	local function add(name: string, turn: CFrame)
@@ -1104,7 +1135,7 @@ function Body.flow(character: Model, root: BasePart, dt: number)
 	add("Waist", A(-flow.lean, 0, -flow.side))
 	add("Neck", A(flow.lean * 0.8, 0, flow.side * 0.6))
 	local fast = math.clamp((speed - 0.75) * 4, 0, 1) -- the run on the open road
-	if fast > 0 then
+	if fast > 0 and not fists then
 		add("RightShoulder", A(-0.7 * fast, 0, 0.35 * fast))
 	end
 end

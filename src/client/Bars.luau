@@ -19,29 +19,48 @@ export type Bar = {
 	trail: number,
 	jolt: number,
 	color: Color3,
+	name: TextLabel?, -- only an enemy's
 }
 
 local Bars = {}
 local new = Theme.new
-local RED, GREEN = Color3.fromRGB(240, 70, 70), Color3.fromRGB(80, 220, 100)
+local RED, GREEN = Color3.fromRGB(240, 60, 60), Color3.fromRGB(80, 220, 100)
+local YELLOW, BLUE = Color3.fromRGB(255, 212, 60), Color3.fromRGB(96, 176, 255)
 local live: { [Bar]: true } = {}
 
-function Bars.make(head: BasePart, up: number, mine: boolean, big: boolean): Bar
-	local color = if mine then GREEN else RED
+-- An enemy's goes from green over yellow to red.
+local function tint(part: number): Color3
+	return if part > 0.5
+		then YELLOW:Lerp(GREEN, part * 2 - 1)
+		else RED:Lerp(YELLOW, math.max(0, part) * 2)
+end
+
+-- `name`: an enemy's name and level, which stand over its bar. Clones have a blue bar without one.
+function Bars.make(head: BasePart, up: number, name: string?): Bar
+	local color = if name then GREEN else BLUE
 	local gui = Instance.new("BillboardGui")
-	gui.Size = if big then UDim2.fromOffset(120, 12) else UDim2.fromOffset(52, 9)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, up, 0)
-	gui.MaxDistance = 120
-	local back = new("Frame", gui, {
+	gui.Size = if name then UDim2.fromOffset(150, 23) else UDim2.fromOffset(52, 9)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, up + (if name then 0.5 else 0), 0)
+	gui.MaxDistance = if name then 75 else 120
+	local label = if name
+		then Theme.label(gui, name, 13, { Size = UDim2.new(1, 0, 0, 14), Visible = false })
+		else nil
+	local holder = new("Frame", gui, {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = if name then UDim2.fromOffset(58, 7) else UDim2.fromScale(1, 1),
+	})
+	local back = new("Frame", holder, {
 		Size = UDim2.fromScale(1, 1),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundColor3 = Theme.Color.Outline,
 	})
 	Theme.round(back, 4)
-	local function layer(tint: Color3): any
+	local function layer(shade: Color3): any
 		local frame = new("Frame", back, {
-			BackgroundColor3 = tint,
+			BackgroundColor3 = shade,
 			Position = UDim2.fromOffset(1, 1),
 			Size = UDim2.new(1, -2, 1, -2),
 		})
@@ -72,6 +91,7 @@ function Bars.make(head: BasePart, up: number, mine: boolean, big: boolean): Bar
 		trail = 1,
 		jolt = 0,
 		color = color,
+		name = label,
 	}
 	live[bar] = true
 	return bar
@@ -161,9 +181,9 @@ local function long(
 		Size = UDim2.new(1, 0, 0, 20),
 	})
 	Theme.round(back, 7)
-	local function layer(tint: Color3): any
+	local function layer(shade: Color3): any
 		local made = new("Frame", back, {
-			BackgroundColor3 = tint,
+			BackgroundColor3 = shade,
 			Position = UDim2.fromOffset(3, 3),
 			Size = UDim2.new(1, -6, 1, -6),
 		})
@@ -243,7 +263,45 @@ local function fit(bar: any, part: number, inset: number)
 	bar.Visible = part > 0.004
 end
 
+-- In a crowd the names would lie on top of each other: the nearest ones win.
+local namesAt = 0
+local function sortNames()
+	local camera, found = workspace.CurrentCamera, {}
+	for bar in live do
+		local head = bar.gui.Parent
+		if bar.name and head and head:IsA("BasePart") and head:IsDescendantOf(workspace) then
+			local spot, seen =
+				camera:WorldToViewportPoint(head.Position + bar.gui.StudsOffsetWorldSpace)
+			if seen and spot.Z < bar.gui.MaxDistance then
+				table.insert(found, { name = bar.name, x = spot.X, y = spot.Y, far = spot.Z })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.far < b.far
+	end)
+	for index, each in found do
+		local free = true
+		for before = 1, index - 1 do
+			local other = found[before]
+			if
+				other.name.Visible
+				and math.abs(other.x - each.x) < 112
+				and math.abs(other.y - each.y) < 20
+			then
+				free = false
+				break
+			end
+		end
+		each.name.Visible = free
+	end
+end
+
 local function step(dt: number)
+	if os.clock() > namesAt then
+		namesAt = os.clock() + 0.2
+		sortNames()
+	end
 	local still = GuiService.ReducedMotionEnabled
 	for bar in live do
 		if not bar.gui.Parent or not bar.gui.Parent.Parent then
@@ -263,6 +321,9 @@ local function step(dt: number)
 		bar.jolt *= math.max(0, 1 - dt * 9)
 		fit(bar.fill, bar.shown, 1)
 		fit(bar.white, bar.trail, 1)
+		if bar.name then
+			bar.color = tint(bar.shown)
+		end
 		bar.fill.BackgroundColor3 = bar.color:Lerp(Color3.new(1, 1, 1), math.min(1, bar.jolt))
 		if not still then
 			bar.back.Size = UDim2.fromScale(1 + bar.jolt * 0.12, 1 + bar.jolt * 0.7)

@@ -108,12 +108,78 @@ local function sparks(at: Vector3, way: Vector3, color: Color3, count: number, r
 	end
 end
 
+-- The blow itself: a star of red and white spikes that snaps open toward the camera, then red swirls.
+local RED, ROSE, GOLD = rgb(255, 44, 52), rgb(255, 214, 214), rgb(255, 206, 60)
+local function take(count: number, seconds: number): boolean
+	if pieces + count > MOST then
+		return false
+	end
+	pieces += count
+	task.delay(seconds, function()
+		pieces -= count
+	end)
+	return true
+end
+local function spikes(at: Vector3, reach: number, swirls: number, color: Color3)
+	local count = if small then 6 else 9
+	if not take(count + 1, 0.3) then
+		return
+	end
+	local face = CFrame.lookAt(at, workspace.CurrentCamera.CFrame.Position)
+	local core = Vfx.ball(at, reach * 0.16, WHITE, 0.16, 0.1)
+	Vfx.tween(core, 0.15, { Size = Vector3.one * reach * 0.6, Transparency = 1, Color = color })
+	local begin = math.random() * 6
+	for index = 1, count do
+		local angle = begin + (index + math.random() * 0.5) / count * math.pi * 2
+		local out = face:VectorToWorldSpace(
+			Vector3.new(math.cos(angle), math.sin(angle), -0.05 - math.random() * 0.15).Unit
+		)
+		local long = reach * (if index % 3 == 0 then 1.05 else 0.5 + math.random() * 0.3)
+		local thick = reach * 0.11
+		local spike = Vfx.sliver(
+			CFrame.lookAlong(at, out),
+			Vector3.one * 0.3,
+			if index % 2 == 0 then ROSE else color,
+			0.3
+		)
+		Vfx.tween(spike, 0.07, {
+			Size = Vector3.new(thick, thick, long),
+			CFrame = CFrame.lookAlong(at + out * long * 0.5, out),
+		})
+		task.delay(0.09, Vfx.tween, spike, 0.2, {
+			Size = Vector3.new(0.03, 0.03, long * 0.7),
+			CFrame = CFrame.lookAlong(at + out * long * 0.9, out),
+		})
+	end
+	for _ = 1, swirls do
+		if take(7, 0.45) then
+			task.delay(0.1, Vfx.swirl, at, reach * 0.5, color, 0.3, 7)
+		end
+	end
+end
+
 -- hit: as the server sends it, `at` where, `way` the way the blade goes, `strong` next to a plain hit.
-function Impact.hit(hit: any, at: Vector3, way: Vector3, color: Color3, strong: number)
+-- place: the how manieth of those hit at once; only the first ones get the whole show.
+function Impact.hit(
+	hit: any,
+	at: Vector3,
+	way: Vector3,
+	color: Color3,
+	strong: number,
+	place: number
+)
 	local view = hit.id and Units.views[hit.id]
 	local info = if view then view.info else {}
 	local stuff = stuffOf(info)
-	sparks(at, way, color, math.floor(math.clamp(3 + strong * 2, 4, 10)), 4 + strong * 1.6)
+	local size = (info.scale or 1) * (if hit.big then 1.8 else 1)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	spikes(
+		at + (eye - at).Unit * 1.6 * size, -- before the body, not inside it
+		math.min(math.clamp(3.2 + strong, 3.8, 6) * size, if hit.big then 9 else 6.5),
+		if place > 2 then 0 elseif small or place == 2 then 1 else 2,
+		if hit.crit then GOLD else RED
+	)
+	sparks(at, way, color, math.floor(math.clamp(1 + strong * 1.5, 2, 7)), 4 + strong * 1.6)
 	if stuff.sound then
 		Sounds.play(stuff.sound, at, 0.07)
 	end
@@ -134,7 +200,6 @@ function Impact.hit(hit: any, at: Vector3, way: Vector3, color: Color3, strong: 
 	end
 	-- a glowing cut that stays on it for a moment
 	if hit.id and view and pieces < MOST then
-		local size = (info.scale or 1) * (if hit.big then 2.4 else 1)
 		local lean = (math.random() - 0.5) * 2.4
 		local mark = Vfx.sliver(CFrame.new(at), Vector3.new(0.22, 0.22, 3 * size), color, 0.42)
 		local lift = at.Y - Ground.at(view.x, view.z)
@@ -150,7 +215,6 @@ function Impact.hit(hit: any, at: Vector3, way: Vector3, color: Color3, strong: 
 		end)
 	end
 	if hit.crit then
-		local eye = workspace.CurrentCamera.CFrame.Position
 		for turn = 0, 1 do
 			local face = CFrame.lookAt(at, eye) * CFrame.Angles(0, 0, 0.6 + turn * math.pi / 2)
 			local ray = Vfx.sliver(
@@ -174,16 +238,8 @@ function Impact.hit(hit: any, at: Vector3, way: Vector3, color: Color3, strong: 
 end
 
 -- What lies on the ground flies up: grass, snow, sand or ash, in the ground's own colour.
-local look = RaycastParams.new()
-look.FilterType = Enum.RaycastFilterType.Include
 function Impact.ground(at: Vector3, reach: number, count: number)
-	look.FilterDescendantsInstances = { workspace.Terrain }
-	local hit = workspace:Raycast(at + UP * 6, UP * -16, look)
-	local color = rgb(214, 200, 176)
-	if hit and hit.Material ~= Enum.Material.Water then
-		local ok, found = pcall(workspace.Terrain.GetMaterialColor, workspace.Terrain, hit.Material)
-		color = if ok then found else color
-	end
+	local color = Vfx.soil(at)
 	local foot = Ground.point(at.X, at.Z, 0.4)
 	for index = 1, if small then count // 2 else count do
 		local angle = index / count * math.pi * 2 + math.random() * 0.5

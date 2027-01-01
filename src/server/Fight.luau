@@ -120,16 +120,6 @@ local function mayFight(player: Player, fight: State): boolean
 		and os.clock() >= fight.brokenUntil -- nor with a broken guard
 end
 
--- Slightly early requests are fine: the client's clock and the network are not exact.
-local function ready(fight: State, name: string, wait: number): boolean
-	local now = os.clock()
-	if not fight.quick and now < (fight.readyAt[name] or 0) then
-		return false
-	end
-	fight.readyAt[name] = now + wait * 0.9
-	return true
-end
-
 -- Takes the energy for a dash or a move, or says no. A little less than it costs is enough: the
 -- player's screen counts for itself and may be a moment ahead.
 local function pay(fight: State, cost: number): boolean
@@ -142,6 +132,19 @@ local function pay(fight: State, cost: number): boolean
 		left = math.max(0, left - cost)
 	end
 	fight.energy, fight.energyAt = left, now
+	return true
+end
+
+-- Starts the wait of something, or says no. With a cost it is only started when there is energy for it.
+-- Slightly early requests are fine: the client's clock and the network are not exact.
+local function ready(fight: State, name: string, wait: number, cost: number?): boolean
+	local now = os.clock()
+	if not fight.quick and now < (fight.readyAt[name] or 0) then
+		return false
+	elseif cost and not pay(fight, cost) then
+		return false
+	end
+	fight.readyAt[name] = now + wait * 0.9
 	return true
 end
 
@@ -478,6 +481,23 @@ local function gain(profile: Rules.Profile, fight: State, power: number)
 	end
 end
 
+-- A blow of the class's own weapon has landed: the player learns from it.
+local function train(player: Player, profile: Rules.Profile, fight: State)
+	if fight.fists and profile.style ~= "Giant" then
+		return
+	end
+	local most = Powers.Mastery.hits[#Powers.Mastery.hits]
+	if (profile.mastery[profile.style] or 0) >= most then
+		return
+	end
+	local level = Rules.useWeapon(profile)
+	Wire.get("Fx"):FireClient(player, "Mastery", {
+		style = profile.style,
+		landed = profile.mastery[profile.style],
+		level = level, -- only when it is a new one
+	})
+end
+
 local function damageOf(profile: Rules.Profile, fight: State, mult: number): number
 	return Rules.swordDamage(profile) * mult * (1 + fight.grow * Powers.Grow.damage)
 end
@@ -697,6 +717,7 @@ function Fight.swing(
 			})
 		then
 			gain(profile, fight, Powers.Gain.attack * wait)
+			train(player, profile, fight)
 		end
 		if last then
 			for _, unit in units do
@@ -823,11 +844,14 @@ function Fight.defend(
 	return rest
 end
 
--- The others see how a player flips, rolls or lands. Only a picture, so nothing is checked but the name.
+-- The others see how a player flips, rolls or lands. Only a picture, so nothing is checked but the name;
+-- a flip is a jump in the air and costs energy.
 local POSES = { Flip = true, Roll = true, Land = true, Skid = true, Kick = true, Dive = true }
-function Fight.pose(player: Player, name: any, direction: any)
+function Fight.pose(player: Player, fight: State, name: any, direction: any)
 	local way = flat(direction)
 	if type(name) ~= "string" or not POSES[name] or not way then
+		return
+	elseif name == "Flip" and not pay(fight, Powers.Air.energy) then
 		return
 	end
 	for other, leader in Army.leaders do
@@ -843,13 +867,13 @@ function Fight.pose(player: Player, name: any, direction: any)
 end
 
 -- A dash moves only the player's own body; the others get to see it.
-function Fight.dash(player: Player, fight: State, direction: any, slide: boolean?)
+-- air: where it began; only the picture depends on it.
+function Fight.dash(player: Player, fight: State, direction: any, slide: boolean?, air: boolean?)
 	local way = flat(direction)
 	if
 		not way
 		or not mayFight(player, fight)
-		or not ready(fight, "dash", Powers.Dash.cooldown)
-		or not pay(fight, Powers.Dash.energy)
+		or not ready(fight, "dash", Powers.Dash.cooldown, Powers.Dash.energy)
 	then
 		return
 	end
@@ -863,7 +887,7 @@ function Fight.dash(player: Player, fight: State, direction: any, slide: boolean
 			Wire.get("Fx"):FireClient(
 				other,
 				"Dash",
-				{ user = player.UserId, dx = way.X, dz = way.Z, slide = slide }
+				{ user = player.UserId, dx = way.X, dz = way.Z, slide = slide, air = air }
 			)
 		end
 	end
@@ -884,7 +908,9 @@ function Fight.move(
 		return
 	end
 	local move = Powers.Moves[name]
-	if not ready(fight, name, move.cooldown) or not pay(fight, Powers.Energy.moves[slot]) then
+	if not fight.quick and not Rules.hasMove(profile, slot) then
+		return
+	elseif not ready(fight, name, move.cooldown, Rules.moveCost(profile, slot)) then
 		return
 	end
 	fight.freshUntil = 0
@@ -961,6 +987,7 @@ function Fight.move(
 				then
 					gained = true
 					gain(profile, fight, Powers.Gain.move)
+					train(player, profile, fight)
 				end
 			end)
 		end
@@ -994,6 +1021,7 @@ function Fight.move(
 			then
 				gained = true
 				gain(profile, fight, Powers.Gain.move)
+				train(player, profile, fight)
 			end
 		end)
 	end

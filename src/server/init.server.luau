@@ -89,6 +89,7 @@ local function push(player: Player, session: Session)
 		upgrades[name] = Rules.upgradePrice(profile, name) or -1
 	end
 	local carrying = Camps.carriedBy(player) ~= nil
+	player:SetAttribute("Carrying", carrying or nil) -- the others see full hands
 	local goal, text, level = Rules.goal(profile, carrying)
 	local level_, levelPart = Rules.level(profile)
 	state:FireClient(player, {
@@ -96,6 +97,7 @@ local function push(player: Player, session: Session)
 		hit = Rules.swordDamage(profile) * Powers.plain(profile.style, session.fight.fists).mult, -- a plain hit now
 		level = level_,
 		levelPart = levelPart,
+		mastery = profile.mastery,
 		income = Rules.income(profile),
 		clones = clones,
 		army = Rules.slots(profile, "army"),
@@ -351,14 +353,14 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		takeHand(player, session, false)
 		Fight.move(player, session.profile, session.fight, slot, direction, aim)
 	end,
-	Dash = function(player, session, direction, slide)
-		Fight.dash(player, session.fight, direction, slide == true)
+	Dash = function(player, session, direction, slide, air)
+		Fight.dash(player, session.fight, direction, slide == true, air == true)
 	end,
 	Block = function(player, session, on)
 		Fight.block(player, session.fight, on == true)
 	end,
-	Pose = function(player, _, name, direction)
-		Fight.pose(player, name, direction)
+	Pose = function(player, session, name, direction)
+		Fight.pose(player, session.fight, name, direction)
 	end,
 	Ult = function(player, session, direction)
 		takeHand(player, session, false)
@@ -451,16 +453,14 @@ Army.onKnockedOut = function(unit, by)
 			if unit.boss then Powers.Gain.boss else Powers.Gain.guard
 		)
 		session.dirty = true
-		learn(
-			by,
-			session,
-			Config.Level.guard[unit.level] * (if unit.boss then Config.Level.boss else 1)
-		)
+		local xp = Config.Level.guard[unit.level] * (if unit.boss then Config.Level.boss else 1)
+		learn(by, session, xp)
 		tell(by, "Kill", {
 			id = unit.id,
 			x = unit.x,
 			z = unit.z,
 			coins = coins,
+			xp = xp,
 			boss = unit.boss,
 			own = Fight.landing == by, -- by the player's own hand, not a clone's
 		})
@@ -483,10 +483,6 @@ Fight.onRivalHit = function(player, damage, by, ult)
 		human:TakeDamage(damage)
 		tell(player, "Hurt", { damage = damage, x = from and from.x, z = from and from.z })
 		Camps.carrierHit(player)
-		if human.Health <= 0 then
-			tell(player, "Say", `{by.DisplayName} beat you!`)
-			tell(by, "Say", `You beat {player.DisplayName}!`)
-		end
 	end
 end
 
@@ -521,6 +517,7 @@ Camps.onCleared = function(camp, player)
 		tell(player, "Cleared", {
 			level = camp.level,
 			coins = coins,
+			xp = Config.Level.clear[camp.level],
 			first = first,
 			unlocked = if first then Journey.words(camp.level) else nil,
 			camp = camp.model.Name,

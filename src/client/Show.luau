@@ -1269,6 +1269,51 @@ local ULTS: { [string]: Ult } = {
 
 -- Called by the main script -----------------------------------------------------------------------
 
+-- What the blade passes stays for a moment as a see-through white fan with a bright edge.
+local function fan(character: Model, seconds: number)
+	local gear = Gear.of(character)
+	local blade: BasePart? = nil
+	for _, part in if gear then gear:GetChildren() else {} do
+		if part:IsA("BasePart") and part.Name ~= Gear.Shield then
+			if not blade or part.Size.Y > (blade :: BasePart).Size.Y then
+				blade = part
+			end
+		end
+	end
+	if not blade then
+		return
+	end
+	local made: { Instance } = {}
+	local function spot(up: number): Attachment
+		local at = Instance.new("Attachment")
+		at.Position = UP * (blade :: BasePart).Size.Y * up
+		at.Parent = blade
+		table.insert(made, at)
+		return at
+	end
+	local function trail(from: number, to: number, see: number, lasts: number, glow: number)
+		local one = Instance.new("Trail")
+		one.Attachment0, one.Attachment1 = spot(from), spot(to)
+		one.Color = ColorSequence.new(WHITE)
+		one.Transparency = NumberSequence.new(see, 1)
+		one.Lifetime = lasts
+		one.LightEmission, one.LightInfluence = glow, 0
+		one.MinLength = 0.05
+		one.Parent = blade
+		table.insert(made, one)
+		task.delay(seconds, function()
+			one.Enabled = false
+		end)
+	end
+	trail(-0.2, 0.5, 0.6, 0.2, 0.3)
+	trail(0.44, 0.5, 0, 0.26, 1)
+	task.delay(seconds + 0.3, function()
+		for _, each in made do
+			each:Destroy()
+		end
+	end)
+end
+
 -- A plain hit: the body and its light together. `step`: which hit of the row (Powers.Combo). `to` is
 -- where the foe is, for a star or an arrow.
 function Show.attack(
@@ -1356,11 +1401,12 @@ function Show.attack(
 			end
 		end
 		task.delay(cut.wind, function()
+			fan(character, cut.sweep + 0.05)
 			local at = turn + root.Position + UP * 0.8 * size
 			local reach = info.attack.range * 0.7 * size
 			local arc = if cut.back then -wide else wide
 			local pieces = if cut.spin then 34 else nil
-			local thick = (if last then 1.7 else 1.1) * size
+			local thick = (if last then 1.2 else 0.7) * size
 			Vfx.slash(at, reach, arc, thick, info.hot, 0.24, cut.sweep, root, pieces)
 			-- a thin white edge outside it, which stays a little longer
 			Vfx.slash(
@@ -1374,12 +1420,12 @@ function Show.attack(
 				root,
 				pieces
 			)
-			-- a dark edge inside it, so the light reads on snow and sand too
+			-- a thin dark edge inside it, so the light reads on snow and sand too
 			Vfx.slash(
 				at,
-				reach - 0.8 * size,
+				reach - 0.55 * size,
 				arc,
-				0.6 * size,
+				0.3 * size,
 				info.glow:Lerp(Color3.new(), 0.62),
 				0.2,
 				cut.sweep,
@@ -1600,18 +1646,56 @@ function Show.swing(data: any)
 	end
 end
 
--- A dash: a ring where it starts, the body in the wind, thin trails from hands and feet.
+-- A dash, with thin trails from hands and feet.
 local TRAILED = { "LeftHand", "RightHand", "LeftFoot", "RightFoot" }
 local TRAILED_BLOCKY = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
-function Show.dashed(root: BasePart, way: Vector3, slide: boolean?)
+local KICKED = { rgb(104, 74, 48), rgb(28, 24, 24), WHITE } -- what a start throws back: brown, black, white
+function Show.dashed(root: BasePart, way: Vector3, slide: boolean?, air: boolean?)
 	local character = root.Parent :: Model
+	local size = character:GetScale()
 	if slide then -- low on the ground, with dust instead of a ring
 		Body.act(character, "Slide", way)
 		dust(root.Position - UP * 2.6, 5, 6)
-	else
-		Vfx.hoop(root.Position, way, 5, WHITE, 0.3)
+	elseif air then -- through a ring, with thin lines along the body, then a long glide
+		Vfx.hoop(root.Position + way, way, 5, WHITE, 0.3)
+		Body.dash(character, way, true)
+		for index = 1, 7 do
+			local angle = index / 7 * math.pi * 2
+			local off = way:Cross(UP) * math.cos(angle) * 2.4 + UP * math.sin(angle) * 2.4
+			local from = root.Position + off * size + way * math.random() * 2
+			local line = Vfx.sliver(
+				CFrame.lookAlong(from, way),
+				Vector3.new(0.1, 0.1, 5),
+				if index % 3 == 0 then KICKED[2] else WHITE,
+				0.12
+			)
+			Vfx.tween(line, 0.12, {
+				CFrame = CFrame.lookAlong(from - way * 5, way),
+				Size = Vector3.new(0.03, 0.03, 8),
+			})
+		end
+	else -- streaks across the way at the start, then sand
 		Body.dash(character, way)
+		local side = way:Cross(UP)
+		for index = 1, 9 do
+			local from = root.Position
+				- way * (0.5 + math.random() * 1.5)
+				+ UP * (math.random() * 2.4 - 2.4) * size
+				+ side * (math.random() - 0.5) * 2
+			local streak = Vfx.sliver(
+				CFrame.lookAlong(from, side),
+				Vector3.new(0.25, 0.25, 3),
+				KICKED[index % 3 + 1],
+				0.14
+			)
+			Vfx.tween(streak, 0.13, {
+				CFrame = CFrame.lookAlong(from - way * 2, side),
+				Size = Vector3.new(0.08, 0.08, 7 + math.random() * 4),
+			})
+		end
+		Vfx.clouds(root, 2.6 * size, Vfx.soil(root.Position), 0.34)
 	end
+	local lasts = if air then Powers.Dash.glide else 0.26
 	for _, name in if character:FindFirstChild("LeftHand") then TRAILED else TRAILED_BLOCKY do
 		local limb = character:FindFirstChild(name)
 		if not limb then
@@ -1628,11 +1712,11 @@ function Show.dashed(root: BasePart, way: Vector3, slide: boolean?)
 		trail.Transparency = NumberSequence.new(0.15, 1)
 		trail.WidthScale = NumberSequence.new(1, 0.1)
 		trail.Parent = limb
-		task.delay(0.26, function()
+		task.delay(lasts, function()
 			trail.Enabled = false
 		end)
 		for _, each in { high, low, trail } :: { Instance } do
-			task.delay(0.55, each.Destroy, each)
+			task.delay(lasts + 0.3, each.Destroy, each)
 		end
 	end
 end
@@ -1641,7 +1725,7 @@ end
 function Show.othersDash(data: any)
 	local root = Show.rootOf(data.user)
 	if root and near(root.Position, 140) then
-		Show.dashed(root, Vector3.new(data.dx, 0, data.dz), data.slide)
+		Show.dashed(root, Vector3.new(data.dx, 0, data.dz), data.slide, data.air)
 		Sounds.play("Dash", root.Position)
 	end
 end
@@ -1650,7 +1734,7 @@ end
 function Show.thrown(data: any, fly: (BasePart, Vector3) -> ())
 	local root = Show.rootOf(data.user)
 	if root and near(root.Position, 160) then
-		Vfx.blink(root.Parent :: Model)
+		Vfx.blink(root.Parent :: Model, rgb(255, 44, 52), 0.2)
 		Body.move(root.Parent :: Model, "Thrown", true)
 		if data.user == Players.LocalPlayer.UserId then
 			fly(root, Vector3.new(data.dx, 0, data.dz))

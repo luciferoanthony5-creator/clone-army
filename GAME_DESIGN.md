@@ -185,7 +185,7 @@ Players can fight each other everywhere except in the shop hub; homes are not sa
 boat, or for 5 seconds after a start unless they attack first. A hit does 45% of what a guard would take and never more
 than 30% of the other's full health (60% for a finishing move), so strong players cannot end a new one in
 one hit. Three hits knock a carried cage loose. The clones of both sides join in while their
-player has them on Charge, and fight each other too. It is only combat: no reward, no record, no parties (owner).
+player has them on Charge, and fight each other too. It is only combat: no reward, no record, no message about who beat whom, no parties (owner).
 
 **Clashing weapons**, wherever a player fights: two swings that meet within a quarter of a second give sparks and
 a ring of metal, hurt nobody and push both players apart. A guard's blow can be met the same way. Not for
@@ -205,7 +205,16 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
 - **Defence.** C blocks from the front and takes most of a blow until the guard breaks. A block or a dash just before
   the blow lands takes all of it, and the next hit is a counter. Guards show a red outline 0.35 seconds before they hit.
 - What is built and what is still open: `combat-ideas.md`.
-- Whoever is hit blinks white. A dash leans into its way, with a ring and thin trails that everybody sees.
+- Whoever is hit blinks red, with a red and white star; numbers start white and turn red; a blade leaves a see-through fan.
+  Enemies have a name and level over their heads (in a crowd only the nearest) and a bar from green over yellow to red.
+  A beaten one glows cyan, with swirls, and ends in sparkles. Two small lines at the top tell the coins and experience.
+- A dash on the ground is a long stride with streaks and sand; in the air it has a ring and lines and glides on.
+- **One double jump**, and one dash in the air, until the next landing: jumping must not become flying (owner, 2026-12-31). Two
+  who fight their way up with hits in the air may get over a boundary; that edge case is fine (owner).
+  `scripts/climb.luau` tries to get over the mountains: the green ones and the Frozen Wall hold, the narrow crater rim does not
+  (by jumping again off its steep rock).
+- **Mastery** (Claude's decision, 2026-12-31, from the plan after the owner's video): hits with a weapon raise its mastery, 1 to 5.
+  The second move opens at 3; at 5 moves cost a third less energy. Older saves keep both moves. Numbers: `Powers.Mastery`.
 - Finishing moves: one comes with each style, and Black Sun is the prize for beating the crater. All hit equally hard;
   a rarer one is a better show, not a stronger one. Each has its own short film.
 - **A finishing move is charged slowly, by playing rather than waiting** (owner, 2026-12-27): hits, moves,
@@ -216,7 +225,7 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
   picture, the hit is one blink of negative colours, a star of slivers and a second sky. No blink for
   players who ask their device for less motion.
 - There are no loot boxes. Eggs hold clones, cost coins rather than Robux (owner), and show their odds.
-- **Energy** (owner, 2026-12-31): dashes and the moves on Q and E use it up and the moves keep their waiting times as
+- **Energy** (owner, 2026-12-31): dashes, the double jump and the moves on Q and E use it up and the moves keep their waiting times as
   well; hits, blocks and finishing moves are free. It fills up all the time, also in a fight. Numbers: `Powers.Energy`.
 - The battle screen is dark red and gold (owner's pick, 2026-12-31: `options/battle-screen/new/final.png`): level, menu,
   coins, then level, health and energy bars in the lower left, the army orders as small diamonds over them (Z, V, B), a

@@ -257,7 +257,8 @@ Powers.Air = {
 	reach = 9, -- how much higher or lower than the player a blade still meets
 	rivals = 3, -- throws a player takes in a row before they break free
 	free = 2.5, -- and for how long they cannot be thrown then
-	jump = 50, -- the second jump
+	jump = 50, -- the second jump; one until the next landing (owner, 2026-12-31)
+	energy = 16,
 	kick = 40, -- off a wall
 }
 
@@ -309,9 +310,18 @@ Powers.Dash = {
 	energy = 16,
 	speed = 105,
 	seconds = 0.2,
+	glide = 0.4, -- in the air it lasts longer and slows down on the way
+	glideSpeed = 92,
+	glideEnd = 38,
 	colors = { rgb(95, 230, 224), rgb(12, 148, 184) },
 	pattern = "stripes",
 }
+
+-- Mastery of each class's weapon grows with every blow of it that lands; fists teach nothing. Nobody loses a
+-- move by it: an older save keeps those of its classes (Rules.startMastery).
+-- hits: how many each level takes, in all. second: the level that opens the move on E. cheap: the level from
+-- which both moves cost only `share` of their energy.
+Powers.Mastery = { hits = { 0, 12, 35, 110, 260 }, second = 3, cheap = 5, share = 0.67 }
 
 -- Power fills the finishing move, 0 to 100, and never by waiting. Playing one camp through (fight,
 -- beat it, carry its cage home) gives about half; a boss fight about a quarter.

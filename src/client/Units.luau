@@ -389,6 +389,16 @@ local function puff(at: Vector3, color: Color3, count: number, size: number)
 end
 Units.puff = puff
 
+-- The level is that of the camp, as on its sign.
+local NAMES = { Raider = "Raider", Dark = "Dark Knight", Troll = "Troll", Golem = "Lava Golem" }
+local function nameOf(info: any): string
+	local name = (NAMES :: any)[info.folk] or "Guard"
+	if info.kind == "Archer" then
+		name = if info.folk == "Dark" then "Dark Archer" else name .. " Archer"
+	end
+	return `{name}  Lv. {info.level}`
+end
+
 local function setBar(view: View)
 	local model = view.model
 	local body = view.body
@@ -397,12 +407,13 @@ local function setBar(view: View)
 		return
 	end
 	local bar = view.bar
+	local foe = view.info.owner == 0
 	if not bar then
-		if view.hp >= 1 then
+		if view.hp >= 1 and not foe then -- an enemy has its name over it from the start
 			return
 		end
 		local up = if body then body.mesh.Size.Y / 2 + 0.7 else 1.6 * view.info.scale
-		bar = Bars.make(head, up, view.info.owner ~= 0, false)
+		bar = Bars.make(head, up, if foe then nameOf(view.info) else nil)
 		view.bar = bar
 	end
 	Bars.set(bar :: Bars.Bar, math.clamp(view.hp, 0, 1))
@@ -1092,7 +1103,8 @@ local function moved(packed: buffer)
 	end
 end
 
--- Whoever is beaten flies off the way of the last blow, turns over and is gone in a puff.
+-- Whoever is beaten flies off the way of the last blow and turns into a glowing shape on the way, with
+-- strokes of light round it; then only a cloud of sparkles is left.
 type Fallen = {
 	root: BasePart,
 	model: Model,
@@ -1103,15 +1115,24 @@ type Fallen = {
 	floor: number,
 	color: Color3,
 	size: number,
+	swirled: boolean?,
 }
 local fallen: { Fallen } = {}
-local FALL = 0.75
+local FALL = 0.6
 local function fall(view: View, color: Color3): boolean
 	local root, model = view.root, view.model
 	if not root or not model or not model.Parent or view.beast or #fallen >= 10 then
 		return false
 	end
 	model.Parent = Vfx.folder -- no longer one of the units: nobody aims at it
+	local glow = Instance.new("Highlight")
+	glow.FillColor, glow.OutlineColor = color, Color3.new(1, 1, 1)
+	glow.FillTransparency, glow.OutlineTransparency = 1, 1
+	glow.DepthMode = Enum.HighlightDepthMode.Occluded
+	glow.Parent = model
+	TweenService
+		:Create(glow, TweenInfo.new(0.22), { FillTransparency = 0, OutlineTransparency = 0.2 })
+		:Play()
 	local now = os.clock()
 	local way = if view.push and now - (view.pushAt or 0) < 1.2
 		then view.push
@@ -1137,13 +1158,19 @@ local function stepFallen()
 		local t = now - each.at
 		if t > FALL or not each.model.Parent then
 			table.remove(fallen, index)
-			puff(each.root.Position, each.color, 7, 1.5 * each.size)
+			Vfx.sparkles(each.root.Position, each.color, 34, each.size)
 			each.model:Destroy()
 			continue
 		end
 		local spot = each.from.Position + each.way * t - Vector3.yAxis * 45 * t * t
 		if spot.Y < each.floor then
 			spot = Vector3.new(spot.X, each.floor, spot.Z)
+		end
+		if not each.swirled and t > 0.2 then
+			each.swirled = true
+			for _ = 1, if #fallen > 3 then 1 else 2 do
+				Vfx.swirl(spot, 3.2 * each.size, each.color, 0.4, 7)
+			end
 		end
 		each.root.CFrame = CFrame.new(spot)
 			* CFrame.fromAxisAngle(each.axis, math.min(t * 7, 5.2))
@@ -1158,8 +1185,8 @@ local function gone(id: number, why: string)
 	end
 	views[id] = nil
 	local color = if view.info.owner == 0
-		then Color3.fromRGB(150, 110, 190)
-		else Color3.new(1, 1, 1)
+		then Color3.fromRGB(96, 255, 236)
+		else Color3.fromRGB(190, 214, 255)
 	local at = Ground.point(view.x, view.z, 3 + Units.heightOf(view))
 	if view.bar then
 		if why == "ko" then
@@ -1172,8 +1199,9 @@ local function gone(id: number, why: string)
 		if fall(view, color) then
 			return
 		end
+		Vfx.sparkles(at, color, if view.info.boss then 120 else 24, view.info.scale)
 	end
-	if why ~= "swap" then
+	if why ~= "swap" and (why ~= "ko" or view.info.boss) then
 		puff(at, color, if view.info.boss then 30 else 7, 1.5 * view.info.scale)
 	end
 	if view.model then
@@ -1238,8 +1266,9 @@ function Units.freeze(hits: { any })
 	end
 end
 
--- Those who were hit blink white, a few at a time; `throw`: they stop for a blink and then fly.
+-- Those who were hit blink red, a few at a time; `throw`: they stop for a blink and then fly.
 local BLINKS = 4
+local HIT = Color3.fromRGB(255, 44, 52)
 function Units.struck(hits: { any }, throw: boolean)
 	local now, blinks = os.clock(), 0
 	for _, hit in hits do
@@ -1249,7 +1278,7 @@ function Units.struck(hits: { any }, throw: boolean)
 		end
 		if view.model and view.model.Parent and not view.beast and blinks < BLINKS then
 			blinks += 1
-			Vfx.blink(view.model)
+			Vfx.blink(view.model, HIT, 0.2)
 		end
 		if throw and not view.info.boss then
 			view.still, view.flash = now + 0.09, 1
@@ -1301,6 +1330,7 @@ local function step(dt: number)
 			and (Vector3.new(view.x, eye.Y, view.z) - eye).Magnitude < VIEW_DISTANCE
 		then
 			dress(view)
+			setBar(view)
 			made += if view.model then 1 else 0
 		end
 		local root, model = view.root, view.model

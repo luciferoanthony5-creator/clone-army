@@ -547,17 +547,21 @@ local function dash(root: BasePart, human: Humanoid, quick: boolean)
 	endGather()
 	Leaps.drop()
 	Leaps.fast(way)
-	Leaps.push(root, way, Powers.Dash.speed, Powers.Dash.seconds, air)
+	local rule = Powers.Dash
+	if air then
+		Leaps.push(root, way, rule.glideSpeed, rule.glide, true, rule.glideEnd)
+	else
+		Leaps.push(root, way, rule.speed, rule.seconds)
+	end
 	if slide then
 		blocking = false
 		Battle.blocking(false)
 	end
-	Show.dashed(root, way, slide)
-	Eye.widen(5, Powers.Dash.seconds)
+	Show.dashed(root, way, slide, air)
+	Eye.widen(5, if air then rule.glide else rule.seconds)
 	dashAt = os.clock()
-	Units.puff(root.Position - Vector3.new(0, 2, 0), Color3.fromRGB(150, 245, 240), 7, 1.3)
-	Sounds.play("Dash", nil, nil, if air then 1.2 elseif slide then 0.8 else 1)
-	act:FireServer("Dash", way, slide)
+	Sounds.play("Dash", nil, nil, if slide then 0.85 else 1)
+	act:FireServer("Dash", way, slide, air)
 	Battle.used("dash", if quick then 0 else Powers.Dash.cooldown)
 	Battle.spend(if quick then 0 else Powers.Dash.energy)
 end
@@ -590,7 +594,13 @@ local function press(slot: string): boolean
 		return true
 	end
 	local index = if slot == "one" then 1 else 2
-	if not quick and not Battle.has(Powers.Energy.moves[index]) then
+	if not quick and Battle.locked(slot) then
+		Battle.refuse(slot)
+		Hud.say(
+			`Land more hits with your {string.lower(Powers.Styles[Fighter.style].weapon)} to open this move!`
+		)
+		return true
+	elseif not quick and not Battle.has(Battle.cost(slot)) then
 		Battle.lacks(slot)
 		return true
 	end
@@ -613,7 +623,7 @@ local function press(slot: string): boolean
 		task.spawn(dashCut, root, human, way, foe and foe.info.id)
 	end
 	Battle.used(slot, if quick then 0 else move.cooldown)
-	Battle.spend(if quick then 0 else Powers.Energy.moves[index])
+	Battle.spend(if quick then 0 else Battle.cost(slot))
 	return true
 end
 
@@ -856,6 +866,16 @@ function Fighter.start()
 		if slot == "block" then
 			Fighter.block(false)
 		end
+	end
+	Leaps.pay = function(cost)
+		if player:GetAttribute("NoWait") == true then
+			return true
+		elseif not Battle.has(cost) then
+			Battle.lacks("dash")
+			return false
+		end
+		Battle.spend(cost)
+		return true
 	end
 	Leaps.free = function()
 		local root = fighter()

@@ -106,6 +106,9 @@ local COMMANDS: { [string]: Command } = {
 					profile.ults[name] = true
 				end
 			end
+			for name in Powers.Styles do
+				profile.mastery[name] = Powers.Mastery.hits[#Powers.Mastery.hits]
+			end
 			fillArmy(profile, "Galaxy")
 			refreshClones(player, session)
 			return "You have everything!"
@@ -140,6 +143,18 @@ local COMMANDS: { [string]: Command } = {
 			local level = math.clamp(math.floor(tonumber(words[1]) or 10), 1, Config.Level.most)
 			session.profile.xp = Rules.xpFor(level)
 			return `Level {level}`
+		end,
+	},
+	mastery = {
+		use = "/mastery 3",
+		help = "how well you handle every weapon, 1 to the most",
+		run = function(_, session, words)
+			local steps = Powers.Mastery.hits
+			local level = math.clamp(math.floor(tonumber(words[1]) or #steps), 1, #steps)
+			for name in Powers.Styles do
+				session.profile.mastery[name] = steps[level]
+			end
+			return `Mastery {level}`
 		end,
 	},
 	upgrades = {

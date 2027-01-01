@@ -377,6 +377,36 @@ local CASES: { [string]: () -> () } = {
 		Rules.startXp(saved)
 		check(saved.xp == 20, "only once")
 	end,
+	["use of a weapon opens its second move, and older saves keep theirs"] = function()
+		local profile, rule = Rules.newProfile(), Powers.Mastery
+		check(Rules.hasMove(profile, 1) and not Rules.hasMove(profile, 2))
+		for _ = 1, rule.hits[rule.second] - 1 do
+			Rules.useWeapon(profile)
+		end
+		check(not Rules.hasMove(profile, 2) and Rules.useWeapon(profile) == rule.second)
+		check(Rules.hasMove(profile, 2) and Rules.moveCost(profile, 2) == Powers.Energy.moves[2])
+		for _ = 1, rule.hits[#rule.hits] * 2 do
+			Rules.useWeapon(profile)
+		end
+		check(
+			Rules.mastery(profile, "Sword") == #rule.hits
+				and profile.mastery.Sword == rule.hits[#rule.hits]
+		)
+		check(Rules.moveCost(profile, 2) < Powers.Energy.moves[2], "a master pays less")
+		for best = 0, #Config.Camps do -- every class an older save has keeps both moves
+			local saved: any = Rules.newProfile()
+			saved.best, saved.mastery = best, nil
+			Rules.startMastery(saved)
+			Rules.repair(saved)
+			for name in Powers.Styles do
+				saved.style = name
+				check(Rules.hasMove(saved, 2) == Rules.hasStyle(saved, name), name)
+			end
+		end
+		local new: any = Rules.newProfile()
+		Rules.startMastery(new)
+		check(not Rules.hasMove(new, 2), "a new player learns it")
+	end,
 	["health grows with its upgrade, also in an older save"] = function()
 		local profile = Rules.newProfile()
 		check(Rules.health(profile) == Config.Health.first[1])

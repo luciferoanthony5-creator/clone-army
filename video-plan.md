@@ -56,15 +56,25 @@ We have and the video does not show: a clone army, blocking, air rows, heavy hit
 ## Decided by the owner (2026-12-31, evening)
 
 1. Players start with fists; the class weapon is on the back. In the code.
-2. The level is a real one and makes stronger. In the code. Mastery of weapons is not decided.
+2. The level is a real one and makes stronger. In the code. Mastery: see below.
 3. Moves on Q and E cost energy and keep their waiting time. In the code.
 4. Camera films only for finishing moves; scaled back for everything else. In the code.
 5. No side dash of its own: A or D and dash. In the code since commit 88da030.
 6. Screen: dark red and gold (choice C) with the task bar of A and the move list on the right. In the code.
 7. Arrows on the ground like a conveyor belt. In the code since commit 88da030.
 
-All of it is live since 2027-01-01, 03:10 UTC. Open from the list above: the dash's new streaks, air dash and
-whoosh, and all of step 4 (feel of hits).
+Points 1 to 7 are live since 2027-01-01, 03:10 UTC.
+
+## Built after that (2026-12-31, night)
+
+- Ground dash with streaks and sand, air dash with ring, lines and a longer glide. All of step 4 (feel of hits), the raised
+  fists, and the two small lines for coins and experience at the top.
+- **One double jump and one air dash**, not again and again (owner: "I don't think repeated air jumps should allow players to
+  fly. One double jump is good."). The double jump costs 16 energy.
+- **Mastery, a light version, decided by Claude**: hits with a weapon raise it from 1 to 5; the second move opens at 3, and at 5
+  moves cost a third less energy. Nobody loses a move: older saves keep both.
+- Left out: compass, teams and bounty, healing of our own. The owner has not asked for them.
+- Open: the owner picks the dash sound in the sound board. Number 1 is in the game until then.
 
 ## The dash sound
 

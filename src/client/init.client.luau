@@ -223,7 +223,7 @@ local function callArmy()
 		calledAt = os.clock()
 		Hud.say(
 			if UserInputService.KeyboardEnabled
-				then "Press 2 to charge: your clones join the fight!"
+				then "Press V to charge: your clones join the fight!"
 				else "Tap Charge: your clones join the fight!"
 		)
 	end
@@ -275,6 +275,23 @@ local FX: { [string]: (any, any?) -> () } = {
 			Sounds.play("Upgraded")
 			Hud.banner(`LEVEL {data.level}!`, "You hit harder and have more health", YELLOW)
 		end)
+	end,
+	Mastery = function(data) -- a blow with the weapon has landed
+		local rule = Powers.Mastery
+		if state then
+			state.mastery[data.style] = data.landed
+			Battle.setMastery(Rules.mastery(state, style))
+		end
+		if data.level == rule.second then
+			Sounds.play("Upgraded")
+			local move = Powers.Moves[Powers.Styles[data.style].moves[2]]
+			Hud.banner("NEW MOVE!", `{move.name} is open`, YELLOW)
+		elseif data.level == rule.cheap then
+			Sounds.play("Upgraded")
+			Hud.banner(`MASTERY {data.level}!`, "Your moves cost less energy now", YELLOW)
+		elseif data.level then
+			Streak.call(`MASTERY {data.level}!`, YELLOW)
+		end
 	end,
 	Quest = function(data)
 		local quest = Config.Quest
@@ -359,17 +376,16 @@ local FX: { [string]: (any, any?) -> () } = {
 			end
 			local rival = hit.user and Show.rootOf(hit.user)
 			if rival then
-				Vfx.blink(rival.Parent :: Model)
+				Vfx.blink(rival.Parent :: Model, RED, 0.2)
 			end
 			if index <= 8 then
-				Impact.hit(hit, at, way, info.glow, strong)
+				Impact.hit(hit, at, way, info.glow, strong, index)
 			end
 			Numbers.hit({
 				key = hit.id or hit.user,
 				damage = hit.damage,
 				at = at + Vector3.yAxis * (if hit.big then 5 else 3),
 				way = way,
-				color = info.glow,
 				last = last,
 				crit = hit.crit,
 				kill = hit.kill,
@@ -433,6 +449,9 @@ local FX: { [string]: (any, any?) -> () } = {
 		local root = Show.rootOf(data.user)
 		if root then
 			Body.act(root.Parent :: Model, data.name, Vector3.new(data.dx, 0, data.dz))
+			if data.name == "Flip" then
+				Vfx.rings(root.Position)
+			end
 		end
 	end,
 	Blocked = function(data)
@@ -522,7 +541,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		if data.name and me and mark then
 			local far = (me.Position - Ground.point(mark.x, mark.z)).Magnitude
 			if far < 90 then
-				Hud.banner(string.upper(data.name) .. "!", "Run out of the red marks!", RED)
+				Hud.banner(string.upper(data.name) .. "!", "Run out of the red marks!", RED, true)
 			end
 		end
 		Units.beastMove(data, function(at)
@@ -549,6 +568,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	Kill = function(data)
 		local at = Ground.point(data.x, data.z, 4)
 		Hud.pop("+" .. data.coins, at + Vector3.yAxis * 3, YELLOW)
+		Hud.earned(data.coins, data.xp)
 		Impact.coins(at, if data.boss then 14 else 4)
 		if data.own then
 			Streak.knockout(Fighter.kind)
@@ -597,6 +617,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		end
 		Units.cheer(player.UserId)
 		Sounds.play("Cleared")
+		Hud.earned(data.coins, data.xp)
 		Hud.banner(
 			"CAMP CLEARED!",
 			if data.unlocked
@@ -608,7 +629,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	Grabbed = function(name)
 		Sounds.play("Grab")
 		Eye.shake(0.4)
-		Hud.banner("RUN HOME!", `You have a {name}`, RED)
+		Hud.banner("RUN HOME!", `You have a {name}`, RED, true)
 	end,
 	Dropped = function()
 		Sounds.play("Drop")

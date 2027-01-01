@@ -17,7 +17,7 @@ Best with someone who has never played. Don't help them.
 - [ ] Clone yourself three times, put a clone to work, and beat a level 1 camp (Raider Tents).
 - [ ] Carry the cage home. Is it clear that you are slow and cannot fight while you carry it?
 - [ ] Finish the quest and open an egg.
-- [ ] You start weak: 5 sword damage and 100 health. Does it feel fair, too hard or too easy? How often did you die?
+- [ ] You start weak: bare fists, weak hits and 100 health. Does it feel fair, too hard or too easy? How often did you die?
 - [ ] After about five minutes: do you feel clearly stronger?
 
 ## 2. Phone or tablet (alone, about 10 minutes)
@@ -43,17 +43,20 @@ We have not tested on a phone, so this one matters most.
 - [ ] Beaten clones come back after 30 seconds. Is that too long, too short or right?
 - [ ] Archers carry a bow and Tanks a shield. Do these sit properly in the hand while they run and fight?
 - [ ] Can you tell your clones from the enemies in a crowded fight?
+- [ ] (New) Enemies have a name and level over their heads. Helpful, or in the way in a big fight?
 
 ## 4. Two players fighting (2 players, about 10 minutes)
 
 - [ ] Fight without clones. Do your hits land when it looks like they should?
 - [ ] (New on 2026-12-31) Hold the attack button: four linked hits, and the fourth throws the other player back.
   Strong, fair or annoying? Can you still get away from someone who does it again and again?
-- [ ] (New on 2026-12-31) Dash (Shift): does the other player see the lean, the ring and the thin trails?
+- [ ] (New on 2026-12-31) Dash (Shift): does the other player see the streaks and the sand, and in the air the ring
+  and the long glide?
 - [ ] (New) Throw the other player up (walk back on the fourth hit), jump after them and keep hitting. Can they get
   away? Does it look right on both screens?
 - [ ] (New) Block (C or the shield) and dash just before a blow. Is the timing fair with a real connection?
 - [ ] (New) Do both of you see the flips, rolls, blocks and heavy hits of the other?
+- [ ] (New) Beat the other player. No message should appear for either of you.
 - [ ] Swing at the same moment: the swords should clash with sparks and push you both back.
 - [ ] Fight with both armies on Charge. How long does the fight last? Is that too short, too long or right?
 - [ ] One player has a big army, the other is new. Can the new one get away?
@@ -90,6 +93,11 @@ Old Kaboom is on his volcano, King Gloop in his jungle, and Bonejaw in the Froze
 - [ ] Play with a friend: does each of you see the other's class and attacks?
 - [ ] Try both moves and the finishing move of each. Does one feel weak, or far too strong?
 - [ ] Wizard: does the staff change as you buy "Better sword"? Does it hide your view?
+- [ ] (New) You start with your fists and the weapon on your back (1 and 2 change it). Is that clear? Do the fists feel good?
+- [ ] (New) Energy, the blue bar: dashes, the double jump and the moves use it up. Is it gone too soon, or never?
+- [ ] (New) One double jump and one dash in the air. Can you get over a mountain or anywhere you should not be?
+- [ ] (New) Mastery: the second move opens after 35 hits with a weapon. Did you notice how? Too slow or about right?
+- [ ] (New) Levels: do you feel stronger after a few of them?
 - [ ] Does the finishing move fill up too slowly, too fast or about right?
 
 ## 8. A full server (6 to 8 players, about 15 minutes)

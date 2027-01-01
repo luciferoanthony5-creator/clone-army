@@ -48,7 +48,10 @@ local middle: any -- the task bar
 local hands: any -- fists and weapon: in the task bar, or by themselves on a phone
 local plates: { [string]: Theme.Plate } = {}
 local list: any -- the moves
-local weapon: any -- its name over them
+local weapon: any -- its name over them, how well it is handled, and the bar to the next level of that
+local mastery: any
+local learned: any
+local masteryLevel, masteryPart = 1, 0
 local bars: any
 local health: any
 local charge: any -- the energy bar
@@ -177,7 +180,7 @@ function Battle.set(style: string, ult: string)
 	weapon.Text = info.weapon
 	for index, slot in { "one", "two" } do
 		local move = Powers.Moves[info.moves[index]]
-		tiles[slot].name, tiles[slot].cost = move.name, Powers.Energy.moves[index]
+		tiles[slot].name = move.name
 		Theme.setIcon(tiles[slot].icon, move.icon)
 	end
 	tiles.dash.cost = Powers.Dash.energy
@@ -207,6 +210,29 @@ end
 -- How far the player is on the way to the next level, 0 to 1.
 function Battle.setLevel(part: number)
 	levelPart = part
+end
+
+-- How well the weapon is handled, and how far to the next level of that, 0 to 1.
+function Battle.setMastery(now: number, part: number)
+	masteryLevel, masteryPart = now, part
+	mastery.Text = `Mastery {now}`
+	for index, slot in { "one", "two" } do
+		tiles[slot].cost = Battle.cost(slot)
+		if slot == "two" then
+			local move = Powers.Moves[Powers.Styles[styleOn].moves[index]]
+			Theme.setIcon(tiles[slot].icon, if Battle.locked(slot) then "locked" else move.icon)
+		end
+	end
+end
+
+-- Whether the move still has to be learned.
+function Battle.locked(slot: string): boolean
+	return slot == "two" and masteryLevel < Powers.Mastery.second
+end
+
+function Battle.cost(slot: string): number
+	local share = if masteryLevel >= Powers.Mastery.cheap then Powers.Mastery.share else 1
+	return math.floor(Powers.Energy.moves[if slot == "one" then 1 else 2] * share + 0.5)
 end
 
 function Battle.full(): boolean
@@ -506,6 +532,10 @@ local function drawTile(slot: string, tile: Tile, now: number, still: boolean)
 			tile.cover.Size = UDim2.fromScale(1, math.clamp(left / tile.wait, 0, 1))
 			tile.words.Text = count
 		end
+		if Battle.locked(slot) then
+			ready = false
+			tile.words.Text = if small then "" else `Mastery {Powers.Mastery.second}`
+		end
 		ready = ready and energyNow() >= tile.cost
 	end
 	tile.icon.ImageTransparency = if ready or slot == "ult" then 0 else 0.55
@@ -536,6 +566,7 @@ local function animate()
 	drawHealth(now, still)
 	drawEnergy(now, still)
 	shownPower += (power - shownPower) * 0.2
+	learned.Size = UDim2.fromScale(masteryPart, 1)
 	for slot, tile in tiles do
 		drawTile(slot, tile, now, still)
 	end
@@ -575,14 +606,26 @@ function Battle.start(gui: Instance, touch: boolean, under: any)
 	weapon = Theme.label(list, "", 21, {
 		TextColor3 = Theme.Cream,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, 0, 0, 26),
+		Size = UDim2.new(1, 0, 0, 30),
+		TextYAlignment = Enum.TextYAlignment.Top,
 		Visible = not small,
 	})
+	mastery = Theme.label(weapon, "Mastery 1", 15, {
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Position = UDim2.fromOffset(0, 2),
+		Size = UDim2.new(1, -4, 0, 22),
+	})
+	local groove = new("Frame", weapon, {
+		BackgroundColor3 = Theme.Night,
+		Position = UDim2.new(0, 0, 1, -5),
+		Size = UDim2.new(1, -4, 0, 5),
+	})
+	learned = new("Frame", groove, { BackgroundColor3 = Theme.Gold, Size = UDim2.fromScale(0, 1) })
 	for index, each in { { "one", "Q" }, { "two", "E" }, { "ult", "R" } } do
 		makeRow(each[1], keyOf(each[2]), index, tall)
 	end
 	local wide = if small then 112 else 268
-	list.Size = UDim2.fromOffset(wide, tall * 3 + (if small then 10 else 47))
+	list.Size = UDim2.fromOffset(wide, tall * 3 + (if small then 10 else 51))
 	list.AnchorPoint = Vector2.new(1, 1)
 	local side = if small then 56 else 70
 	local flow = new("UIListLayout", middle, {

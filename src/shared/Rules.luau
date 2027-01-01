@@ -27,6 +27,7 @@ export type Profile = {
 	taught: boolean, -- has made a worker a fighter once
 	journey: number, -- see Rules.keepClasses
 	xp: number, -- all experience so far; the level follows from it
+	mastery: { [string]: number }, -- blows landed with the weapon of each class
 }
 
 local Rules = {}
@@ -52,6 +53,7 @@ function Rules.newProfile(): Profile
 		scale = 2,
 		journey = 1,
 		xp = 0,
+		mastery = {},
 	}
 end
 
@@ -97,6 +99,38 @@ function Rules.startXp(saved: any)
 	end
 end
 
+-- How well the player handles the weapon of a class: its level, and how far they are to the next, 0 to 1.
+function Rules.mastery(profile: Profile, style: string): (number, number)
+	local steps, landed = Powers.Mastery.hits, profile.mastery[style] or 0
+	for level = 2, #steps do
+		if landed < steps[level] then
+			return level - 1, (landed - steps[level - 1]) / (steps[level] - steps[level - 1])
+		end
+	end
+	return #steps, 1
+end
+
+-- A blow of the weapon has landed. Returns the new level if this was enough for one.
+function Rules.useWeapon(profile: Profile): number?
+	local style = profile.style
+	local before = Rules.mastery(profile, style)
+	profile.mastery[style] =
+		math.min((profile.mastery[style] or 0) + 1, Powers.Mastery.hits[#Powers.Mastery.hits])
+	local now = Rules.mastery(profile, style)
+	return if now > before then now else nil
+end
+
+-- Whether the move in this slot (1 or 2) is open.
+function Rules.hasMove(profile: Profile, slot: number): boolean
+	return slot ~= 2 or Rules.mastery(profile, profile.style) >= Powers.Mastery.second
+end
+
+function Rules.moveCost(profile: Profile, slot: number): number
+	local rule = Powers.Mastery
+	local share = if Rules.mastery(profile, profile.style) >= rule.cheap then rule.share else 1
+	return math.floor(Powers.Energy.moves[slot] * share + 0.5)
+end
+
 -- New players used to start stronger. A save from then keeps its strength: it gets the first steps.
 -- Must see the save before missing keys are filled in.
 function Rules.rescale(saved: any)
@@ -125,6 +159,22 @@ function Rules.keepClasses(saved: any)
 	end
 end
 
+-- Both moves of a class used to be open at once. A save from then keeps them for every class it has.
+-- Must see the save before missing keys are filled in, and after keepClasses.
+function Rules.startMastery(saved: any)
+	if saved.mastery ~= nil then
+		return
+	end
+	saved.mastery = {}
+	local classes = if type(saved.classes) == "table" then saved.classes else {}
+	for name in Powers.Styles do
+		local level = Journey.levelOf("class", name)
+		if classes[name] == true or (level and (tonumber(saved.best) or 0) >= level) then
+			saved.mastery[name] = Powers.Mastery.hits[Powers.Mastery.second]
+		end
+	end
+end
+
 -- Repairs a loaded save: unknown types and mutations fall back, numbers stay in range.
 function Rules.repair(profile: Profile)
 	profile.coins = math.max(0, math.floor(tonumber(profile.coins) or 0))
@@ -143,6 +193,10 @@ function Rules.repair(profile: Profile)
 	profile.classes = if type(profile.classes) == "table" then profile.classes else {}
 	profile.power = math.clamp(tonumber(profile.power) or 0, 0, 100)
 	profile.xp = math.max(0, tonumber(profile.xp) or 0)
+	profile.mastery = if type(profile.mastery) == "table" then profile.mastery else {}
+	for name, landed in profile.mastery do
+		profile.mastery[name] = math.max(0, tonumber(landed) or 0)
+	end
 	profile.worked = profile.worked == true or Rules.count(profile, "work") > 0
 	profile.taught = profile.taught == true
 	if type(profile.did) ~= "table" then
