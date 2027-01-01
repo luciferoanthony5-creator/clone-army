@@ -26,6 +26,7 @@ export type Profile = {
 	scale: number, -- see Rules.rescale
 	taught: boolean, -- has made a worker a fighter once
 	journey: number, -- see Rules.keepClasses
+	shop: boolean, -- see Rules.keepWeapons
 	xp: number, -- all experience so far; the level follows from it
 	mastery: { [string]: number }, -- blows landed with the weapon of each class
 }
@@ -52,6 +53,7 @@ function Rules.newProfile(): Profile
 		taught = false,
 		scale = 2,
 		journey = 1,
+		shop = true,
 		xp = 0,
 		mastery = {},
 	}
@@ -159,8 +161,26 @@ function Rules.keepClasses(saved: any)
 	end
 end
 
--- Both moves of a class used to be open at once. A save from then keeps them for every class it has.
+-- Classes used to come by themselves, the sword from the start. A save from then keeps every one it had.
 -- Must see the save before missing keys are filled in, and after keepClasses.
+local BEFORE_SHOP = { Sword = 0, Archer = 1, Giant = 2, Tank = 3, Wizard = 4 } -- the camp level that gave it
+function Rules.keepWeapons(saved: any)
+	if saved.shop == true then
+		return
+	end
+	saved.shop = true
+	if type(saved.classes) ~= "table" then
+		saved.classes = {}
+	end
+	for name, level in BEFORE_SHOP do
+		if (tonumber(saved.best) or 0) >= level then
+			saved.classes[name] = true
+		end
+	end
+end
+
+-- Both moves of a class used to be open at once. A save from then keeps them for every class it has.
+-- Must see the save before missing keys are filled in, and after keepWeapons.
 function Rules.startMastery(saved: any)
 	if saved.mastery ~= nil then
 		return
@@ -168,8 +188,7 @@ function Rules.startMastery(saved: any)
 	saved.mastery = {}
 	local classes = if type(saved.classes) == "table" then saved.classes else {}
 	for name in Powers.Styles do
-		local level = Journey.levelOf("class", name)
-		if classes[name] == true or (level and (tonumber(saved.best) or 0) >= level) then
+		if classes[name] == true then
 			saved.mastery[name] = Powers.Mastery.hits[Powers.Mastery.second]
 		end
 	end
@@ -216,11 +235,14 @@ function Rules.repair(profile: Profile)
 		end
 	end
 	if not Rules.hasStyle(profile, profile.style) then
-		profile.style = "Sword"
+		profile.style = "Sword" -- also of who has no weapon at all: see Rules.armed
+		for name in Powers.Styles do
+			if Rules.hasStyle(profile, name) then
+				profile.style = name
+			end
+		end
 	end
-	if not Rules.hasUlt(profile, profile.ult) then
-		profile.ult = "SkyCut"
-	end
+	Rules.fitUlt(profile)
 	for _, clone in profile.clones do
 		if not (Config.Kinds :: any)[clone.kind] then
 			clone.kind = "Brawler"
@@ -446,6 +468,17 @@ function Rules.strengthAt(name: string, level: number): number
 	return strength(if name == "Sword" then Config.Sword else Config.Health, level)
 end
 
+-- The same in words, for the stands and the shop.
+function Rules.upgradeValue(name: string, level: number): string
+	local upgrade = (Config.Upgrades :: any)[name]
+	if upgrade.values then
+		return tostring(upgrade.values[math.min(level + 1, #upgrade.values)])
+	elseif name == "Training" then
+		return `+{math.round(Config.TrainingStep * level * 100)}%`
+	end
+	return tostring(Rules.strengthAt(name, level))
+end
+
 function Rules.swordDamage(profile: Profile): number
 	return Rules.strengthAt("Sword", profile.levels.Sword) * levelBonus(profile)
 end
@@ -457,8 +490,63 @@ end
 -- Classes and finishing moves ---------------------------------------------------------
 
 function Rules.hasStyle(profile: Profile, name: any): boolean
-	local level = if type(name) == "string" then Journey.levelOf("class", name) else nil
-	return level ~= nil and (profile.best >= level or profile.classes[name] == true)
+	return type(name) == "string" and Powers.Styles[name] ~= nil and profile.classes[name] == true
+end
+
+-- Whether the player has a weapon. Who has not fights with fists, without moves and finishing moves.
+function Rules.armed(profile: Profile): boolean
+	return Rules.hasStyle(profile, profile.style)
+end
+
+-- What the hands hold when the player asks for `wanted`: no weapon, no drawing it. The Giant's fists are its weapon.
+function Rules.handFor(profile: Profile, wanted: any): Powers.Hand
+	if wanted == "empty" then
+		return "empty"
+	elseif not Rules.armed(profile) then
+		return "fists"
+	elseif wanted == "weapon" or profile.style == "Giant" then
+		return "weapon"
+	end
+	return "fists"
+end
+
+-- A finishing move the player does not have gives way to that of the class.
+function Rules.fitUlt(profile: Profile)
+	if not Rules.hasUlt(profile, profile.ult) then
+		for name, ult in Powers.Ults do
+			if ult.style == profile.style then
+				profile.ult = name
+			end
+		end
+	end
+end
+
+-- Gives a class and puts it on.
+function Rules.giveStyle(profile: Profile, name: string)
+	profile.classes[name] = true
+	profile.style = name
+	Rules.fitUlt(profile)
+end
+
+-- Whether the shop sells it to this player by now.
+function Rules.inShop(profile: Profile, name: string): boolean
+	return profile.best >= (Journey.levelOf("class", name) or math.huge)
+end
+
+function Rules.buyStyle(profile: Profile, name: any): (boolean, string?)
+	local style = if type(name) == "string" then Powers.Styles[name] else nil
+	if not style then
+		return false, "No such weapon"
+	elseif Rules.hasStyle(profile, name) then
+		return false, "You have it already"
+	elseif not Rules.inShop(profile, name) then
+		return false, `Beat {Journey.campName(Journey.levelOf("class", name) :: number)} first`
+	elseif profile.coins < style.price then
+		return false, `You need {style.price} coins`
+	end
+	profile.coins -= style.price
+	Rules.giveStyle(profile, name)
+	return true
 end
 
 function Rules.hasUlt(profile: Profile, name: any): boolean
@@ -927,6 +1015,12 @@ function Rules.goal(profile: Profile, carrying: boolean): (string, string, numbe
 			return "camp", "Take a cage home!", 1
 		end
 		return "camp", `Beat a level 1 camp: {Config.Camps[1].name}`, 1
+	elseif
+		not Rules.armed(profile)
+		and Rules.inShop(profile, "Sword")
+		and profile.coins >= Powers.Styles.Sword.price
+	then
+		return "shop", "Buy your first weapon in the shop!", level
 	elseif profile.step == "quest" then
 		local quest, did = Config.Quest, profile.did
 		return "none", `Quest: beat {quest.camps} camps! {did.camps}/{quest.camps}`, level

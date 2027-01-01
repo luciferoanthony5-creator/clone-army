@@ -55,11 +55,7 @@ local ok, answer = pcall(function()
 		end
 		local function unlocks(level)
 			for _, unlock in Journey.chapter(level).unlocks do
-				got(if unlock.kind == "class" then "Class" elseif unlock.kind == "ult" then "Finishing move" else "Clone type", Journey.nameOf(unlock))
-				for name, ult in Powers.Ults do
-					if unlock.kind == "class" and ult.style == unlock.name then got("Finishing move", ult.name) end
-				end
-				for _, move in if unlock.kind == "class" then Powers.Styles[unlock.name].moves else {} do got("Move", Powers.Moves[move].name) end
+				got(if unlock.kind == "class" then "In the shop" elseif unlock.kind == "ult" then "Finishing move" else "Clone type", Journey.nameOf(unlock))
 			end
 		end
 		-- seconds to beat a camp, or nil when it would be lost
@@ -73,7 +69,8 @@ local ok, answer = pcall(function()
 					damage += d / Config.Kinds[clone.kind].rate
 				end
 			end
-			damage += Rules.swordDamage(profile) * 3 -- hits and moves
+			-- hits and moves with a weapon; fists have no moves
+			damage += Rules.swordDamage(profile) * (if Rules.armed(profile) then 3 else Powers.Fists.mult / Powers.Fists.cooldown)
 			local theirs, hurt = camp.guards * camp.hp, camp.guards * camp.damage * 0.75
 			if camp.boss then
 				theirs += camp.boss.hp
@@ -112,7 +109,21 @@ local ok, answer = pcall(function()
 			end
 			return false
 		end
+		-- A weapon is bought when it is in the shop: the first at once, a further one when it costs at most half of the
+		-- coins, so that it never holds up the path.
+		local function buyWeapon()
+			for name, style in Powers.Styles do
+				local enough = profile.coins * (if Rules.armed(profile) then 0.5 else 1) >= style.price
+				if enough and (Rules.armed(profile) or name == "Sword") and Rules.buyStyle(profile, name) then
+					got("Weapon", style.weapon, style.price)
+					for _, move in style.moves do got("Move", Powers.Moves[move].name) end
+					for _, ult in Powers.Ults do if ult.style == name then got("Finishing move", ult.name) end end
+					pass(Shop)
+				end
+			end
+		end
 		local function shop()
+			buyWeapon()
 			for _ = 1, 60 do
 				local did = false
 				-- room is filled first: every clone fights or earns
@@ -205,6 +216,7 @@ local ok, answer = pcall(function()
 			for name, upgrade in Config.Upgrades do
 				if profile.levels[name] < upgrade.max then done = false end
 			end
+			for name in Powers.Styles do if not Rules.hasStyle(profile, name) then done = false end end
 			local galaxy = 0
 			sort()
 			for _, clone in profile.clones do if clone.job == "army" and clone.mut == "Galaxy" then galaxy += 1 end end
@@ -243,7 +255,17 @@ local ok, answer = pcall(function()
 	-- what each thing gives and where it comes from, in words
 	local about = {}
 	local function start(level) return if level == 0 then "from the start" else "beat level " .. level end
-	for name, style in Powers.Styles do about["Class|" .. style.name] = { style.line, start(Journey.levelOf("class", name)) } end
+	local weapons = {}
+	for name, style in Powers.Styles do
+		local camp = start(Journey.levelOf("class", name))
+		about["Weapon|" .. style.weapon] = { style.line, `{camp}, then buy it in the shop` }
+		about["In the shop|" .. style.weapon] = { `can be bought from now on, {style.price} coins`, camp }
+		local moves, ult = {}, ""
+		for _, id in style.moves do table.insert(moves, Powers.Moves[id].name) end
+		for _, each in Powers.Ults do if each.style == name then ult = each.name end end
+		weapons[style.order] = { weapon = style.weapon, class = style.name, line = style.line, level = Journey.levelOf("class", name), price = style.price, mult = style.attack.mult, cooldown = style.attack.cooldown, range = style.attack.range, moves = moves, ult = ult }
+	end
+	local fists = { weapon = "Fists", class = "everybody", line = "Free, from the start", level = 0, price = 0, mult = Powers.Fists.mult, cooldown = Powers.Fists.cooldown, range = Powers.Fists.range, moves = {}, ult = "" }
 	for name, upgrade in Config.Upgrades do
 		for level = 1, upgrade.max do
 			local value = if upgrade.values then upgrade.values[level + 1] .. " places" elseif name == "Training" then `clones +{level * Config.TrainingStep * 100}% health and damage` elseif name == "Sword" then Rules.strengthAt(name, level) .. " damage a hit" else Rules.strengthAt(name, level) .. " health"
@@ -264,9 +286,9 @@ local ok, answer = pcall(function()
 		about["Mutation|" .. mut] = { `x{info.mult} health, damage and coins`, from[mut] or "" }
 		for kind in Config.Kinds do about[`Special clone|{mut} {kind}`] = { `x{info.mult} health, damage and coins`, from[mut] or "" } end
 	end
-	for name, ult in Powers.Ults do about["Finishing move|" .. ult.name] = { ult.line, if ult.style then "comes with the " .. Powers.Styles[ult.style].name else "beat level 5" } end
+	for name, ult in Powers.Ults do about["Finishing move|" .. ult.name] = { ult.line, if ult.style then "comes with the " .. Powers.Styles[ult.style].weapon else "beat level 5" } end
 	for _, style in Powers.Styles do
-		for _, move in style.moves do about["Move|" .. Powers.Moves[move].name] = { `ready again after {Powers.Moves[move].cooldown} s`, "comes with the " .. style.name } end
+		for _, move in style.moves do about["Move|" .. Powers.Moves[move].name] = { `ready again after {Powers.Moves[move].cooldown} s`, "comes with the " .. style.weapon .. (if move == style.moves[2] then ", at mastery " .. Powers.Mastery.second else "") } end
 	end
 	about["Egg|First mystery egg"] = { "a random special clone", `{Config.Egg.price} coins; the quest pays the first` }
 	about["Quest|First quest"] = { `{Config.Quest.reward} coins, for the egg`, `beat {Config.Quest.camps} camps` }
@@ -288,7 +310,7 @@ local ok, answer = pcall(function()
 	for _, name in Config.Beasts do
 		table.insert(extra, { kind = "Boss", name = name, gives = "a Galaxy cage and the crater's coins", how = "one of the level 5 places", level = 4 })
 	end
-	return game:GetService("HttpService"):JSONEncode({ extra = extra, items = out, camps = homes[1], runs = all[1], early = soon, about = about, chapters = chapters })
+	return game:GetService("HttpService"):JSONEncode({ weapons = weapons, fists = fists, extra = extra, items = out, camps = homes[1], runs = all[1], early = soon, about = about, chapters = chapters })
 end)
 shared:Destroy()
 return if ok then answer else "FAILED " .. tostring(answer)

@@ -43,6 +43,7 @@ function Data.load(player: Player): Rules.Profile?
 	session:AddUserId(player.UserId)
 	Rules.rescale(session.Data)
 	Rules.keepClasses(session.Data)
+	Rules.keepWeapons(session.Data)
 	Rules.startXp(session.Data)
 	Rules.startMastery(session.Data)
 	session:Reconcile()

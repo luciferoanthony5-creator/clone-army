@@ -43,6 +43,8 @@ task.spawn(function()
 			check("a worker earns", function() return state.income >= 1, state.income end)
 			check("then the camp", function() return state.goal == "camp", state.goalText end)
 			test("quest") check("the quest", function() return string.find(state.goalText, "beat 3") ~= nil, state.goalText end)
+			test("coins 100") check("then the first weapon", function() return state.goal == "shop", state.goalText end)
+			act:FireServer("BuyStyle", "Sword") check("bought, and the quest goes on", function() return state.classes.Sword and state.goal == "none", state.goalText end)
 			for round = 1, 3 do
 				local cleared = seen.Cleared or 0
 				test("go 1") task.wait(2) test("clear")

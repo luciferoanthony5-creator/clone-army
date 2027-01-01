@@ -298,7 +298,7 @@ local function step(dt: number)
 				body,
 				at,
 				dt,
-				each:GetAttribute("Fists") == true
+				each:GetAttribute("Hand") == "fists"
 					and not each:GetAttribute("Carrying")
 					and state ~= Enum.HumanoidStateType.Swimming
 					and state ~= Enum.HumanoidStateType.Seated

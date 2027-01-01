@@ -6,7 +6,7 @@
 
 1. **Clone.** Press E at the machine. Your copies wear the class that fights the way they do. The starting coins buy exactly three.
 2. **March.** Walk to a camp. Its sign shows what is frozen inside before you fight.
-3. **Smash.** Swing your sword beside your clones. Orders: follow, charge, retreat.
+3. **Smash.** Fight beside your clones. Orders: follow, charge, retreat.
    - **Charge** is the only order in which clones fight: guards, and the player you are fighting.
    - **Follow** keeps them beside you without fighting. **Retreat** sends them home over roads and bridges, where
      they wait at the gate (owner, 2026-12-28).
@@ -17,7 +17,7 @@
 workers earn the coins; beat a camp and take its cage home; quest: beat 3 camps; its reward buys an egg, and the
 arrow leads to it.
 
-**Starting strength** (owner, 2026-12-28): a new player is weak, 5 sword damage and 100 health, and reaches 14 and
+**Starting strength** (owner, 2026-12-28): a new player is weak, 5 damage a hit and 100 health, and reaches 14 and
 200 after about five minutes. The first five sword steps and four health steps are cheap for that; the later
 ones are as before. Saves from before keep their strength.
 
@@ -27,14 +27,14 @@ ones are as before. Saves from before keep their strength.
 
 | Beat | You get | Have these first (advice, never a lock) |
 | --- | --- | --- |
-| start | Swordsman, Brawler clones | |
-| 1 Raider Tents | Archer, Archer clones | |
-| 2 Log Fort | Giant | sword 3, workers 1, health 4, army 1, clones 1 |
-| 3 Rock Towers | Tank, Tank clones | workers 2, army 2, clones 2, sword 5, health 5 |
-| 4 Troll Tents | Wizard | workers 3, army 4, clones 3, sword 7, health 7 |
-| 5 Beast Crater | Black Sun | workers 4, army 5, clones 5, sword 9, health 9 |
+| start | bare fists, Brawler clones | |
+| 1 Raider Tents | Long Sword and Long Bow in the shop, Archer clones | |
+| 2 Log Fort | Giant Strength in the shop | hits 3, workers 1, health 4, army 1, clones 1 |
+| 3 Rock Towers | War Hammer in the shop, Tank clones | workers 2, army 2, clones 2, hits 5, health 5 |
+| 4 Troll Tents | Magic Staff in the shop | workers 3, army 4, clones 3, hits 7, health 7 |
+| 5 Beast Crater | Black Sun | workers 4, army 5, clones 5, hits 9, health 9 |
 
-- Every level gives something; a class and the clones that fight like it come together.
+- Every level gives something; a weapon and the clones that fight like it come together.
 - After the first egg the ribbon names one next step at a time (`Rules.nextStep`): an upgrade, or the camp. After
   the crater: an army of Galaxy clones, then every upgrade. The arrow still leads only to the first cage and egg.
 - The Path window (J) shows all of it as stepping stones.
@@ -43,7 +43,24 @@ ones are as before. Saves from before keep their strength.
 
 ## The five classes
 
-Earned on the path, never bought. A class changes the fight and the look. In code and saves they are `style`.
+**Every weapon is earned** (owner, 2027-01-01: "Work through all the weapons as something you earn and make a shop UI"). A
+class comes with its weapon. A beaten camp puts the weapon in the shop, and coins buy it. In code and saves a class is `style`.
+
+| Weapon | Camp to beat | Price |
+| --- | --- | --- |
+| Long Sword | 1 Raider Tents | 100 |
+| Long Bow | 1 Raider Tents | 250 |
+| Giant Strength | 2 Log Fort | 500 |
+| War Hammer | 3 Rock Towers | 1,200 |
+| Magic Staff | 4 Troll Tents | 3,000 |
+
+Claude's decisions, not yet judged by the owner:
+- The prices (`price` in `Powers.Styles`): each weapon is paid off around the time of the next camp, see `progression.xlsx`, "Weapons".
+- Without a weapon there are no moves and no finishing move; both show up with the first weapon. The ribbon and a "Press here!"
+  sign lead to the shop as soon as the sword can be paid.
+- The shop (K, in the menu, or at the market stall in town) sells weapons and upgrades, and can be used from anywhere.
+- Saves from before keep every weapon they had (`Rules.keepWeapons`).
+- The upgrade "Better sword" is called "Stronger hits" now: it helps fists and every weapon.
 
 | Class | Carries | Fights | Moves | Finishing move |
 | --- | --- | --- | --- | --- |
@@ -62,8 +79,12 @@ Earned on the path, never bought. A class changes the fight and the look. In cod
 - On a touch screen the whole screen is the attack button (owner, 2026-12-31): tap to hit, hold for a heavy hit. A drag
   turns the camera. There is no sword button, and no swipe to dodge: a dash goes where the player walks, so A or D and dash is a
   side dash (owner, 2026-12-31).
-- **Everybody starts with fists** (owner, 2026-12-31). The weapon hangs on the back; key 2, a move or the finishing move
-  draws it, key 1 puts it away. Fists hit for 0.8 of a plain hit (`Powers.Fists`). The Giant has only fists.
+- **Everybody starts with just fists** (owner, 2026-12-31 and 2027-01-01): no weapon in the hand or on the back until the first is
+  bought. Fists hit for 0.8 of a plain hit (`Powers.Fists`). The Giant has only fists.
+- **Hands hold a weapon, fists, or nothing** (owner, 2027-01-01: "the player should be able to hold nothing"). Key 1 or the fist button
+  raises the fists, key 2 or the weapon button draws the weapon; the same again puts it away. Empty hands hang loose and cannot hit;
+  blocking and dashing still work, and a move draws the weapon.
+- **No vibration** on phones or gamepads (owner, 2027-01-01).
 - **Levels make stronger** (owner, 2026-12-31): experience from beaten guards, bosses and camps, also by clones. Each level
   adds 2% damage and health, up to level 50 (`Config.Level`). Older saves start at 1 + 3 for each camp level beaten.
 - **Only finishing moves have a camera of their own** (owner, 2026-12-31). Everything else gets small shakes, and the
@@ -200,7 +221,7 @@ clones against guards, archers, bosses or the wizard's stars. Numbers: `Config.D
 
 ## Fighting (built 2026-12-27)
 
-- Five classes: see "The five classes". Each has two moves; everybody has a dash. The sword upgrade helps every one.
+- Five classes: see "The five classes". Each has two moves; everybody has a dash. "Stronger hits" helps every one.
 - **Plain hits come in rows of four** (2026-12-30, after the owner's reel of linked sword swings): each swing
   starts where the last one ended, with hips, legs and a step into it. The fourth is a spin (sword) or both
   fists on the ground (Giant); it hits 1.6 times as hard, throws guards and players, and is followed by a longer

@@ -294,7 +294,7 @@ Config.Upgrades = {
 	Training = { name = "Stronger clones", price = 110, growth = 2, max = 10 },
 	-- `first`: the cheap steps of the first minutes; from there `price` and `growth` take over
 	Sword = {
-		name = "Better sword",
+		name = "Stronger hits", -- with any weapon, and with fists
 		first = { 30, 40, 50, 60, 70 },
 		price = 80,
 		growth = 2,
@@ -391,7 +391,7 @@ Config.Boat = { speed = 48, back = 14, turn = 1.1, wide = 16, long = 38, deck = 
 
 -- The model of the fist that the Giant's "Big fist" drops from the sky.
 Config.Fist = "Fist1R"
--- The Wizard's staff (art/models/gear.py) is a new one after every `each` steps of "Better sword".
+-- The Wizard's staff (art/models/gear.py) is a new one after every `each` steps of "Stronger hits".
 Config.Staffs = {
 	each = 4,
 	names = { "ember_root", "raw_crystal", "horned_skull", "storm_claw" },

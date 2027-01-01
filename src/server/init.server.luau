@@ -49,16 +49,6 @@ local function tell(player: Player, name: string, data: any?)
 	fx:FireClient(player, name, data)
 end
 
-local function upgradeValue(name: string, level: number): string
-	local upgrade = (Config.Upgrades :: any)[name]
-	if upgrade.values then
-		return tostring(upgrade.values[math.min(level + 1, #upgrade.values)])
-	elseif name == "Training" then
-		return `+{math.round(Config.TrainingStep * level * 100)}%`
-	end
-	return tostring(Rules.strengthAt(name, level))
-end
-
 local function atHome(player: Player, session: Session, margin: number): boolean
 	local leader = Army.leaders[player]
 	if not leader or not leader.alive then
@@ -96,7 +86,7 @@ local function push(player: Player, session: Session)
 	local level_, levelPart = Rules.level(profile)
 	state:FireClient(player, {
 		coins = math.floor(profile.coins),
-		hit = Rules.swordDamage(profile) * Powers.plain(profile.style, session.fight.fists).mult, -- a plain hit now
+		hit = Rules.swordDamage(profile) * Powers.plain(profile.style, session.fight.hand).mult, -- a plain hit now
 		level = level_,
 		levelPart = levelPart,
 		mastery = profile.mastery,
@@ -137,8 +127,11 @@ local function push(player: Player, session: Session)
 			local now = profile.levels[name]
 			local price = upgrades[name]
 			label.Text = if price < 0
-				then `{upgrade.name}\n{upgradeValue(name, now)} (best)`
-				else `{upgrade.name}\n{upgradeValue(name, now)} > {upgradeValue(name, now + 1)}\n{price} coins`
+				then `{upgrade.name}\n{Rules.upgradeValue(name, now)} (best)`
+				else `{upgrade.name}\n{Rules.upgradeValue(name, now)} > {Rules.upgradeValue(
+					name,
+					now + 1
+				)}\n{price} coins`
 		end
 	end
 	local machine = session.home:FindFirstChild("Machine")
@@ -230,13 +223,10 @@ local function questDid(player: Player, session: Session)
 end
 
 local dressStyle: (Player, Session) -> ()
-local takeHand: (Player, Session, boolean) -> ()
+local takeHand: (Player, Session, any) -> ()
 
--- `inTown`: at the counter of the shop, which sells the same to everybody.
-local function buyUpgrade(player: Player, session: Session, name: string, inTown: boolean?)
-	if not inTown and not atHome(player, session, 4) then
-		return
-	end
+-- From anywhere: the shop window is in the menu (2027-01-01). The stands at home and in town sell the same.
+local function buyUpgrade(player: Player, session: Session, name: string)
 	local ok, problem = Rules.buyUpgrade(session.profile, name)
 	if not ok then
 		tell(player, "No", problem)
@@ -352,7 +342,10 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		Fight.swing(player, session.profile, session.fight, direction, kind)
 	end,
 	Move = function(player, session, slot, direction, aim)
-		takeHand(player, session, false)
+		if not Rules.armed(session.profile) then
+			return
+		end
+		takeHand(player, session, "weapon")
 		Fight.move(player, session.profile, session.fight, slot, direction, aim)
 	end,
 	Dash = function(player, session, direction, slide, air)
@@ -365,11 +358,25 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		Fight.pose(player, session.fight, name, direction)
 	end,
 	Ult = function(player, session, direction)
-		takeHand(player, session, false)
+		if not Rules.armed(session.profile) then
+			return
+		end
+		takeHand(player, session, "weapon")
 		Fight.ult(player, session.profile, session.fight, direction)
 	end,
-	Hand = function(player, session, fists)
-		takeHand(player, session, fists == true)
+	Hand = function(player, session, hand)
+		takeHand(player, session, hand)
+	end,
+	BuyStyle = function(player, session, name)
+		local ok, problem = Rules.buyStyle(session.profile, name)
+		if not ok then
+			tell(player, "No", problem)
+			return
+		end
+		session.fight.hand = "weapon" -- in the hand at once, to be seen
+		dressStyle(player, session)
+		session.dirty = true
+		tell(player, "Bought", name)
 	end,
 	Style = function(player, session, name)
 		if session.profile.style == name then
@@ -380,7 +387,7 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 			session.dirty = true
 			tell(player, "Picked", Powers.Styles[name].name)
 		else
-			tell(player, "No", "Beat harder camps to unlock that class")
+			tell(player, "No", "Buy it in the shop first")
 		end
 	end,
 	PickUlt = function(player, session, name)
@@ -389,7 +396,13 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 			session.dirty = true
 			tell(player, "Picked", Powers.Ults[name].name)
 		else
-			tell(player, "No", "Beat harder camps to unlock it")
+			tell(
+				player,
+				"No",
+				if Powers.Ults[name] and Powers.Ults[name].style
+					then "It comes with its weapon, in the shop"
+					else "Beat harder camps to unlock it"
+			)
 		end
 	end,
 	Test = function(player, session, line)
@@ -577,6 +590,19 @@ local function deliver(player: Player, session: Session, camp: Camps.Camp)
 	end
 end
 
+-- What the class of a player puts on them: nothing as long as they have no weapon.
+local function wear(player: Player, session: Session, character: Model)
+	local profile, fight = session.profile, session.fight
+	fight.hand = Rules.handFor(profile, fight.hand)
+	player:SetAttribute("Hand", fight.hand)
+	Dress.put(
+		character,
+		if Rules.armed(profile) then profile.style else nil,
+		profile.levels.Sword,
+		fight.hand ~= "weapon"
+	)
+end
+
 -- Puts on the chosen class, at normal size.
 dressStyle = function(player: Player, session: Session)
 	local character = player.Character
@@ -586,21 +612,16 @@ dressStyle = function(player: Player, session: Session)
 			session.fight.size = 1
 			character:ScaleTo(1)
 		end
-		Dress.put(
-			character,
-			session.profile.style,
-			session.profile.levels.Sword,
-			session.fight.fists
-		)
+		wear(player, session, character)
 	end
 end
 
--- Fists, or the weapon from the back. The Giant has only fists.
-local function hand(player: Player, session: Session, fists: boolean)
-	fists = fists and session.profile.style ~= "Giant"
-	if session.fight.fists ~= fists then
-		session.fight.fists = fists
-		player:SetAttribute("Fists", fists)
+-- The weapon from the back, fists, or nothing at all.
+local function hand(player: Player, session: Session, wanted: any)
+	local now = Rules.handFor(session.profile, wanted)
+	if session.fight.hand ~= now then
+		session.fight.hand = now
+		player:SetAttribute("Hand", now)
 		session.dirty = true
 		dressStyle(player, session)
 	end
@@ -629,7 +650,7 @@ local function onCharacter(player: Player, character: Model)
 	end
 	character:PivotTo(spot)
 	task.spawn(pcall, player.RequestStreamAroundAsync, player, spot.Position, 5) -- what is there loads first
-	Dress.put(character, session.profile.style, session.profile.levels.Sword, session.fight.fists)
+	wear(player, session, character)
 	human.Died:Connect(function()
 		local at = Army.leaders[player]
 		session.fellInArena = at ~= nil and Rules.inArena(at.x, at.z)
@@ -676,7 +697,7 @@ local function join(player: Player)
 		peak = 0,
 		peakAt = 0,
 	}
-	player:SetAttribute("Fists", session.fight.fists)
+	player:SetAttribute("Hand", session.fight.hand)
 	sessions[player] = session
 	Fight.states[player] = session.fight
 	local owner = (home:FindFirstChild("Gate") :: Instance):FindFirstChild(
@@ -781,11 +802,18 @@ local townEgg = Valley.egg(town, CFrame.new(20, 0.5, -8), "egg_star")
 addPrompt(townEgg, "Open", "Mystery Egg", function(player, session)
 	buyEgg(player, session, townEgg)
 end)
+local stall = town:FindFirstChild("market_stall") :: BasePart
+local front = Instance.new("Attachment") -- met before the goods on the counter
+front.CFrame = stall.PivotOffset * CFrame.new(0, 3, -17)
+front.Parent = stall
+addPrompt(front, "Open", "Weapon shop", function(player)
+	tell(player, "Shop")
+end)
 for name, upgrade in Config.Upgrades :: any do
 	local goods = town:FindFirstChild("Goods_" .. name)
 	if goods then
 		addPrompt(goods, "Buy", upgrade.name, function(player, session)
-			buyUpgrade(player, session, name, true)
+			buyUpgrade(player, session, name)
 		end)
 	end
 end

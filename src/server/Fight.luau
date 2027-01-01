@@ -21,7 +21,7 @@ export type State = {
 	readyAt: { [string]: number },
 	energy: number, -- as it was at energyAt
 	energyAt: number,
-	fists: boolean, -- the weapon is on the back
+	hand: Powers.Hand,
 	safeUntil: number, -- nothing hurts during a finishing move
 	dodgeUntil: number, -- nor during a dash cut
 	quick: boolean, -- testers: no waiting, power always full
@@ -67,7 +67,7 @@ function Fight.new(): State
 		readyAt = {},
 		energy = Powers.Energy.most,
 		energyAt = 0,
-		fists = true, -- everybody starts with bare hands (owner, 2026-12-31)
+		hand = "fists", -- everybody starts with bare hands (owner, 2026-12-31)
 		safeUntil = 0,
 		dodgeUntil = 0,
 		quick = false,
@@ -502,7 +502,7 @@ end
 
 -- A blow of the class's own weapon has landed: the player learns from it.
 local function train(player: Player, profile: Rules.Profile, fight: State)
-	if fight.fists and profile.style ~= "Giant" then
+	if fight.hand ~= "weapon" then
 		return
 	end
 	local most = Powers.Mastery.hits[#Powers.Mastery.hits]
@@ -622,10 +622,15 @@ function Fight.swing(
 	asked: any?
 )
 	local way = flat(direction)
-	local attack, look = Powers.plain(profile.style, fight.fists)
+	local attack, look = Powers.plain(profile.style, fight.hand)
 	local star = Powers.Styles[look].far == true -- a star or an arrow: no weapon to clash with, and no row of hits
 	local begun, combo = os.clock(), Powers.Combo
-	if not way or not mayFight(player, fight) or begun < (fight.readyAt.attack or 0) then
+	if
+		not way
+		or fight.hand == "empty"
+		or not mayFight(player, fight)
+		or begun < (fight.readyAt.attack or 0)
+	then
 		return
 	end
 	local here = Army.leaders[player]

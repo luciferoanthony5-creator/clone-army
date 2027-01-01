@@ -106,6 +106,7 @@ local function giveAll(profile: Rules.Profile)
 		end
 	end
 	for name in Powers.Styles do
+		profile.classes[name] = true
 		profile.mastery[name] = Powers.Mastery.hits[#Powers.Mastery.hits]
 	end
 	profile.step, profile.worked, profile.taught = "done", true, true -- no first steps to be shown
@@ -201,15 +202,19 @@ local COMMANDS: { [string]: Command } = {
 	},
 	unlock = {
 		use = "/unlock",
-		help = "all clone types, styles and finishing moves",
-		run = function(_, session)
+		help = "all clone types, weapons and finishing moves",
+		run = function(player, session)
 			session.profile.best = #Config.Camps
+			for name in Powers.Styles do
+				session.profile.classes[name] = true
+			end
+			game_.dress(player, session)
 			for name, ult in Powers.Ults do
 				if not ult.style then
 					session.profile.ults[name] = true
 				end
 			end
-			return "Styles, clones and finishing moves unlocked"
+			return "Weapons, clones and finishing moves unlocked"
 		end,
 	},
 	level = {
@@ -269,7 +274,7 @@ local COMMANDS: { [string]: Command } = {
 			end
 			session.profile.best =
 				math.max(session.profile.best, Journey.levelOf("class", name) or 0)
-			session.profile.style = name
+			Rules.giveStyle(session.profile, name)
 			game_.dress(player, session)
 			return Powers.Styles[name].name
 		end,
@@ -433,6 +438,7 @@ local COMMANDS: { [string]: Command } = {
 				session.profile[key] = value
 			end
 			session.profile.volume = volume
+			session.fight.hand = "fists"
 			game_.dress(player, session)
 			session.fight.quick, session.fight.safe = false, false
 			player:SetAttribute("NoWait", nil)

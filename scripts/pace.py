@@ -22,9 +22,9 @@ measured_file = ROOT / "scripts" / "pace-measured.json"
 measured = json.loads(measured_file.read_text(encoding="utf8")) if measured_file.exists() else {}
 
 HEAD = PatternFill("solid", fgColor="2F4BB8")
-TINT = {"Class": "FFD9EA", "Camp": "FFE2C4", "Upgrade": "DCEBFF", "Clone": "D8F5DD", "Clone type": "D8F5DD", "Mutation": "EBDCFF", "Special clone": "EBDCFF",
+TINT = {"Weapon": "FFD9EA", "In the shop": "FFF0F7", "Camp": "FFE2C4", "Upgrade": "DCEBFF", "Clone": "D8F5DD", "Clone type": "D8F5DD", "Mutation": "EBDCFF", "Special clone": "EBDCFF",
         "Finishing move": "FFF3BF", "Move": "FFF3BF", "Egg": "CFF5F0", "Quest": "CFF5F0", "Goal": "E4E6EC"}
-WORD = {"Clone": "Clone to buy", "Mutation": "Mutation (first one)", "Goal": "Long goal"}
+WORD = {"Clone": "Clone to buy", "Mutation": "Mutation (first one)", "Goal": "Long goal", "Weapon": "Weapon to buy", "In the shop": "New in the shop"}
 
 
 def sheet(book, title, widths, head):
@@ -44,7 +44,7 @@ book = Workbook()
 book.remove(book.active)
 s = sheet(book, "Everything in order", [6, 17, 32, 40, 42, 11, 13, 13, 13, 13], ["#", "What it is", "Item", "What it gives", "How you get it", "Cost (coins)", "Normal player has it after (min)", "Quick or lucky player (min)", "Slow or unlucky player (min)", "Minutes since the line before"])
 items = [i for i in data["items"] if i["name"] not in ("NOT EVERYTHING",)]
-ORDER = ["Camp", "Quest", "Class", "Clone type", "Move", "Finishing move"]
+ORDER = ["Camp", "Quest", "In the shop", "Weapon", "Clone type", "Move", "Finishing move"]
 items.sort(key=lambda i: (round(i["middle"]), ORDER.index(i["kind"]) if i["kind"] in ORDER else 9))
 for n, i in enumerate(items, 1):
     gives, how = data["about"].get(f'{i["kind"]}|{i["name"]}', ["", ""])
@@ -64,7 +64,7 @@ for n, i in enumerate(items, 1):
 s.auto_filter.ref = f"A1:J{len(items) + 1}"
 
 at = {(i["kind"], i["name"]): i for i in items}
-c = sheet(book, "The path", [8, 18, 34, 62, 16, 18, 18], ["Level", "Camp to beat", "What you get", "Upgrades to have first", "Cost of those upgrades", "Normal player is there after (min)", "Minutes since the level before"])
+c = sheet(book, "The path", [8, 18, 34, 62, 16, 18, 18], ["Level", "Camp to beat", "What it unlocks (weapons are then bought in the shop)", "Upgrades to have first", "Cost of those upgrades", "Normal player is there after (min)", "Minutes since the level before"])
 spent = set()
 for n, chapter in enumerate(data["chapters"]):
     cost = 0
@@ -82,6 +82,21 @@ for n, chapter in enumerate(data["chapters"]):
     c.cell(n + 2, 5).number_format = "#,##0"
     c.cell(n + 2, 6).number_format = c.cell(n + 2, 7).number_format = "0.0"
 c.conditional_formatting.add(f"G3:G{len(data['chapters']) + 1}", DataBarRule("num", 0, "max", color="6C8CFF"))
+
+w = sheet(book, "Weapons", [17, 14, 30, 24, 13, 18, 18, 15, 15, 15, 12, 30, 18], ["Weapon", "Class", "What it is like", "Camp to beat first", "Price (coins)", "In the shop after (min)", "Normal player buys it after (min)", "Strength of one hit (sword = 1)", "Hits a second", "Strength a second (sword = 1)", "Reach (studs)", "Moves (the second at mastery 3)", "Finishing move"])
+sword = data["weapons"][0]
+for n, e in enumerate([data["fists"]] + data["weapons"], 2):
+    bought = at.get(("Weapon", e["weapon"]))
+    camp = next(c for c in data["chapters"] if c["level"] == e["level"])
+    shop = at[("Camp", camp["camp"])]["middle"] / 60 if e["level"] else 0
+    w.append([e["weapon"], e["class"], e["line"], f'{camp["camp"]} (level {e["level"]})' if e["level"] else "none", e["price"] or "free", round(shop, 1), round(bought["middle"] / 60, 1) if bought else 0,
+              round(e["mult"] / sword["mult"], 2), round(1 / e["cooldown"], 2), None, e["range"], ", ".join(e["moves"]) or "none", e["ult"] or "none"])
+    w.cell(n, 10).value = f"=H{n}*I{n}/(H$3*I$3)"
+    w.cell(n, 10).number_format = "0.00"
+    w.cell(n, 5).number_format = "#,##0"
+    w.cell(n, 1).font = Font(bold=True)
+    for c in range(1, 14):
+        w.cell(n, c).alignment = Alignment(wrap_text=True, vertical="top")
 
 x = sheet(book, "By luck or choice", [18, 22, 44, 50, 14, 20], ["What it is", "Item", "What it gives", "How you get it", "Cost (coins)", "Possible from (min)"])
 for e in data["extra"]:

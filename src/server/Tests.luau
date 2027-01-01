@@ -206,15 +206,18 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["styles and finishing moves unlock, and a save cannot hold what it has not"] = function()
 		local profile = Rules.newProfile()
-		check(Rules.hasStyle(profile, "Sword") and not Rules.hasStyle(profile, "Archer"))
-		check(Rules.hasUlt(profile, "SkyCut") and not Rules.hasUlt(profile, "BlackSun"))
+		for name in Powers.Styles do
+			check(not Rules.hasStyle(profile, name), name .. " is not there from the start")
+		end
+		check(not Rules.hasUlt(profile, "SkyCut") and not Rules.hasUlt(profile, "BlackSun"))
 		check(not Rules.hasStyle(profile, 3) and not Rules.hasUlt(profile, "Nope"))
 		profile.style, profile.ult = "Wizard", "BlackSun"
 		Rules.repair(profile)
-		check(profile.style == "Sword" and profile.ult == "SkyCut")
+		check(not Rules.armed(profile) and not Rules.hasUlt(profile, profile.ult))
 		check(profile.power == 0)
 		profile.power = 500 -- a full finishing move is the most a save can hold
 		profile.best, profile.ults = 4, { BlackSun = true }
+		profile.classes = { Wizard = true, Giant = true }
 		profile.style, profile.ult = "Wizard", "BlackSun"
 		Rules.repair(profile)
 		check(profile.style == "Wizard" and profile.ult == "BlackSun" and profile.power == 100)
@@ -276,11 +279,75 @@ local CASES: { [string]: () -> () } = {
 		end
 		check(string.find(Rules.nextStep(profile), "Galaxy"))
 	end,
+	["weapons come from the shop: first the camp, then the coins"] = function()
+		local profile = Rules.newProfile()
+		profile.coins = 1e6
+		for name, style in Powers.Styles do
+			local level = Journey.levelOf("class", name) :: number
+			check(level > 0 and style.price > 0, name)
+			profile.best = level - 1
+			check(not Rules.buyStyle(profile, name), name .. " before its camp")
+			profile.best, profile.coins = level, style.price - 1
+			check(not Rules.buyStyle(profile, name), name .. " without the coins")
+			profile.coins = style.price
+			check(Rules.buyStyle(profile, name) and profile.coins == 0, name)
+			check(Rules.armed(profile) and profile.style == name)
+			check(Rules.hasUlt(profile, profile.ult), "its finishing move is ready to use")
+			profile.coins = 1e6
+			check(not Rules.buyStyle(profile, name) and profile.coins == 1e6, "never twice")
+		end
+		check(not Rules.buyStyle(profile, "Nope") and not Rules.buyStyle(profile, 3))
+		local first = Rules.newProfile()
+		first.best, first.step, first.coins = 1, "quest", Powers.Styles.Sword.price
+		for _ = 1, 3 do
+			Rules.addClone(first, "Brawler", "Normal")
+		end
+		first.worked = true
+		check(
+			Rules.goal(first, false) == "shop",
+			"the ribbon says when the first one can be bought"
+		)
+		Rules.buyStyle(first, "Sword")
+		check(Rules.goal(first, false) ~= "shop")
+	end,
+	["hands hold a weapon, fists or nothing"] = function()
+		local profile = Rules.newProfile()
+		check(Rules.handFor(profile, "weapon") == "fists", "no weapon to draw")
+		check(Rules.handFor(profile, "empty") == "empty")
+		Rules.giveStyle(profile, "Sword")
+		for _, hand in { "weapon", "fists", "empty" } do
+			check(Rules.handFor(profile, hand) == hand, hand)
+		end
+		check(Rules.handFor(profile, 7) == "fists" and Rules.handFor(profile, nil) == "fists")
+		Rules.giveStyle(profile, "Giant")
+		check(Rules.handFor(profile, "fists") == "weapon", "the Giant's fists are its weapon")
+		check(Rules.handFor(profile, "empty") == "empty")
+	end,
+	["saves from before the shop keep every weapon they had"] = function()
+		local had = { Sword = 0, Archer = 1, Giant = 2, Tank = 3, Wizard = 4 }
+		for best = 0, #Config.Camps do
+			local saved: any = Rules.newProfile()
+			saved.best, saved.shop, saved.classes, saved.style = best, nil, nil, "Sword"
+			for _ = 1, 2 do -- and only once
+				Rules.keepClasses(saved)
+				Rules.keepWeapons(saved)
+				Rules.repair(saved)
+			end
+			for name, level in had do
+				check(Rules.hasStyle(saved, name) == (best >= level), `{name} at {best}`)
+			end
+			check(Rules.armed(saved) and saved.style == "Sword" and saved.ult == "SkyCut")
+		end
+		local new: any = Rules.newProfile()
+		Rules.keepWeapons(new)
+		check(not Rules.armed(new), "a new player earns them")
+	end,
 	["whoever had the Wizard before the journey keeps it"] = function()
 		local old: any = { best = 3 }
 		Rules.keepClasses(old)
 		check(old.classes.Wizard and old.journey == 1)
 		local profile = Rules.newProfile()
+		Rules.keepWeapons(old)
 		profile.best, profile.classes, profile.style = 3, old.classes, "Wizard"
 		Rules.repair(profile)
 		check(profile.style == "Wizard" and Rules.hasUlt(profile, "StarFall"))
@@ -311,6 +378,7 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["the guide stops after the first cage and returns for the first egg"] = function()
 		local profile = Rules.newProfile()
+		Rules.giveStyle(profile, "Sword") -- else the shop comes first
 		profile.coins = 1000
 		for _ = 1, 3 do
 			Rules.buyClone(profile, "Brawler")
@@ -379,6 +447,7 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["use of a weapon opens its second move, and older saves keep theirs"] = function()
 		local profile, rule = Rules.newProfile(), Powers.Mastery
+		Rules.giveStyle(profile, "Sword")
 		check(Rules.hasMove(profile, 1) and not Rules.hasMove(profile, 2))
 		for _ = 1, rule.hits[rule.second] - 1 do
 			Rules.useWeapon(profile)
@@ -395,7 +464,8 @@ local CASES: { [string]: () -> () } = {
 		check(Rules.moveCost(profile, 2) < Powers.Energy.moves[2], "a master pays less")
 		for best = 0, #Config.Camps do -- every class an older save has keeps both moves
 			local saved: any = Rules.newProfile()
-			saved.best, saved.mastery = best, nil
+			saved.best, saved.mastery, saved.shop = best, nil, nil
+			Rules.keepWeapons(saved)
 			Rules.startMastery(saved)
 			Rules.repair(saved)
 			for name in Powers.Styles do

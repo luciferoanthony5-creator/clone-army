@@ -6,7 +6,8 @@ local rgb = Color3.fromRGB
 
 local Powers = {}
 
--- The five player classes. When a player gets them is in Journey.luau.
+-- The five player classes, each with the weapon it is bought by. Nobody starts with one: a beaten camp (Journey.luau)
+-- puts it in the shop, and `price` coins buy it.
 -- What each carries is in Gear.luau. attack: the plain hit (range in studs).
 -- far: it shoots, so it has no row of linked hits. armour: the share of all damage it takes.
 Powers.Styles = {
@@ -14,6 +15,7 @@ Powers.Styles = {
 		order = 1,
 		name = "Swordsman",
 		weapon = "Long Sword",
+		price = 100, -- two or three of the first camps
 		line = "Fast linked cuts",
 		icon = "slash",
 		hot = rgb(255, 214, 236),
@@ -25,6 +27,7 @@ Powers.Styles = {
 		order = 2,
 		name = "Archer",
 		weapon = "Long Bow",
+		price = 250,
 		line = "Quick arrows from far away",
 		icon = "archer",
 		far = true,
@@ -36,7 +39,8 @@ Powers.Styles = {
 	Giant = {
 		order = 3,
 		name = "Giant",
-		weapon = "Bare Fists",
+		weapon = "Giant Strength",
+		price = 500,
 		line = "Slow. Hits make you grow!",
 		icon = "fist",
 		tall = 1.25, -- already before it grows
@@ -49,6 +53,7 @@ Powers.Styles = {
 		order = 4,
 		name = "Tank",
 		weapon = "War Hammer",
+		price = 1200,
 		line = "Takes a third less damage",
 		icon = "tank",
 		armour = 0.67,
@@ -61,6 +66,7 @@ Powers.Styles = {
 		order = 5,
 		name = "Wizard",
 		weapon = "Magic Staff",
+		price = 3000,
 		line = "Strong magic on many at once",
 		icon = "star",
 		far = true,
@@ -291,9 +297,13 @@ Powers.Crash = 0.3 -- of the hit again, for a guard thrown against a wall or ano
 -- a choice and never the best one.
 Powers.Fists = { mult = 0.8, range = 11, cooldown = 0.42 }
 
+-- What a player has in the hands. The weapon hangs on the back unless it is "weapon". "empty": nothing at all, and
+-- nothing to hit with (owner, 2027-01-01).
+export type Hand = "weapon" | "fists" | "empty"
+
 -- The plain hit of a player, and the class whose way of hitting it has: fists hit as the Giant's do.
-function Powers.plain(style: string, fists: boolean): (any, string)
-	if fists and style ~= "Giant" then
+function Powers.plain(style: string, hand: Hand): (any, string)
+	if hand ~= "weapon" and style ~= "Giant" then
 		return Powers.Fists, "Giant"
 	end
 	return Powers.Styles[style].attack, style

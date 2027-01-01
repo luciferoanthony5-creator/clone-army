@@ -33,7 +33,8 @@ We have not tested on a phone, so this one matters most.
 - [ ] (New) Tap anywhere to attack, rest a finger for a heavy hit. Does it ever hit
   when you only wanted to turn the camera? Does a tap ever do nothing?
 - [ ] (New) Hold the shield to block, tap jump twice. Do the thumbs reach it?
-- [ ] (New) Does the phone buzz on hits? Is that nice or annoying?
+- [ ] (New) The phone must not buzz any more. Does it, anywhere?
+- [ ] (New) Open the shop from the menu. Can you read and press everything?
 
 ## 3. Your army (alone, about 10 minutes)
 
@@ -94,14 +95,17 @@ Old Kaboom is on his volcano, King Gloop in his jungle, and Bonejaw in the Froze
 
 ## 7. The five classes (alone, over a longer game)
 
-- [ ] Swordsman from the start, then one for each camp level: Archer, Giant, Tank, Wizard. Which do you like best?
+- [ ] (New) Every weapon is bought in the shop, after the camp that unlocks it: Long Sword, Long Bow, Giant Strength, War Hammer,
+  Magic Staff. Which do you like best? Was one too expensive, or too cheap?
+- [ ] (New) Did you find the shop by yourself, and did the first sword feel like a reward?
 - [ ] Press Path. Is it clear what you get next and what to buy first? Write down when you beat each level: we expect about
   1, 6, 12, 22 and 42 minutes.
 - [ ] Walk, run, jump, climb, swim, sail and carry a cage as each class. Does an arm, a leg or a weapon look wrong?
 - [ ] Play with a friend: does each of you see the other's class and attacks?
 - [ ] Try both moves and the finishing move of each. Does one feel weak, or far too strong?
-- [ ] Wizard: does the staff change as you buy "Better sword"? Does it hide your view?
-- [ ] (New) You start with your fists and the weapon on your back (1 and 2 change it). Is that clear? Do the fists feel good?
+- [ ] Wizard: does the staff change as you buy "Stronger hits"? Does it hide your view?
+- [ ] (New) You start with just your fists. Is the first camp fun with them?
+- [ ] (New) Press 1 again (or tap the fist again) to hold nothing at all, and once more to fight. Is that clear?
 - [ ] (New) Energy, the blue bar: dashes, the double jump and the moves use it up. Is it gone too soon, or never?
 - [ ] (New) One double jump and one dash in the air. Can you get over a mountain or anywhere you should not be?
 - [ ] (New) Mastery: the second move opens after 35 hits with a weapon. Did you notice how? Too slow or about right?

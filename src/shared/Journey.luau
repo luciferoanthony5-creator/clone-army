@@ -5,6 +5,7 @@
 local Config = require(script.Parent.Config)
 local Powers = require(script.Parent.Powers)
 
+-- A class is not given but put in the shop: see Rules.buyStyle.
 -- kind: "class" (Powers.Styles), "clone" (Config.Kinds) or "ult" (Powers.Ults)
 export type Unlock = { kind: string, name: string }
 export type Need = { upgrade: string, level: number }
@@ -29,8 +30,8 @@ end
 
 -- A class and the clones that fight like it come together, a class of its own in between.
 Journey.Chapters = {
-	{ level = 0, unlocks = { class("Sword"), clone("Brawler") }, ready = {} },
-	{ level = 1, unlocks = { class("Archer"), clone("Archer") }, ready = {} },
+	{ level = 0, unlocks = { clone("Brawler") }, ready = {} }, -- with bare fists
+	{ level = 1, unlocks = { class("Sword"), class("Archer"), clone("Archer") }, ready = {} },
 	{
 		level = 2,
 		unlocks = { class("Giant") },
@@ -95,20 +96,21 @@ end
 
 function Journey.nameOf(unlock: Unlock): string
 	if unlock.kind == "class" then
-		return Powers.Styles[unlock.name].name
+		return Powers.Styles[unlock.name].weapon
 	elseif unlock.kind == "ult" then
 		return Powers.Ults[unlock.name].name
 	end
 	return unlock.name .. " clones"
 end
 
--- "Giant" or "Archer and Archer clones"
+-- "Magic Staff" or "Long Sword, Long Bow and Archer clones"
 function Journey.words(level: number): string
 	local names = {}
 	for _, unlock in (Journey.chapter(level) :: Chapter).unlocks do
 		table.insert(names, Journey.nameOf(unlock))
 	end
-	return table.concat(names, " and ")
+	local last = table.remove(names) :: string
+	return if #names > 0 then `{table.concat(names, ", ")} and {last}` else last
 end
 
 -- The first upgrade that is still missing for a chapter.

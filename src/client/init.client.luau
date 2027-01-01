@@ -26,6 +26,7 @@ local Leaps = require(script.Leaps)
 local Numbers = require(script.Numbers)
 local PathWindow = require(script.PathWindow)
 local PowerWindows = require(script.PowerWindows)
+local ShopWindow = require(script.ShopWindow)
 local Show = require(script.Show)
 local Sounds = require(script.Sounds)
 local Streak = require(script.Streak)
@@ -56,6 +57,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.KeyCode == Enum.KeyCode.G then
 		PowerWindows.toggleMoves()
+	elseif input.KeyCode == Enum.KeyCode.K then
+		ShopWindow.toggle()
 	elseif input.KeyCode == Enum.KeyCode.J then
 		PathWindow.toggle()
 	elseif input.KeyCode == Enum.KeyCode.T and Config.isTester(player) then
@@ -107,6 +110,7 @@ local function goalAt(root: BasePart): Vector3?
 		not state
 		or not map
 		or state.goal == "none"
+		or state.goal == "shop" -- a sign on the menu button leads there
 		or (
 			(state.goal == "swap" or state.goal == "work")
 			and homeDistance(root) < Config.HomeSize / 2
@@ -346,8 +350,32 @@ local FX: { [string]: (any, any?) -> () } = {
 		Hud.say(name .. "!", GREEN)
 		Sounds.play("Style")
 	end,
+	Shop = function()
+		ShopWindow.open()
+	end,
+	Bought = function(name)
+		local weapon = Powers.Styles[name]
+		ShopWindow.bought(name)
+		Sounds.play("Upgraded")
+		Sounds.play("Cleared")
+		local move = Powers.Moves[weapon.moves[1]].name
+		if not Fighter.armed then -- the first one: out of the shop, to see it in the hand
+			task.wait(0.9)
+			ShopWindow.close()
+		end
+		if not ShopWindow.shown() then -- there the card says it
+			Hud.banner(
+				string.upper(weapon.weapon) .. "!",
+				`Yours now, with the move {move}`,
+				weapon.hot
+			)
+		end
+	end,
 	Upgraded = function(name)
-		Hud.say((Config.Upgrades :: any)[name].name .. "!", GREEN)
+		ShopWindow.bought(name)
+		if not ShopWindow.shown() then
+			Hud.say((Config.Upgrades :: any)[name].name .. "!", GREEN)
+		end
 		Sounds.play("Upgraded")
 	end,
 	Hits = function(hits, heavy)
@@ -415,11 +443,10 @@ local FX: { [string]: (any, any?) -> () } = {
 			Body.stop(character, if strong then 0.07 else 0.035)
 		end
 		Eye.shake(if strong then 0.28 else 0.12)
-		Fighter.rumble(if strong then "GameplayExplosion" else "GameplayCollision")
 		-- a row climbs, hit by hit
 		local step = tonumber(string.match(Fighter.kind, "^row(%d)")) or 1
 		Sounds.play(
-			if Fighter.fists or style == "Giant" then "HitPunch" else "Hit",
+			if Fighter.hand ~= "weapon" or style == "Giant" then "HitPunch" else "Hit",
 			nil,
 			nil,
 			0.92 + step * 0.07 + math.min(Streak.count(), 40) * 0.004
@@ -459,7 +486,6 @@ local FX: { [string]: (any, any?) -> () } = {
 		if data.user == player.UserId then
 			Battle.guard(data.left)
 			Eye.shake(0.3)
-			Fighter.rumble("GameplayCollision")
 		end
 	end,
 	Perfect = function(data)
@@ -467,7 +493,6 @@ local FX: { [string]: (any, any?) -> () } = {
 		if data.user == player.UserId then
 			Units.slow(Vector3.new(data.x, 0, data.z), 24, 0.45)
 			Streak.call("PERFECT BLOCK!", Color3.fromRGB(150, 240, 255))
-			Fighter.rumble("GameplayExplosion")
 		end
 	end,
 	Dizzy = function(data)
@@ -519,7 +544,6 @@ local FX: { [string]: (any, any?) -> () } = {
 			Units.slow(root.Position, 26, 0.8)
 			Streak.call("PERFECT DODGE!", Color3.fromRGB(150, 240, 255))
 			Sounds.play("Perfect", nil, 0.1, 0.8)
-			Fighter.rumble("GameplayCollision")
 		end
 	end,
 	Broken = function(data)
@@ -603,7 +627,6 @@ local FX: { [string]: (any, any?) -> () } = {
 		if Body.doing(character) == nil then
 			Body.act(character, "Flinch", way)
 		end
-		Fighter.rumble("GameplayCollision")
 		Sounds.play("Hurt", nil, 0.15)
 	end,
 	Coins = function(value)
@@ -621,7 +644,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		Hud.banner(
 			"CAMP CLEARED!",
 			if data.unlocked
-				then `{data.unlocked} unlocked!  +{data.coins} coins`
+				then `Unlocked: {data.unlocked}!  +{data.coins} coins`
 				else `+{data.coins} coins. Grab the cage!`,
 			YELLOW
 		)
@@ -705,6 +728,8 @@ Wire.get("State").OnClientEvent:Connect(function(now)
 	state = now
 	style = now.style
 	Fighter.style, Fighter.carrying = now.style, now.carrying
+	Fighter.armed = Rules.armed(now)
+	Tips.armed = Fighter.armed
 	Streak.full = now.power ~= nil and now.power >= 100
 	Hud.update(now)
 	if learned then

@@ -7,6 +7,7 @@ local Journey = require(ReplicatedStorage.Shared.Journey)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Wire = require(ReplicatedStorage.Shared.Wire)
+local ShopWindow = require(script.Parent.ShopWindow)
 local Theme = require(script.Parent.Theme)
 
 local PowerWindows = {}
@@ -123,7 +124,11 @@ local function makeMoves()
 			Name = "Style" .. name,
 			AnchorPoint = MID,
 		}, function()
-			act:FireServer("Style", name)
+			if Rules.hasStyle(state, name) then
+				act:FireServer("Style", name)
+			else
+				ShopWindow.open(name)
+			end
 		end)
 		local art = patterned(plate.face, pair, "burst", 0.86, UDim.new(0, 21))
 		local icon = Theme.icon(plate.face, style.icon, 88)
@@ -214,18 +219,21 @@ local function drawMoves()
 	for name, card in styleCards do
 		local style = Powers.Styles[name]
 		local open, on = Rules.hasStyle(state, name), state.style == name
+		on = on and open
 		card.edge.Enabled = on
 		card.art.set(if open then card.pair else Theme.Pair.Slate, "burst")
 		card.plate.tint(if open then card.pair else Theme.Pair.Slate)
 		card.line.Text = if on
 			then "You use this one"
 			elseif open then style.line
+			elseif Rules.inShop(state, name) then `In the shop: {style.price} coins`
 			else `Beat level {Journey.levelOf("class", name)}`
 		Theme.setIcon(card.icon, if open then style.icon else "locked")
 	end
 	for name, card in ultCards do
 		local ult = Powers.Ults[name]
-		local open, on = Rules.hasUlt(state, name), state.ult == name
+		local open = Rules.hasUlt(state, name)
+		local on = open and state.ult == name
 		card.edge.Enabled = on
 		card.lock.Visible = not open
 		if card.was ~= tostring(open) then

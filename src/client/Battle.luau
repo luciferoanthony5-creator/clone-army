@@ -33,8 +33,8 @@ type Tile = {
 
 local Battle = {}
 Battle.onPress = function(_slot: string) end
-Battle.fists = function(): boolean -- are bare hands chosen? Fighter says so
-	return false
+Battle.hand = function(): Powers.Hand -- Fighter says so
+	return "fists"
 end
 Battle.onLift = function(_slot: string) end -- the finger leaves a button
 
@@ -173,9 +173,20 @@ local function makeRow(slot: string, key: string?, order: number, tall: number)
 	tiles[slot] = tile
 end
 
-local styleOn = ""
-function Battle.set(style: string, ult: string)
+local styleOn, armed = "", false
+-- `has`: whether the player has a weapon. Without one there is no weapon to draw, no move and no finishing move.
+function Battle.set(style: string, ult: string, has: boolean)
 	styleOn = style
+	if has and not armed then -- the first one: all of it pops up
+		for _, slot in { "weapon", "one", "two", "ult" } do
+			tiles[slot].popAt = os.clock()
+		end
+	end
+	armed = has
+	weapon.Visible = has and not small
+	for _, slot in { "one", "two", "ult" } do
+		tiles[slot].place.Visible = has
+	end
 	local info = Powers.Styles[style]
 	weapon.Text = info.weapon
 	for index, slot in { "one", "two" } do
@@ -187,16 +198,20 @@ function Battle.set(style: string, ult: string)
 	tiles.ult.name = Powers.Ults[ult].name
 end
 
--- Lights what is in the hands. `only`: this class has nothing but fists.
-local held: boolean? = nil
-function Battle.hold(fists: boolean, only: boolean)
-	tiles.weapon.place.Visible = not only
-	fists = fists or only
-	if fists ~= held then
-		held = fists
-		plates.fists.tint(if fists then Theme.Pair.Lit else Theme.Pair.Ink)
-		plates.weapon.tint(if fists then Theme.Pair.Ink else Theme.Pair.Lit)
-		tiles[if fists then "fists" else "weapon"].popAt = os.clock()
+-- Lights what is in the hands; nothing is lit when they are empty.
+local held: string? = nil
+function Battle.hold(hand: Powers.Hand)
+	local only = styleOn == "Giant" and armed -- its fists are its weapon
+	tiles.weapon.place.Visible = armed and not only
+	local lit = if only and hand == "weapon" then "fists" else hand
+	if lit ~= held then
+		held = lit
+		for _, slot in { "fists", "weapon" } do
+			plates[slot].tint(if slot == lit then Theme.Pair.Lit else Theme.Pair.Ink)
+			if slot == lit then
+				tiles[slot].popAt = os.clock()
+			end
+		end
 	end
 end
 
@@ -559,7 +574,7 @@ end
 
 local function animate()
 	local now = os.clock()
-	Battle.hold(Battle.fists(), styleOn == "Giant")
+	Battle.hold(Battle.hand())
 	local still = GuiService.ReducedMotionEnabled
 	drawGuard(now, now - lastDraw)
 	lastDraw = now
@@ -631,6 +646,7 @@ function Battle.start(gui: Instance, touch: boolean, under: any)
 	local flow = new("UIListLayout", middle, {
 		Padding = UDim.new(0, if small then 8 else 12),
 		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		FillDirection = if small and touch
 			then Enum.FillDirection.Vertical
 			else Enum.FillDirection.Horizontal,
@@ -644,6 +660,7 @@ function Battle.start(gui: Instance, touch: boolean, under: any)
 		new("UIListLayout", hands, {
 			Padding = UDim.new(0, gap),
 			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			FillDirection = Enum.FillDirection.Horizontal,
 		})
 		hands.Size = UDim2.fromOffset(long, side)

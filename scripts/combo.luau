@@ -15,9 +15,9 @@ local function test(line) act:FireServer("Test", line) end
 act:FireServer("Ready")
 task.spawn(function()
 	repeat task.wait() until state
-	test("reset") act:FireServer("Hand", false) task.wait(0.5) test("god") test("go 3") task.wait(3) act:FireServer("Order", "retreat")
+	test("reset") test("style sword") act:FireServer("Hand", "weapon") task.wait(0.5) test("god") test("go 3") task.wait(3) act:FireServer("Order", "retreat")
 	for _, style in { "Sword", "Giant" } do
-		if style == "Giant" then test("give all") task.wait(0.3) test("upgrades 0") task.wait(0.3) act:FireServer("Style", "Giant") act:FireServer("Hand", false) task.wait(0.6) end
+		if style == "Giant" then test("give all") task.wait(0.3) test("upgrades 0") task.wait(0.3) act:FireServer("Style", "Giant") act:FireServer("Hand", "weapon") task.wait(0.6) end
 		test("refill") task.wait(1.5)
 		-- stand before the nearest guard
 		local root = player.Character.HumanoidRootPart

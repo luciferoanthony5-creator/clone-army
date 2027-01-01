@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 local Hud = require(script.Parent.Hud)
 
 local Tips = {}
+Tips.armed = false -- has a weapon to draw
 local EVERY = 16 -- seconds between two tips
 type Tip = { key: string, keys: string, pad: string, touch: string }
 local LIST: { Tip } = {
@@ -94,13 +95,13 @@ function Tips.fight()
 			then tip.touch
 			elseif input == Enum.PreferredInput.Gamepad then tip.pad
 			else tip.keys
-		if not known[tip.key] and words ~= "" then
+		if not known[tip.key] and words ~= "" and (Tips.armed or tip.key ~= "weapon") then
 			nextAt = now + EVERY
 			Hud.say(words, Color3.fromRGB(150, 240, 255), 5)
 			return
 		end
 	end
-	nextAt = math.huge -- knows them all
+	nextAt = now + EVERY -- knows them all for now
 end
 
 return Tips

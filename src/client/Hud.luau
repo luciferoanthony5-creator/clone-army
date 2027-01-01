@@ -16,6 +16,7 @@ local Eye = require(script.Parent.Eye)
 local Streak = require(script.Parent.Streak)
 local PathWindow = require(script.Parent.PathWindow)
 local PowerWindows = require(script.Parent.PowerWindows)
+local ShopWindow = require(script.Parent.ShopWindow)
 local Sounds = require(script.Parent.Sounds)
 local TestMenu = require(script.Parent.TestMenu)
 local Theme = require(script.Parent.Theme)
@@ -41,7 +42,7 @@ local PAIR = {
 
 local coins, income, goal, carryBar, messages, levelWords, earned: any
 local showGoal: () -> () = nil :: any
-local pressMenu, pressArmy, pressJob: any -- "Press here!" signs for making a strong worker a fighter
+local pressMenu, pressArmy, pressJob, pressShop: any -- "Press here!" signs for making a strong worker a fighter
 local steps: { any } = {}
 local orders: { [string]: any } = {}
 local shown = 0
@@ -718,11 +719,13 @@ function Hud.update(now: any)
 		coins.TextColor3 = Color.Coin
 		TweenService:Create(coins, TweenInfo.new(0.5), { TextColor3 = Theme.Cream }):Play()
 	end
-	pressArmy.Visible, pressMenu.Visible = now.hint ~= nil, now.hint ~= nil
-	Battle.set(now.style, now.ult)
+	pressArmy.Visible, pressShop.Visible = now.hint ~= nil, now.goal == "shop"
+	pressMenu.Visible = now.hint ~= nil or now.goal == "shop"
+	Battle.set(now.style, now.ult, Rules.armed(now))
 	Battle.setMastery(Rules.mastery(now, now.style))
 	Battle.show(not now.carrying and not Theme.anyOpen(), not Theme.anyOpen())
 	PowerWindows.update(now)
+	ShopWindow.update(now)
 	PathWindow.update(now)
 	drawArmy()
 end
@@ -756,8 +759,10 @@ local function makeScreen(touch: boolean)
 		menuWindow.toggle()
 	end)
 	Theme.label(menuPlate.face, "Menu", if small then 15 else 19)
-	pressMenu = pressSign(purse, "Press here!")
-	pressMenu.Position = UDim2.fromOffset(round + (if small then 88 else 142), 4)
+	pressMenu = pressSign(menu, "Press here!")
+	pressMenu.Position = if small -- a phone has the goal beside the button: there it stands under it
+		then UDim2.fromOffset(-8, 43)
+		else UDim2.fromOffset(132, 2)
 	coins = Theme.text(purse, "0", if small then 17 else 25, {
 		Name = "Coins",
 		TextColor3 = Theme.Cream,
@@ -783,7 +788,7 @@ local function makeScreen(touch: boolean)
 	placeIncome()
 
 	-- the menu: everything that opens a window of its own
-	menuWindow = Theme.window("Menu", "Menu", Theme.Pair.Lit, 560, 220, "Army")
+	menuWindow = Theme.window("Menu", "Menu", Theme.Pair.Lit, 660, 220, "Army")
 	local shelf = new("Frame", menuWindow.body, {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
@@ -804,6 +809,7 @@ local function makeScreen(touch: boolean)
 					Hud.toggle()
 				end,
 			},
+			{ "coins", "Shop", ShopWindow.toggle },
 			{ "crown", "Path", PathWindow.toggle },
 			{ "weapon", "Class", PowerWindows.toggleMoves },
 			{
@@ -821,7 +827,11 @@ local function makeScreen(touch: boolean)
 				Theme.hudButton(shelf, each[1], each[2], order, Theme.Pair.Ink, each[3])
 			press.Name = each[2]
 			slot.Size = UDim2.fromOffset(94, 94)
-			if order == 1 then
+			if each[2] == "Shop" then
+				pressShop = pressSign(slot, "Press here!")
+				pressShop.AnchorPoint, pressShop.Position =
+					Vector2.new(0.5, 0), UDim2.new(0.5, 0, 1, 6)
+			elseif order == 1 then
 				pressArmy = pressSign(slot, "Press here!")
 				pressArmy.AnchorPoint, pressArmy.Position =
 					Vector2.new(0.5, 0), UDim2.new(0.5, 0, 1, 6)
@@ -1005,6 +1015,7 @@ local function makeScreen(touch: boolean)
 		covered = on
 		showGoal()
 		bottom.Visible = not on
+		purse.Visible = not ShopWindow.shown() -- it shows the coins itself
 		place(lastScale)
 		top.Position = if on then UDim2.new(0.5, 0, 1, -64) else UDim2.new(0.5, 0, 0, edge)
 		Battle.show(not on and not (state and state.carrying), not on)
@@ -1059,6 +1070,7 @@ function Hud.start()
 	makeArmyWindow()
 	makeSoundWindow()
 	PowerWindows.start()
+	ShopWindow.start()
 	PathWindow.start()
 	if Config.isTester(Players.LocalPlayer) then
 		TestMenu.start()

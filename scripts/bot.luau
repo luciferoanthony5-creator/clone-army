@@ -71,6 +71,8 @@ task.spawn(function()
 				local prompt = egg:FindFirstChildWhichIsA("ProximityPrompt", true)
 				prompt:InputHoldBegin() task.wait(prompt.HoldDuration + 0.4) prompt:InputHoldEnd() task.wait(2)
 			else follow() end
+		elseif state.goal == "shop" then
+			act:FireServer("BuyStyle", "Sword") act:FireServer("Hand", "weapon") task.wait(0.5)
 		elseif state.goal == "camp" or state.goal == "none" then
 			if inside then -- spend first: army, training, sword, then clones
 				local need = Journey.missing(state.levels, math.min(state.best + 1, 5))

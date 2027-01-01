@@ -52,8 +52,8 @@ local function add(gear: Model, character: Model, name: string, held: Gear.Held,
 	part.Parent = gear
 end
 
--- `sword`: the level of the weapon, which decides the Wizard's staff. `fists`: the weapon is on the back.
-function Dress.put(character: Model, style: string, sword: number, fists: boolean)
+-- `style`: nil for bare hands. `sword`: the level of the weapon, which decides the Wizard's staff. `fists`: the weapon is on the back.
+function Dress.put(character: Model, style: string?, sword: number, fists: boolean)
 	if not character:WaitForChild("HumanoidRootPart", 5) then
 		return
 	end
@@ -64,7 +64,7 @@ function Dress.put(character: Model, style: string, sword: number, fists: boolea
 	end
 	local gear = Instance.new("Model")
 	gear.Name = "Gear"
-	for _, held in Gear.Styles[style] do
+	for _, held in if style then Gear.Styles[style] else {} do
 		local name = held.model
 		if name == "staff" then
 			local staffs = Config.Staffs

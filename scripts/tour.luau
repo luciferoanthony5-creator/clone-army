@@ -48,9 +48,20 @@ task.spawn(function()
 	-- as a new player: nothing is open yet
 	test("reset") task.wait(0.4)
 	check("reset", function() return state.coins < 1000 and (seen.lastPower or 0) == 0 and state.style == "Sword" and count(state.ults) == 0 end)
-	act:FireServer("Style", "Giant") act:FireServer("Hand", false) act:FireServer("PickUlt", "BlackSun") task.wait(0.6)
-	check("locked things stay locked", function() return state.style == "Sword" and state.ult == "SkyCut" and count(state.ults) == 0 end)
+	act:FireServer("Style", "Giant") act:FireServer("Hand", "weapon") act:FireServer("PickUlt", "BlackSun") act:FireServer("BuyStyle", "Sword") act:FireServer("Move", 1, Vector3.zAxis) task.wait(0.6)
+	check("locked things stay locked", function() return count(state.classes) == 0 and count(state.ults) == 0 and seen.Move == nil and player:GetAttribute("Hand") == "fists" and #player.Character.Gear:GetChildren() == 0 end)
 	test("coins 1200") check("coins", function() return state.coins >= 1200 end)
+	-- the three things hands can hold, and the first weapon
+	act:FireServer("Hand", "empty") check("hands can be empty", function() return player:GetAttribute("Hand") == "empty" end)
+	act:FireServer("Hand", "weapon") check("no weapon to draw yet", function() return player:GetAttribute("Hand") == "fists" end)
+	test("go 1") task.wait(2) test("clear") check("the first camp", function() return state.best == 1 and not next(state.classes) end, 6)
+	local had = state.coins
+	act:FireServer("BuyStyle", "Sword") check("the sword is bought and in the hand", function() return state.classes.Sword and had - state.coins > 90 and player:GetAttribute("Hand") == "weapon" and #player.Character.Gear:GetChildren() > 0 end)
+	act:FireServer("BuyStyle", "Wizard") task.wait(0.4) check("the staff is not for sale yet", function() return not state.classes.Wizard and state.style == "Sword" end)
+	act:FireServer("Hand", "empty") task.wait(0.4) test("go 2") task.wait(2.5)
+	do local way = face() local hits = seen.Hits or 0 act:FireServer("Order", "follow") act:FireServer("Swing", way) task.wait(0.6) check("empty hands do not hit", function() return (seen.Hits or 0) == hits end, 0) end
+	test("reset") check("new again, with nothing charged", function() return (seen.lastPower or 0) == 0 and not next(state.classes) end) -- the camp above has charged it
+	test("go") task.wait(1)
 	test("give all") check("give all", function() return state.coins > 1e6 and count(state.ults) == 1 and #state.clones == state.army + state.work end)
 	test("upgrades 0") check("no upgrades", function() return state.upgrades.Sword > 0 end)
 	test("upgrades") check("best upgrades", function() return state.upgrades.Sword <= 0 end)
@@ -60,7 +71,7 @@ task.spawn(function()
 	-- each style: its gear, its hit and both moves must hurt guards
 	test("go 3") task.wait(2.5)
 	for name, style in Powers.Styles do
-		act:FireServer("Style", name) act:FireServer("Hand", false) check(name .. " style", function() local gear = player.Character:FindFirstChild("Gear") return state.style == name and gear and (#gear:GetChildren() > 0 or name == "Giant") and player.Character.Head.Transparency == 0 end)
+		act:FireServer("Style", name) act:FireServer("Hand", "weapon") check(name .. " style", function() local gear = player.Character:FindFirstChild("Gear") return state.style == name and gear and (#gear:GetChildren() > 0 or name == "Giant") and player.Character.Head.Transparency == 0 end)
 		test("refill") act:FireServer("Order", "retreat")
 		local _, far = campNear() check(name .. " stands at a camp", function() return far < 90, far end)
 		local camp = campNear()
@@ -72,11 +83,12 @@ task.spawn(function()
 			act:FireServer("Move", index, way, there)
 			check(id .. " starts", function() return (seen.Move or 0) > moves and seen.lastMove.move == id end)
 			check(id .. " hits", function() return (seen.Hits or 0) > hits end)
-			test("refill")
+			task.wait(1) test("refill") -- the rest of the move would beat the new guards too
 		end
 		player.Character:PivotTo(CFrame.new(at + Vector3.new(0, 5, 6))) task.wait(0.3)
 		local hits = seen.Hits or 0
 		check(name .. " attack hits", function() local way = face() act:FireServer("Swing", way) task.wait(0.2) return (seen.Hits or 0) > hits end)
+		if (seen.Hits or 0) == hits then local n = 0 for _, b in workspace.Units:GetChildren() do if b:IsA("Model") and b.PrimaryPart and (b.PrimaryPart.Position - spot()).Magnitude < 60 then n += 1 end end note(string.format("%s hit nothing: %d bodies within 60 studs", name, n)) end
 	end
 	speed("moves")
 	local charged = seen.lastPower or 0
@@ -102,7 +114,7 @@ task.spawn(function()
 	end
 	-- the Tank's armour and wall, measured on real blows
 	local function blow(name, wall)
-		act:FireServer("Style", name) act:FireServer("Hand", false) task.wait(0.4) test("refill") act:FireServer("Order", "retreat") task.wait(0.3)
+		act:FireServer("Style", name) act:FireServer("Hand", "weapon") task.wait(0.4) test("refill") act:FireServer("Order", "retreat") task.wait(0.3)
 		face()
 		if wall then act:FireServer("Move", 2, Vector3.zAxis) task.wait(0.6) end
 		seen.lastHurt = nil

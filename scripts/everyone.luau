@@ -27,7 +27,7 @@ task.spawn(function()
 	act:FireServer("Style", "Wizard") task.wait(0.6)
 	check("a lent class can be worn", state.style == "Wizard", state.style)
 	test("everyone") task.wait(1)
-	check("switched off, their own save is as before", state.level == 1 and state.best == 0 and #state.clones == clones and math.abs(state.coins - coins) < 8 and state.style == "Sword" and not player:GetAttribute("Lent"), `{coins} then {state.coins} coins`)
+	check("switched off, their own save is as before", state.level == 1 and state.best == 0 and #state.clones == clones and math.abs(state.coins - coins) < 8 and next(state.classes) == nil and not player:GetAttribute("Lent"), `{coins} then {state.coins} coins`)
 	test("army golden") task.wait(0.5)
 	test("go arena") task.wait(1.5)
 	local A = Config.Arena

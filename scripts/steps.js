@@ -2,6 +2,7 @@
 //   node scripts/steps.js "play" "wait 6000" "shot hud" "key G" "client return 1" "sheet all hud moves"
 // play | stop | wait <ms> | key <KeyCode> [hold ms] | log [lines] | test <tester command>
 // bot <file> [most seconds]   runs a test script and waits only until it writes "end"
+// click <button name>         presses a button on the screen
 // presses 0,Mouse,40 450,Space,60   real clicks and keys: wait before, what, how long | hold/up <KeyCode>
 // keys S+ 380 ButtonR2:40 S- 200 Space:60   a whole row with exact timing (ButtonR2 attacks)
 // film start | film stop   the game view as a video, also when the window is behind others
@@ -51,6 +52,13 @@ const STEP = {
 			if (what === "Mouse") await call("user_mouse_input", { datamodel_type: "Client", actions: [{ action: "mouseButtonDown", mouse_button: "left", x: size[0] / 2, y: size[1] / 2 }, ...held, { action: "mouseButtonUp", mouse_button: "left", x: size[0] / 2, y: size[1] / 2 }] });
 			else await call("user_keyboard_input", { datamodel_type: "Client", actions: [{ action: "keyDown", key_code: what }, ...held, { action: "keyUp", key_code: what }] });
 		}
+	},
+	// click Name   presses the button with this name that can be seen
+	click: async (a) => {
+		const at = await lua("Client", `local gui = game.Players.LocalPlayer.PlayerGui for _, b in gui:GetDescendants() do if b:IsA("GuiButton") and b.Name == ${JSON.stringify(a)} then local seen, on = true, b while on ~= gui do if (on:IsA("GuiObject") and not on.Visible) or (on:IsA("ScreenGui") and not on.Enabled) then seen = false end on = on.Parent end if seen then on = b while on ~= gui do for _, twin in on.Parent:GetChildren() do if twin ~= on and twin.Name == on.Name then on.Name ..= math.random(1e6) break end end on = on.Parent end return "LocalPlayer.PlayerGui" .. b:GetFullName():sub(#gui:GetFullName() + 1) end end end return "none"`);
+		if (!at.startsWith("LocalPlayer")) return "no such button: " + at;
+		const r = text(await call("user_mouse_input", { datamodel_type: "Client", actions: [{ action: "moveTo", instance_path: at }, { action: "wait", wait_time_ms: 60 }, { action: "mouseButtonDown", mouse_button: "left" }, { action: "wait", wait_time_ms: 60 }, { action: "mouseButtonUp", mouse_button: "left" }] }));
+		return /rror|fail/.test(r) ? r : null;
 	},
 	// the same in one go, so the timing is exact: keys S+ 380 ButtonR2:40 S- 200 Space:60 (+ down, - up, :ms press, number wait)
 	keys: (a) => call("user_keyboard_input", { datamodel_type: "Client", actions: a.split(" ").flatMap((one) => {

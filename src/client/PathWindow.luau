@@ -41,6 +41,8 @@ local function giftsOf(chapter: Journey.Chapter): { Gift }
 	local gifts: { Gift } = {}
 	for _, unlock in chapter.unlocks do
 		table.insert(gifts, { icon = iconOf(unlock), word = Journey.nameOf(unlock) })
+	end
+	for _, unlock in chapter.unlocks do
 		if unlock.kind == "class" then
 			for _, id in Powers.Styles[unlock.name].moves do
 				table.insert(gifts, { icon = Powers.Moves[id].icon, word = Powers.Moves[id].name })
@@ -150,9 +152,9 @@ draw = function()
 	local won = level <= state.best
 	card.plate.tint(if won then Theme.Pair.Green else Theme.Pair.Blue)
 	card.title.Text = if level == 0 then "The start" else Journey.campName(level)
-	card.line.Text = (if won then "You have: " else "You get: ") .. Journey.words(level)
+	card.line.Text = (if won then "Unlocked: " else "Unlocks: ") .. Journey.words(level)
 	card.hint.Text = if won or #chapter.ready == 0
-		then (if won then "Beaten!" else "Bring your clones and charge!")
+		then (if won then "Beaten! Weapons are in the shop." else "Bring your clones and charge!")
 		else "Have these first. Buy them at home or in town."
 	local missing = Journey.missing(state.levels, level)
 	local gifts = if won or #chapter.ready == 0 then giftsOf(chapter) else {}

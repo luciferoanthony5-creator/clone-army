@@ -10,10 +10,12 @@ fx.OnClientEvent:Connect(function(name) if name == "Move" then moves += 1 end en
 act:FireServer("Ready")
 task.spawn(function()
 	repeat task.wait() until state
-	act:FireServer("Test", "reset") act:FireServer("Style", "Sword") task.wait(1)
+	act:FireServer("Test", "reset") task.wait(1)
 	local way = Vector3.zAxis
 	local function move(slot) local had = moves act:FireServer("Move", slot, way) task.wait(0.4) return moves > had end
-	note((if move(1) and not move(2) then "ok" else "FAILED") .. " a new player has the first move, the second has to be learned")
+	note((if not move(1) then "ok" else "FAILED") .. " without a weapon there are no moves")
+	act:FireServer("Test", "style sword") task.wait(0.5)
+	note((if move(1) and not move(2) then "ok" else "FAILED") .. " the first weapon brings its first move, the second has to be learned")
 	act:FireServer("Test", "unlock") act:FireServer("Test", "mastery 3") task.wait(11) -- full
 	local both = move(1) and move(2)
 	note((if both then "ok" else "FAILED") .. " both moves from full energy")
