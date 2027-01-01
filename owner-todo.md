@@ -7,4 +7,4 @@
   Done on 2026-12-27: both pictures are uploaded and on the sun.
 - [ ] **Choose the sword, fists and hat.** All are in the game; now worn: Wing Knight sword (4), Moss Boulders fists (1), Moon and Star hat (1). Pictures: `options/gear-swords.png`, `gear-fists.png`, `gear-staffs.png` (hats). Say the numbers. Staffs, bows and shields are settled.
 - [ ] **Choose a home stand design** from `options/gear-stands.png` (1 to 4). The chosen one is built in the game's new look.
-- [ ] **Listen to the new sounds** in the sound board (key B). Your picks are now number 1.
+- [ ] **Listen to the new sounds** in the new sound board in Studio (restart Studio once, then Plugins > Sound board). Your picks are now number 1.

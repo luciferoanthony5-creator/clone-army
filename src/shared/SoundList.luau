@@ -1,6 +1,6 @@
 --!strict
 -- Every sound and song of the game with the other ones it could be. The first of each is what the
--- game uses; the sound board (key B in a test version) plays the others and swaps them at once.
+-- game uses; the sound board in Studio (scripts/soundboard.luau) plays them all, with all their layers.
 -- When the owner has chosen, move the choice to the front. Last chosen: playtest of 2026-12-28.
 -- A sound is a list of layers: { id, volume, pitch, delay, seconds to play }. All come from Roblox's
 -- licensed libraries (Pro Sound Effects and APM Music).

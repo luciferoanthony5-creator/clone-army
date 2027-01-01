@@ -1,0 +1,14 @@
+quick.png: "quick-slash" by lorc, game-icons.net, CC BY 3.0, recoloured
+saber.png: "saber-slash" by lorc, game-icons.net, CC BY 3.0, recoloured
+slice.png: "sword-slice" by lorc, game-icons.net, CC BY 3.0, recoloured
+sprint.png: "sprint" by lorc, game-icons.net, CC BY 3.0, recoloured
+run.png: "run" by lorc, game-icons.net, CC BY 3.0, recoloured
+firedash.png: "fire-dash" by lorc, game-icons.net, CC BY 3.0, recoloured
+ninja.png: "running-ninja" by darkzaitzev, game-icons.net, CC BY 3.0, recoloured
+windy.png: "windy-stripes" by lorc, game-icons.net, CC BY 3.0, recoloured
+crossed.png: "crossed-slashes" by lorc, game-icons.net, CC BY 3.0, recoloured
+spin.png: "sword-spin" by lorc, game-icons.net, CC BY 3.0, recoloured
+blades.png: "spinning-blades" by lorc, game-icons.net, CC BY 3.0, recoloured
+brandish.png: "sword-brandish" by delapouite, game-icons.net, CC BY 3.0, recoloured
+slap.png: "wind-slap" by lorc, game-icons.net, CC BY 3.0, recoloured
+dervish.png: "dervish-swords" by lorc, game-icons.net, CC BY 3.0, recoloured
