@@ -1,11 +1,13 @@
-"""Puts the layers of art/store.py on a painted sky and meadow.
-  python art/store_paint.py <thumbnail|icon> <folder with the layers> <out.png> [scale]"""
+"""Puts the store pictures together: a painted sky and meadow, the boss, an army of copies of the player's avatar
+mixed with the special clones, and the avatar in front.
+  python art/store_paint.py <thumbnail|icon> <folder> <out.png>
+The folder holds the photos cut out by art/booth_cut.py (hero, rush, yay, hammer, bow) and the figures of art/store.py."""
 import glob, math, os, random, sys
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
-what, folder, out, *more = sys.argv[1:]
-K = float(more[0]) if more else 1.0
+what, folder, out = sys.argv[1:]
+K = 1.0
 W, H = (int(v * K) for v in {"thumbnail": (1920, 1080), "icon": (1024, 1024)}[what])
 rng = random.Random(11)
 INK = (26, 18, 52)
@@ -68,16 +70,58 @@ def ring(im, layer, px, color, soft=0.0):
     im.paste(Image.new("RGBA", im.size, (*color, 255)), (0, 0), a)
 
 
-def place(name, size, middle, foot):
-    """size: height of the drawn part; middle and foot: where its middle and lowest edge go (0 to 1)."""
-    q = Image.open(os.path.join(folder, f"{what}-{name}.png")).convert("RGBA")
-    box = q.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox()
-    q = q.crop(box)
-    k = size * H / q.height
-    q = q.resize((int(q.width * k), int(q.height * k)), Image.LANCZOS)
+def cut(name):
+    q = Image.open(os.path.join(folder, name + ".png")).convert("RGBA")
+    return q.crop(q.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox())
+
+
+def photo(name, lift=1.25):
+    """A photo of the avatar with its dark clothes lifted, so that the folds are seen in a small picture too."""
+    q = cut(name)
+    v = np.asarray(q).astype(float)
+    v[..., :3] = 255 * (v[..., :3] / 255) ** (1 / lift)
+    q = Image.fromarray(v.astype("uint8"), "RGBA")
+    a = q.getchannel("A")
+    q = ImageEnhance.Contrast(ImageEnhance.Color(q.convert("RGB")).enhance(1.35)).enhance(1.08).convert("RGBA")
+    q.putalpha(a)
+    return q
+
+
+def stand(im, q, x, foot, tall, ink, glow=0.0, whole=None):
+    """Puts a figure down: x is the middle of its body and foot the ground (0 to 1), tall its height (1 is the picture).
+    whole: where the body's middle lies in the cut-out (a raised sword pushes it aside)."""
+    k = tall * H / q.height
+    q = q.resize((max(1, int(q.width * k)), int(q.height * k)), Image.LANCZOS)
     full = Image.new("RGBA", (W, H))
-    full.paste(q, (int(middle * W - q.width / 2), int(foot * H - q.height)))
-    return full
+    full.paste(q, (int(x * W - q.width * (whole or 0.5)), int(foot * H - q.height)))
+    if glow:
+        ring(im, full, (ink + 7) * K, (255, 255, 255), glow * K)
+    ring(im, full, ink * K, INK)
+    im.alpha_composite(full)
+
+
+# name: height of the cut-out against the body without the weapon, where the body's middle is
+PHOTOS = {"rush": (1.50, 0.70), "yay": (1.0, 0.5), "hammer": (1.36, 0.64), "bow": (1.24, 0.42)}
+DRAWN = ("statue", "cracked_rock", "starlight", "mushroom", "yeti")
+
+
+def crowd(im, rows, order):
+    """Rows from the back to the front: (ground, height, how many, from x, to x, haze)."""
+    figures = {n: photo(n) for n in PHOTOS} | {n: finish(cut(n), 1.05, 1.2) for n in DRAWN}
+    n = 0
+    for foot, tall, count, left, right, haze in rows:
+        row = Image.new("RGBA", (W, H))
+        names = [(i, order[(n + i) % len(order)]) for i in range(count)]
+        n += count
+        for i, name in sorted(names, key=lambda v: v[1] in DRAWN):  # the special ones last: no arm or sword covers their faces
+            more, middle = PHOTOS.get(name, (1.0, 0.5))
+            x = left + (right - left) * (i + 0.5) / count + rng.uniform(-0.006, 0.006)
+            stand(row, figures[name], x, foot + rng.uniform(-0.008, 0.008), tall * more * rng.uniform(0.97, 1.04), 3 if tall > 0.3 else 2, whole=middle)
+        a = row.getchannel("A")
+        row = Image.blend(row, Image.new("RGBA", (W, H), (150, 215, 255, 255)), haze)
+        row.putalpha(a)
+        shadow(im, row, foot - 0.03, 0.06, 0.5)
+        im.alpha_composite(row)
 
 
 def shadow(im, layer, down, tall, alpha):
@@ -120,29 +164,19 @@ def words(im, value, x, y, size, top, bottom, tilt):
     im.alpha_composite(t, (int(x * W - t.width / 2), int(y * H - t.height / 2)))
 
 
+ORDER = ("rush", "statue", "yay", "cracked_rock", "hammer", "yay", "mushroom", "bow", "rush", "yeti", "yay", "starlight")
 if what == "thumbnail":
     im = backdrop(0.58)
-    boss = finish(place("boss", 0.62, 0.80, 0.66), 1.05).filter(ImageFilter.GaussianBlur(2.6 * K))
-    im.alpha_composite(boss)
-    army = finish(place("army", 0.72, 0.60, 1.10), 1.05)
-    shadow(im, army, 0.62, 0.46, 0.6)
-    ring(im, army, 3 * K, INK)
-    im.alpha_composite(army)
-    hero = finish(place("hero", 1.16, 0.25, 1.23), 1.06)
-    ring(im, hero, 12 * K, (255, 255, 255), 14 * K)
-    ring(im, hero, 5 * K, INK)
-    im.alpha_composite(hero)
-    words(im, "x100", 0.585, 0.17, 0.25, (255, 246, 96), (255, 150, 10), 5)
+    boss = finish(cut("boss"), 1.05)
+    boss = boss.resize((int(boss.width * 0.62 * H / boss.height), int(0.62 * H)), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.6 * K))
+    im.alpha_composite(boss, (int(0.80 * W - boss.width / 2), int(0.05 * H)))
+    crowd(im, [(0.67, 0.17, 15, 0.34, 1.02, 0.28), (0.73, 0.21, 12, 0.36, 1.03, 0.18), (0.80, 0.27, 10, 0.37, 1.03, 0.10), (0.89, 0.34, 7, 0.40, 1.02, 0.04), (1.03, 0.45, 4, 0.47, 1.0, 0)], ORDER)
+    stand(im, photo("hero"), 0.305, 1.24, 1.21, 6, 14, whole=0.63)
+    words(im, "x100", 0.56, 0.18, 0.27, (255, 246, 96), (255, 150, 10), 5)
 else:
     im = backdrop(0.60)
     rays(im, W * 0.5, H * 0.42, (255, 255, 255), 90)
-    army = finish(place("army", 0.80, 0.5, 1.02), 1.05)
-    shadow(im, army, 0.80, 0.24, 0.6)
-    ring(im, army, 3 * K, INK)
-    im.alpha_composite(army)
-    hero = finish(place("hero", 1.06, 0.455, 1.09), 1.08)
-    ring(im, hero, 10 * K, (255, 255, 255), 12 * K)
-    ring(im, hero, 5 * K, INK)
-    im.alpha_composite(hero)
+    crowd(im, [(0.72, 0.26, 8, -0.04, 1.04, 0.16), (0.82, 0.34, 6, -0.04, 1.04, 0.08), (0.98, 0.46, 4, -0.06, 1.06, 0)], ("yeti", "yay", "starlight", "hammer", "yay", "mushroom", "bow", "statue", "rush", "cracked_rock", "yay"))
+    stand(im, photo("hero"), 0.62, 1.42, 1.44, 6, 14, whole=0.63)
 im.convert("RGB").save(out)
 print(out, im.size)
