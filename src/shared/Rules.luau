@@ -213,6 +213,11 @@ function Rules.repair(profile: Profile)
 	for name, upgrade in Config.Upgrades :: any do
 		profile.levels[name] = math.clamp(profile.levels[name] or 0, 0, upgrade.max)
 	end
+	for name in profile.levels do
+		if not (Config.Upgrades :: any)[name] then -- an upgrade there is no longer
+			profile.levels[name] = nil
+		end
+	end
 	local saved: any = profile.volume
 	profile.volume = Rules.newProfile().volume
 	if type(saved) == "table" then
@@ -277,22 +282,6 @@ function Rules.repair(profile: Profile)
 			clone.job = "home"
 		end
 	end
-end
-
--- Coins back for upgrades that are gone. Must see the save before missing keys are filled in and others taken out.
-function Rules.refund(saved: any): number
-	local back = 0
-	for name, gone in Config.Gone do
-		local level = type(saved.levels) == "table" and tonumber(saved.levels[name]) or 0
-		for step = 0, level - 1 do
-			back += math.floor(gone.price * gone.growth ^ step)
-		end
-		if type(saved.levels) == "table" then
-			saved.levels[name] = nil
-		end
-	end
-	saved.coins = (tonumber(saved.coins) or 0) + back
-	return back
 end
 
 -- Returns whether it was a known slider and a real number.
@@ -1150,12 +1139,12 @@ function Rules.goal(
 		if raid and (carried or 0) >= Config.Raid.key and profile.keys < Config.Raid.first then
 			return "gate", `To {raid}'s gate with it! {profile.keys}/{Config.Raid.first}`
 		end
-		return "home", "Run home with the crate!"
+		return "home", "Run to the trading post in town!"
 	end
 	local level = math.min(profile.best + 1, #Config.Camps)
 	if profile.step == "first" then
 		if profile.best > 0 then
-			return "camp", "Carry a crate home: a soldier is inside!", 1
+			return "camp", "Carry a crate to the town: a soldier is inside!", 1
 		end
 		return "camp", `Beat a level 1 camp: {Config.Camps[1].name}`, 1
 	elseif
@@ -1169,7 +1158,7 @@ function Rules.goal(
 		return "none", `Quest: beat {quest.camps} camps! {did.camps}/{quest.camps}`, level
 	elseif profile.step == "egg" then
 		if profile.coins >= Config.Egg.price then
-			return "egg", "Open an egg at home!", level
+			return "egg", "Open an egg in town!", level
 		end
 		return "none", `Save {Config.Egg.price} coins for an egg`, level
 	end

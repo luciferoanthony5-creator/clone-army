@@ -145,7 +145,7 @@ local function clearView(at: Vector3, reach: number): () -> ()
 	end
 	-- walls and tents too: for this moment there is only him and them, on open ground
 	local signs: { BillboardGui } = {}
-	for _, kind in { "Camps", "Homes" } do
+	for _, kind in { "Camps" } do
 		local places = map and map:FindFirstChild(kind)
 		for _, place in if places then places:GetChildren() else {} do
 			local spot = place:GetAttribute("At")

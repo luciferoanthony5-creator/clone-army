@@ -13,6 +13,7 @@ local Rules = require(ReplicatedStorage.Shared.Rules)
 local Army = require(script.Parent.Army)
 local Camps = require(script.Parent.Camps)
 local Dungeon = require(script.Parent.Dungeon)
+local Land = require(script.Parent.Land)
 local Valley = require(script.Parent.Valley)
 
 local Tester = {}
@@ -356,7 +357,7 @@ local COMMANDS: { [string]: Command } = {
 	},
 	egg = {
 		use = "/egg",
-		help = "a free egg (stand at home)",
+		help = "a free egg",
 		run = function(player, session)
 			session.profile.coins += Config.Egg.price
 			game_.egg(player, session)
@@ -376,7 +377,7 @@ local COMMANDS: { [string]: Command } = {
 	},
 	go = {
 		use = "/go 3",
-		help = "home, arena, or the nearest guarded camp of a level",
+		help = "town, arena, or the nearest guarded camp of a level",
 		run = function(player, session, words)
 			if words[1] == "arena" then
 				local gate = Valley.arenaGate()
@@ -385,12 +386,8 @@ local COMMANDS: { [string]: Command } = {
 			end
 			local level = tonumber(words[1])
 			if not level then
-				Dungeon.goTo(
-					player,
-					(session.homeAt * CFrame.new(0, 0, -6)).Position,
-					-session.homeAt.LookVector
-				)
-				return "Home"
+				Dungeon.goTo(player, Land.townFrame() * Config.Arrive, Land.townFrame().LookVector)
+				return "Town"
 			end
 			local camp = nearestCamp(player, function(each)
 				return each.level == level and each.state == "guarded"

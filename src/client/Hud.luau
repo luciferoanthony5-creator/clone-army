@@ -145,7 +145,7 @@ local function drawCard(clone: any)
 		else `Lv. {clone.level}   Hit {clone.hit}   HP {clone.hp}`
 	local along = clone.job == "army"
 	clonecard.jobIcon.Visible = not along
-	clonecard.job.Text = if along then "Stay home" else "Come along"
+	clonecard.job.Text = if along then "Stay here" else "Come along"
 	clonecard.jobPlate.tint(if along then Theme.Pair.Blue else Theme.Pair.Red)
 	clonecard.train.Text = if clone.train then `Train  {clone.train}` else "Best!"
 	clonecard.trainPlate.tint(
@@ -257,7 +257,7 @@ local function makeArmyWindow()
 	for order, each in
 		{
 			{ "army", "With you", "charge", Theme.Pair.Red },
-			{ "home", "At home", "army", Theme.Pair.Blue },
+			{ "home", "In town", "army", Theme.Pair.Blue },
 		} :: { any }
 	do
 		local sign = Theme.plate(

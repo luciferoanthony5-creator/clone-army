@@ -372,8 +372,6 @@ Config.Upgrades = {
 		max = 14,
 	},
 }
--- Upgrades that are gone, and what each step had cost: a save that paid for them gets the coins back (Rules.refund).
-Config.Gone = { Work = { price = 70, growth = 2.2 }, Training = { price = 110, growth = 2 } }
 -- A new player starts weak and is at `full` after about five minutes, when the `first` steps are
 -- bought. Each later step adds `step`.
 Config.Health = { first = { 100, 125, 150, 175 }, full = 200, step = 60 } -- the player's own; a level 5 guard hits for 24
@@ -436,7 +434,11 @@ end
 Config.Shore = Layout.Shore -- see Rules.shore
 Config.Jungle = Layout.Jungle
 Config.Town = Layout.Town
-Config.Homes = Layout.Homes -- each looks east, where the journey goes
+Config.Homes = Layout.Homes -- level clearings round the town: bases stood there until 2027-01-01
+-- Everybody starts in the town. Counted from its middle, -Z is east: where one arrives, and where crates are handed in.
+Config.Arrive = Vector3.new(0, 0, -30)
+Config.Post = Vector3.new(0, 0, 40)
+Config.PostReach = 24
 Config.Places = Layout.Places -- every camp; `face` turns its open front to the road
 Config.Roads = Layout.Roads
 Config.Lands = {

@@ -80,7 +80,7 @@ Hud.onOrder = function(order)
 	act:FireServer("Order", order)
 	Sounds.play(if order == "charge" then "Charge" else "Follow", nil, 0.8)
 	if order == "retreat" and state and state.order ~= order then
-		Hud.say("Your soldiers head home!")
+		Hud.say("Your soldiers head back to town!")
 	end
 	if order == "charge" then
 		Eye.shake(0.25)
@@ -97,11 +97,9 @@ marker.Anchored, marker.CanCollide, marker.CanQuery, marker.CanTouch, marker.Cas
 	true, false, false, false, false
 marker.Parent = workspace
 
-local function homeDistance(root: BasePart): number
-	local map = workspace:FindFirstChild("Map")
-	local home = map and state and (map :: any).Homes:FindFirstChild(state.home)
-	local at = home and home:GetAttribute("At") :: CFrame?
-	return if at then (at.Position - root.Position).Magnitude else 0
+local TOWN = CFrame.lookAlong(Vector3.new(Config.Town.x, 0, Config.Town.z), Vector3.xAxis) -- as Land.townFrame
+local function townDistance(root: BasePart): number
+	return ((TOWN.Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude
 end
 
 local function goalAt(root: BasePart): Vector3?
@@ -114,14 +112,12 @@ local function goalAt(root: BasePart): Vector3?
 	then
 		return nil
 	end
-	local home = map:FindFirstChild("Homes") and (map :: any).Homes:FindFirstChild(state.home)
 	if state.goal == "egg" then
-		local egg = home and home:FindFirstChild("Egg") :: Model?
-		local at = home and home:GetAttribute("At") :: CFrame?
-		return if egg then egg:GetPivot().Position else at and at.Position
+		local town = map:FindFirstChild("Town")
+		local egg = town and town:FindFirstChild("Egg") :: Model?
+		return if egg then egg:GetPivot().Position else TOWN.Position
 	elseif state.goal == "home" then
-		local at = home and home:GetAttribute("At") :: CFrame?
-		return at and at.Position
+		return TOWN * (Config.Post - Vector3.new(0, 0, 9))
 	end
 	if state.goal == "gate" then
 		for _, camp in (map :: any).Camps:GetChildren() do
@@ -163,22 +159,14 @@ end
 
 local shown: Vector3? = nil -- where the arrow is drawn
 local walled: { Paths.Walled } = {}
--- Where the arrow goes, and the doorway of the own home if the way leads through it.
-local function guideTo(root: BasePart): (Vector3?, Vector3?)
+local function guideTo(root: BasePart): Vector3?
 	local target = goalAt(root)
 	local map = workspace:FindFirstChild("Map") :: any
 	if not target or not map then
-		return target, nil
+		return target
 	end
-	if #walled < #Config.Homes + #Config.Places then
+	if #walled < #Config.Places then
 		table.clear(walled)
-		for _, each in map.Homes:GetChildren() do
-			local at = each:GetAttribute("At") :: CFrame?
-			if at then
-				local frame = at * CFrame.Angles(0, math.pi, 0) -- a home's open front is -Z
-				table.insert(walled, { frame = frame, radius = Config.HomeSize / 2 })
-			end
-		end
 		for _, each in map.Camps:GetChildren() do
 			local at = each:GetAttribute("At") :: CFrame?
 			if at then
@@ -188,18 +176,9 @@ local function guideTo(root: BasePart): (Vector3?, Vector3?)
 		end
 	end
 	if Boat.seat() then
-		return Rules.landing(root.Position, target), nil
+		return Rules.landing(root.Position, target)
 	end
-	local next_ = Paths.guide(root.Position, target, walled)
-	local home = map.Homes:FindFirstChild(state.home)
-	local at = home and home:GetAttribute("At") :: CFrame?
-	if at then
-		local door = (at * CFrame.new(0, 0, -Config.HomeSize / 2 - 8)).Position
-		if ((next_ - door) * Vector3.new(1, 0, 1)).Magnitude < 1 then
-			return Paths.guide(door, target, walled), Vector3.new(door.X, at.Y + 1, door.Z)
-		end
-	end
-	return next_, nil
+	return Paths.guide(root.Position, target, walled)
 end
 
 -- The arrow stays close enough to be seen and stands on the ground.
@@ -243,13 +222,9 @@ local FX: { [string]: (any, any?) -> () } = {
 		Sounds.play("No")
 	end,
 	Cloned = function(data)
-		local map = workspace:FindFirstChild("Map")
-		local home = map and (map :: any).Homes:FindFirstChild(data.home)
-		local out = home and home:FindFirstChild("Out", true)
-		if out then
-			Units.puff(out.Position, Color3.fromRGB(120, 235, 255), 12, 1.6)
-			Sounds.play("Clone", out.Position)
-		end
+		local at = Ground.point(data.x, data.z, 3)
+		Units.puff(at, Color3.fromRGB(120, 235, 255), 12, 1.6)
+		Sounds.play("Clone", at)
 	end,
 	Power = function(value)
 		Battle.setPower(value)
@@ -303,7 +278,7 @@ local FX: { [string]: (any, any?) -> () } = {
 			if data.done then
 				Sounds.play("Coins")
 				Sounds.play("Cleared")
-				Hud.banner("QUEST DONE!", `+{quest.reward} coins. Open an egg at home!`, GREEN)
+				Hud.banner("QUEST DONE!", `+{quest.reward} coins. Open an egg in town!`, GREEN)
 			else
 				Sounds.play("Upgraded")
 				Hud.banner(
@@ -352,6 +327,9 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Shop = function()
 		ShopWindow.open()
+	end,
+	Post = function()
+		Hud.toggle()
 	end,
 	Bought = function(name)
 		local weapon = Powers.Styles[name]
@@ -652,7 +630,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	Grabbed = function(name)
 		Sounds.play("Grab")
 		Eye.shake(0.4)
-		Hud.banner("RUN HOME!", `You have a {name}`, RED, true)
+		Hud.banner("RUN TO TOWN!", `You have a {name}`, RED, true)
 	end,
 	Dropped = function()
 		Sounds.play("Drop")
@@ -700,7 +678,7 @@ local FX: { [string]: (any, any?) -> () } = {
 				if data.out
 					then `takes the place of a {data.out}  +{data.coins} coins`
 					elseif data.coins > 0 then `No room, so it became {data.coins} coins`
-					elseif data.job == "home" then "waits at home"
+					elseif data.job == "home" then "waits in town"
 					else "fights at your side",
 				color
 			)
@@ -774,7 +752,6 @@ pcall(function()
 end)
 
 local target: Vector3? = nil
-local doorway: Vector3? = nil
 -- The way is worked out beside the game, a few milliseconds a frame: the first look at a big map
 -- would stop a phone otherwise.
 local thinkSince = 0
@@ -806,8 +783,8 @@ task.spawn(function()
 		local root = rootPart()
 		if root then
 			thinkSince = os.clock()
-			local seen, door = guideTo(root)
-			target, doorway = seen and onGround(root, seen), door
+			local seen = guideTo(root)
+			target = seen and onGround(root, seen)
 			if not target or not shown or (target - shown).Magnitude > 150 then
 				shown = target
 			end
@@ -815,7 +792,7 @@ task.spawn(function()
 				if Units.bossNear(root.Position, 110)
 					then "Boss"
 					elseif campNear(root.Position, 95) then "Battle"
-					elseif homeDistance(root) > 75 then "Island"
+					elseif townDistance(root) > 90 then "Island"
 					else "Home"
 			)
 		end
@@ -824,8 +801,7 @@ end)
 RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local root = rootPart()
 	if root and target and shown and not Eye.filming then
-		-- at the own home the way bends through the open front
-		Guide.draw(root.Position, if doorway then { doorway, shown } else { shown }, dt)
+		Guide.draw(root.Position, { shown }, dt)
 	else
 		Guide.hide()
 	end

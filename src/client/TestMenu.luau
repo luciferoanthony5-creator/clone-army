@@ -37,7 +37,7 @@ local GROUPS: { any } = {
 	{ "Finishing move (then press R)" },
 	{
 		"Go to",
-		{ "Home", "go", true },
+		{ "Town", "go", true },
 		{ "Arena", "go arena", true },
 		{ "Level 1 camp", "go 1", true },
 		{ "Level 2 camp", "go 2", true },

@@ -270,164 +270,12 @@ function Valley.egg(parent: Model, where: CFrame, look: string): Model
 	return model
 end
 
--- The stand for the player's own health. Like the egg it is made when the server starts.
-function Valley.healthStand(home: Model)
-	local at = home:GetPivot() * CFrame.new(-Config.HomeSize / 2 + 8, 0.5, -29)
-	local flat = CFrame.Angles(0, 0, math.pi / 2)
-	local round = { Shape = Enum.PartType.Cylinder }
-	local post = part(
-		home,
-		"Stand_Health",
-		Vector3.new(1, 7, 7),
-		at * flat,
-		Color3.fromRGB(58, 72, 104),
-		round
-	)
-	part(
-		home,
-		"HeartStep",
-		Vector3.new(0.6, 5.6, 5.6),
-		at * CFrame.new(0, 0.7, 0) * flat,
-		STONE,
-		round
-	)
-	local heart = at
-		* CFrame.new(0, 3.9, 0)
-		* CFrame.Angles(0, math.rad(-65), 0)
-		* CFrame.Angles(0, 0, math.pi / 4)
-	local red = Color3.fromRGB(255, 70, 96)
-	-- a square on its corner with a round on each upper side
-	part(home, "Heart", Vector3.new(2.6, 2.6, 1.4), heart, red, DECOR)
-	for _, side in { CFrame.new(0, 1.3, 0), CFrame.new(1.3, 0, 0) } do
-		local lobe = part(
-			home,
-			"Heart",
-			Vector3.new(1.4, 2.6, 2.6),
-			heart * side * CFrame.Angles(0, math.pi / 2, 0),
-			red,
-			round
-		)
-		lobe.CanCollide = false
-	end
-	Valley.label(post, "Title", 8.4, UDim2.fromScale(11, 3.6), "")
-end
-
 local STANDS = {
 	{ "Army", "A" },
 	{ "Work", "W" },
 	{ "Training", "T" },
 	{ "Sword", "S" },
 }
-
-local function home(parent: Instance, index: number, middle: CFrame)
-	local color = HOME_COLORS[index]
-	local size = Config.HomeSize
-	local model = Instance.new("Model")
-	model.Name = "Home" .. index
-	local floor = part(
-		model,
-		"Floor",
-		Vector3.new(size, 1, size),
-		middle * CFrame.new(0, -0.3, 0),
-		Color3.fromRGB(206, 200, 188),
-		nil
-	)
-	model.PrimaryPart = floor
-	CollectionService:AddTag(floor, "Floor")
-	part(
-		model,
-		"Slab",
-		Vector3.new(size + 4, 5, size + 4),
-		middle * CFrame.new(0, -2.6, 0),
-		STONE,
-		nil
-	)
-	-- low wall on three sides, open to the plaza
-	for _, side in { -1, 1 } do
-		part(
-			model,
-			"Wall",
-			Vector3.new(2, 6, size),
-			middle * CFrame.new(side * size / 2, 3, 0),
-			STONE,
-			nil
-		)
-		part(
-			model,
-			"WallTop",
-			Vector3.new(2.6, 1, size + 0.6),
-			middle * CFrame.new(side * size / 2, 6.3, 0),
-			color,
-			nil
-		)
-		part(
-			model,
-			"Tower",
-			Vector3.new(7, 13, 7),
-			middle * CFrame.new(side * size / 2, 6.5, -size / 2),
-			STONE,
-			nil
-		)
-		part(
-			model,
-			"TowerTop",
-			Vector3.new(8.4, 2, 8.4),
-			middle * CFrame.new(side * size / 2, 14, -size / 2),
-			color,
-			nil
-		)
-	end
-	part(model, "Wall", Vector3.new(size, 6, 2), middle * CFrame.new(0, 3, size / 2), STONE, nil)
-	part(
-		model,
-		"WallTop",
-		Vector3.new(size + 0.6, 1, 2.6),
-		middle * CFrame.new(0, 6.3, size / 2),
-		color,
-		nil
-	)
-	local gate = part(
-		model,
-		"Gate",
-		Vector3.new(size - 8, 0.2, 4),
-		middle * CFrame.new(0, 0.3, -size / 2),
-		color,
-		DECOR
-	)
-	gate.Material = Enum.Material.Neon
-	gate.Transparency = 0.45
-	placeMachine(model, index)
-	for each, stand in STANDS do
-		local at = middle * CFrame.new(-size / 2 + 8, 0.2, -18 + (each - 1) * 13)
-		local post = part(
-			model,
-			"Stand_" .. stand[1],
-			Vector3.new(5, 3.4, 5),
-			at * CFrame.new(0, 1.7, 0),
-			WOOD,
-			nil
-		)
-		part(model, "StandTop", Vector3.new(5.8, 0.8, 5.8), at * CFrame.new(0, 3.8, 0), color, nil)
-		Valley.label(post, "Title", 6, UDim2.fromScale(11, 3.6), "")
-	end
-	-- fifteen benches: as many as the most workers a player can have
-	for bench = 0, 14 do
-		local at = middle * CFrame.new(size / 2 - 7 - (bench // 5) * 7, 0.2, -20 + (bench % 5) * 9)
-		part(
-			model,
-			"Bench" .. (bench + 1),
-			Vector3.new(3, 2.4, 2),
-			at * CFrame.new(1.8, 1.2, 0),
-			WOOD_DARK,
-			{ CanCollide = false }
-		)
-	end
-	local spawnAt =
-		part(model, "Start", Vector3.new(8, 0.3, 8), middle * CFrame.new(0, 0.3, -6), WHITE, DECOR)
-	spawnAt.Transparency = 0.5
-	Valley.label(gate, "Owner", 16, UDim2.fromScale(26, 5), "FREE HOME")
-	model.Parent = parent
-end
 
 local function camp(parent: Instance, index: number, level: number, middle: CFrame, beast: string?)
 	local info = Config.Camps[level]
@@ -760,8 +608,8 @@ local function marketStall(town: Model, at: CFrame)
 		"SHOP"
 	)
 	-- the goods: what they are is Config.Upgrades; init.server.luau puts a prompt on each
-	for each, name in { "Sword", "Health", "Training" } do
-		local spot = at * CFrame.new((each - 2) * 7, 7, -6) -- on the counter
+	for each, name in { "Sword", "Health" } do
+		local spot = at * CFrame.new((each - 1.5) * 9, 7, -6) -- on the counter
 		local stand =
 			part(town, "Goods_" .. name, Vector3.new(4, 0.5, 3), spot, INK, { CanCollide = false })
 		Valley.label(
@@ -794,17 +642,6 @@ local function marketStall(town: Model, at: CFrame)
 					DECOR
 				)
 			end
-		else
-			for _, block in { { 0, 1.6, 1.6, 1, 0.8 }, { 0, 2.8, 0.9, 0.9, 0.9 } } do
-				part(
-					town,
-					"GoodsClone",
-					Vector3.new(block[3], block[4], block[5]),
-					spot * CFrame.new(block[1], block[2] - 0.6, 0),
-					CYAN,
-					DECOR
-				)
-			end
 		end
 	end
 end
@@ -818,6 +655,75 @@ local function eggHouse(town: Model, at: CFrame)
 		UDim2.fromScale(16, 4),
 		"EGG HOUSE"
 	)
+end
+
+-- Crates are handed in here, and soldiers join, train and change places.
+local function tradingPost(town: Model, at: CFrame)
+	shopFloor(town, "trading_post", at, 34, 1)
+	Valley.label(
+		town:FindFirstChild("trading_post") :: BasePart,
+		"Title",
+		25,
+		UDim2.fromScale(16, 4),
+		"TRADING POST"
+	)
+	local red, gold = Color3.fromRGB(196, 62, 54), Color3.fromRGB(255, 196, 40)
+	local pale = Color3.fromRGB(244, 232, 206)
+	part(town, "PostBack", Vector3.new(24, 13, 1.2), at * CFrame.new(0, 6.8, 8), WOOD, nil)
+	for side = -1, 1, 2 do
+		local wing = at * CFrame.new(side * 11.6, 6.8, 2.5)
+		part(town, "PostSide", Vector3.new(1.2, 13, 11), wing, WOOD, nil)
+		part(
+			town,
+			"PostPole",
+			Vector3.new(1.4, 15, 1.4),
+			at * CFrame.new(side * 11.6, 7.8, -6),
+			WOOD_DARK,
+			nil
+		)
+	end
+	local counter = part(
+		town,
+		"Counter",
+		Vector3.new(18, 3.6, 3),
+		at * CFrame.new(0, 2.2, -3.5),
+		WOOD_DARK,
+		nil
+	)
+	part(
+		town,
+		"CounterTop",
+		Vector3.new(19.4, 0.7, 4.2),
+		counter.CFrame * CFrame.new(0, 2.1, 0),
+		WOOD,
+		nil
+	)
+	for stripe = 0, 7 do -- the awning
+		part(
+			town,
+			"Awning",
+			Vector3.new(3.4, 0.7, 19),
+			at * CFrame.new((stripe - 3.5) * 3.4, 15.4, 0) * CFrame.Angles(math.rad(12), 0, 0),
+			if stripe % 2 == 0 then red else pale,
+			nil
+		)
+	end
+	for _, box in
+		{ { -7, 2.3, 3.5, 4 }, { -7.4, 6, 3.7, 3 }, { -2.6, 2, 4.4, 3.4 }, { 7.2, 2.3, 3.5, 4 } }
+	do
+		local crate = at
+			* CFrame.new(box[1], box[2], box[3])
+			* CFrame.Angles(0, math.rad(box[1] * 3), 0)
+		part(town, "Crate", Vector3.one * box[4], crate, WOOD, nil)
+		part(
+			town,
+			"CrateLock",
+			Vector3.new(0.9, 1, 0.3),
+			crate * CFrame.new(0, 0, -box[4] / 2),
+			gold,
+			DECOR
+		)
+	end
 end
 
 local function buildTown(parent: Instance)
@@ -876,6 +782,7 @@ local function buildTown(parent: Instance)
 	-- the shops stand left and right of the way through, turned a little to who comes from the east
 	marketStall(town, middle * CFrame.new(-36, 0.2, 10) * CFrame.Angles(0, math.rad(-70), 0))
 	eggHouse(town, middle * CFrame.new(36, 0.2, 14) * CFrame.Angles(0, math.rad(70), 0))
+	tradingPost(town, middle * CFrame.new(Config.Post + Vector3.new(0, 0.2, 0)))
 	for index = 0, 11 do
 		local turn = CFrame.Angles(0, math.rad(index * 30 + 15), 0)
 		local spot = middle * turn * CFrame.new(0, 0, -size + 4)
@@ -921,6 +828,18 @@ local function arenaFrame(): CFrame
 end
 
 -- Before its gate at the road, looking in: where a beaten player comes back.
+-- Builds only the town again, and takes the old bases away.
+function Valley.renewTown(map: Instance): string
+	for _, name in { "Town", "Homes" } do
+		local old = map:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	buildTown(map)
+	return "town"
+end
+
 function Valley.arenaGate(): CFrame
 	local out = Config.Arena.r + Config.Arena.wall + 8
 	return arenaFrame() * CFrame.new(0, 0, -out) * CFrame.Angles(0, math.pi, 0)
@@ -1085,7 +1004,7 @@ function Valley.build()
 	local map = Instance.new("Folder")
 	map.Name = "Map"
 	local folders = {}
-	for _, name in { "Ground", "Homes", "Camps", "Scenery" } do
+	for _, name in { "Ground", "Camps", "Scenery" } do
 		folders[name] = Instance.new("Folder")
 		folders[name].Name = name
 		folders[name].Parent = map
@@ -1133,9 +1052,6 @@ function Valley.build()
 	end
 	buildTown(map)
 	buildArena(map)
-	for index in Config.Homes do
-		home(folders.Homes, index, Land.homeFrame(index))
-	end
 	for index, place in Config.Places do
 		camp(folders.Camps, index, place.level, campFrame(place), place.beast)
 	end

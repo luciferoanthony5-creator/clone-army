@@ -587,7 +587,7 @@ local function press(slot: string): boolean
 	elseif slot == "ult" then
 		if not Battle.full() then
 			Battle.refuse("ult")
-			Hud.say("Fight, beat camps and bring cages home to charge it!")
+			Hud.say("Fight, beat camps and bring crates to town to charge it!")
 			return true
 		end
 		Fighter.block(false)

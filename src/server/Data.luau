@@ -46,7 +46,6 @@ function Data.load(player: Player): Rules.Profile?
 	Rules.keepWeapons(session.Data)
 	Rules.startXp(session.Data)
 	Rules.startMastery(session.Data)
-	Rules.refund(session.Data)
 	session:Reconcile()
 	Rules.repair(session.Data)
 	Rules.fitParty(session.Data)

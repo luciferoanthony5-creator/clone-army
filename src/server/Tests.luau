@@ -217,7 +217,7 @@ local CASES: { [string]: () -> () } = {
 		check(steps == Config.Upgrades.Sword.max + Config.Upgrades.Health.max)
 		check(not Rules.train(profile, 99))
 	end,
-	["a save from the time of armies keeps every clone and gets coins back"] = function()
+	["a save from the time of armies keeps every clone"] = function()
 		local saved: any = Rules.newProfile()
 		saved.coins, saved.best = 10, 3
 		saved.levels = { Army = 2, Work = 2, Training = 1, Sword = 4, Health = 4 }
@@ -226,8 +226,6 @@ local CASES: { [string]: () -> () } = {
 				if id > 6 then "Golden" else "Normal", if id < 9 then "army" else "work"
 			saved.clones[id] = { id = id, kind = "Brawler", mut = mut, job = job }
 		end
-		check(Rules.refund(saved) == 70 + 154 + 110 and saved.coins == 344)
-		check(Rules.refund(saved) == 0 and saved.coins == 344, "only once")
 		Rules.repair(saved)
 		Rules.fitParty(saved)
 		check(#saved.clones == 9 and saved.levels.Work == nil)

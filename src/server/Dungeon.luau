@@ -403,14 +403,10 @@ local function begin(beast: string, players: { Player }): boolean
 			Dungeon.rest(player)
 		end)
 	end
-	say(
-		run,
-		"Raid",
-		{
-			title = string.upper(beast) .. "'S RAID",
-			text = "Beat every room. Nobody else can come in",
-		}
-	)
+	say(run, "Raid", {
+		title = string.upper(beast) .. "'S RAID",
+		text = "Beat every room. Nobody else can come in",
+	})
 	enter(run, 1)
 	return true
 end
@@ -493,27 +489,19 @@ function Dungeon.fell(player: Player)
 		local left = Config.Raid.up - run.members[player]
 		if left < 0 then
 			Dungeon.leave(player)
-			Dungeon.tell(
-				player,
-				"Raid",
-				{
-					title = "OUT!",
-					text = "You fell too often. Get stronger and come back",
-					bad = true,
-				}
-			)
+			Dungeon.tell(player, "Raid", {
+				title = "OUT!",
+				text = "You fell too often. Get stronger and come back",
+				bad = true,
+			})
 		else
-			Dungeon.tell(
-				player,
-				"Raid",
-				{
-					title = "YOU FELL!",
-					text = if left > 0
-						then "You can get up once more after this"
-						else "This is your last try",
-					bad = true,
-				}
-			)
+			Dungeon.tell(player, "Raid", {
+				title = "YOU FELL!",
+				text = if left > 0
+					then "You can get up once more after this"
+					else "This is your last try",
+				bad = true,
+			})
 		end
 	end
 end
@@ -669,15 +657,11 @@ function Dungeon.step()
 		local run = place.run
 		if run and run.till then
 			if now >= run.till then
-				say(
-					run,
-					"Raid",
-					{
-						title = "TOO LATE!",
-						text = "The crate is buried. Be faster next time",
-						bad = true,
-					}
-				)
+				say(run, "Raid", {
+					title = "TOO LATE!",
+					text = "The crate is buried. Be faster next time",
+					bad = true,
+				})
 				home(run)
 			elseif math.floor(run.till - now) ~= math.floor(run.till - now + Config.Tick) then
 				changed(run) -- the seconds on the screen

@@ -26,8 +26,6 @@ local Valley = require(script.Valley)
 
 type Session = {
 	profile: Rules.Profile,
-	home: Model,
-	homeAt: CFrame, -- its middle; -Z is the open front
 	units: { [number]: Army.Unit }, -- by clone id
 	down: { [number]: number }, -- clone id -> when it is healed
 	dirty: boolean,
@@ -42,7 +40,7 @@ local sessions: { [Player]: Session } = {}
 -- Screens that asked for all units while the save was still loading. They ask only until they hear of
 -- their coins, so without this they would never learn of the guards that already stand in the camps.
 local waiting: { [Player]: boolean } = {}
-local freeHomes: { Model } = {}
+local TOWN = Land.townFrame() -- where everybody starts; -Z is east, where the journey goes
 
 local act, state, fx = Wire.get("Act"), Wire.get("State"), Wire.get("Fx")
 
@@ -50,14 +48,15 @@ local function tell(player: Player, name: string, data: any?)
 	fx:FireClient(player, name, data)
 end
 
-local function atHome(player: Player, session: Session, margin: number): boolean
+local function inTown(player: Player): boolean
 	local leader = Army.leaders[player]
-	if not leader or not leader.alive then
-		return false
-	end
-	local half = Config.HomeSize / 2 + margin
-	local at = session.homeAt:PointToObjectSpace(Vector3.new(leader.x, 0, leader.z))
-	return math.abs(at.X) < half and math.abs(at.Z) < half
+	return leader ~= nil and leader.alive and Rules.inTown(leader.x, leader.z)
+end
+
+-- At the trading post, where crates are handed in.
+local function atPost(player: Player): boolean
+	local leader, post = Army.leaders[player], TOWN * Config.Post
+	return leader ~= nil and Army.distance(leader.x, leader.z, post.X, post.Z) < Config.PostReach
 end
 
 local function push(player: Player, session: Session)
@@ -112,7 +111,6 @@ local function push(player: Player, session: Session)
 		goal = goal,
 		goalText = text,
 		goalLevel = level,
-		home = session.home.Name,
 		volume = profile.volume,
 		style = profile.style,
 		ult = profile.ult,
@@ -125,45 +123,10 @@ local function push(player: Player, session: Session)
 		(stats:FindFirstChild("Clones") :: IntValue).Value = #profile.clones;
 		(stats:FindFirstChild("Pods") :: IntValue).Value = profile.pods
 	end
-	-- the stands in the home always show what the next step costs and gives
-	for name, upgrade in Config.Upgrades :: any do
-		local stand = session.home:FindFirstChild("Stand_" .. name)
-		local label = stand and stand:FindFirstChild("Text", true) :: TextLabel?
-		if label then
-			local now = profile.levels[name]
-			local price = upgrades[name]
-			label.Text = if price < 0
-				then `{upgrade.name}\n{Rules.upgradeValue(name, now)} (best)`
-				else `{upgrade.name}\n{Rules.upgradeValue(name, now)} > {Rules.upgradeValue(
-					name,
-					now + 1
-				)}\n{price} coins`
-		end
-	end
-	local machine = session.home:FindFirstChild("Machine")
-	local label = machine and machine:FindFirstChild("Text", true) :: TextLabel?
-	if label then
-		label.Text = `NEW SOLDIER\n{prices.Brawler} coins`
-	end
 end
 
--- Whoever stays at home stands by the benches.
-local function benchFor(session: Session, clone: Rules.Clone): (number, number)
-	local index = 0
-	for _, other in session.profile.clones do
-		if other.job == "home" then
-			index += 1
-			if other.id == clone.id then
-				break
-			end
-		end
-	end
-	local bench = session.home:FindFirstChild("Bench" .. index) :: BasePart?
-	local at = if bench then bench.CFrame * CFrame.new(-2.4, 0, 0) else session.homeAt
-	return at.X, at.Z
-end
-
--- Makes the units in the world match the profile: adds missing ones, moves those at home to the benches.
+-- Makes the units in the world match the profile: adds missing ones, takes away those
+-- who stay behind.
 local function muster(player: Player, session: Session, from: Vector3?)
 	local leader = Army.leaders[player]
 	if Dungeon.of(player) and leader then -- in a raid they get up where their player is
@@ -171,22 +134,10 @@ local function muster(player: Player, session: Session, from: Vector3?)
 	end
 	local wanted = {}
 	for _, clone in session.profile.clones do
-		wanted[clone.id] = true
-		local unit = session.units[clone.id]
-		local working = clone.job == "home"
-		if unit and unit.working ~= working then
-			Army.remove(unit, "swap")
-			unit = nil :: any
-		end
-		if unit and working then
-			unit.x, unit.z = benchFor(session, clone)
-		elseif not unit and not session.down[clone.id] then
+		wanted[clone.id] = clone.job == "army"
+		if clone.job == "army" and not session.units[clone.id] and not session.down[clone.id] then
 			local hp, damage = Rules.cloneStats(clone)
-			local out = from or (session.homeAt * CFrame.new(0, 0, 2)).Position
-			local x, z = out.X + math.random(-3, 3), out.Z + math.random(-2, 2)
-			if working then
-				x, z = benchFor(session, clone)
-			end
+			local out = from or (TOWN * Config.Arrive)
 			session.units[clone.id] = Army.add({
 				owner = player,
 				cloneId = clone.id,
@@ -194,10 +145,8 @@ local function muster(player: Player, session: Session, from: Vector3?)
 				mut = clone.mut,
 				hp = hp,
 				damage = damage,
-				x = x,
-				z = z,
-				working = working,
-				turn = select(2, session.homeAt:ToOrientation()),
+				x = out.X + math.random(-5, 5),
+				z = out.Z + math.random(-5, 5),
 			})
 		end
 	end
@@ -211,8 +160,8 @@ local function muster(player: Player, session: Session, from: Vector3?)
 end
 
 local function buyClone(player: Player, session: Session, kind: string)
-	if not atHome(player, session, 4) then
-		tell(player, "Say", "Go home to get a soldier")
+	if not inTown(player) then
+		tell(player, "Say", "Go to the trading post in town")
 		return
 	end
 	local clone, problem = Rules.buyClone(session.profile, kind)
@@ -220,10 +169,9 @@ local function buyClone(player: Player, session: Session, kind: string)
 		tell(player, "No", problem)
 		return
 	end
-	local machine = session.home:FindFirstChild("Machine")
-	local out = machine and machine:FindFirstChild("Out") :: BasePart?
-	muster(player, session, out and out.Position)
-	fx:FireAllClients("Cloned", { user = player.UserId, home = session.home.Name })
+	local post = TOWN * Config.Post
+	muster(player, session, TOWN * (Config.Post - Vector3.new(0, 0, 14)))
+	fx:FireAllClients("Cloned", { user = player.UserId, x = post.X, z = post.Z })
 end
 
 -- A soldier got stronger: as hurt as before, no more.
@@ -246,7 +194,7 @@ end
 local dressStyle: (Player, Session) -> ()
 local takeHand: (Player, Session, any) -> ()
 
--- From anywhere: the shop window is in the menu (2027-01-01). The stands at home and in town sell the same.
+-- From anywhere: the shop window is in the menu (2027-01-01). The stands in town sell the same.
 local function buyUpgrade(player: Player, session: Session, name: string)
 	local ok, problem = Rules.buyUpgrade(session.profile, name)
 	if not ok then
@@ -266,9 +214,8 @@ end
 local random = Random.new()
 
 -- The egg is paid for and hatched at once in the save; everyone sees it shake first.
--- `nest`: the egg of the town; otherwise it is the one at home.
-local function buyEgg(player: Player, session: Session, nest: Model?)
-	if session.hatching or not (nest or atHome(player, session, 4)) then
+local function buyEgg(player: Player, session: Session, egg: Model)
+	if session.hatching then
 		return
 	end
 	local got, problem = Rules.buyEgg(session.profile, random:NextNumber(), random:NextNumber())
@@ -277,13 +224,12 @@ local function buyEgg(player: Player, session: Session, nest: Model?)
 		return
 	end
 	session.hatching, session.dirty = true, true
-	fx:FireAllClients("Egg", { nest = nest or session.home:FindFirstChild("Egg"), mut = got.mut })
+	fx:FireAllClients("Egg", { nest = egg, mut = got.mut })
 	task.delay(Config.Egg.hatch, function()
 		session.hatching = false
 		if sessions[player] ~= session then
 			return
 		end
-		local egg = nest or session.home:FindFirstChild("Egg") :: Model
 		local at = egg:GetPivot().Position
 		muster(player, session, at)
 		fx:FireAllClients("Opened", {
@@ -317,8 +263,8 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		end
 	end,
 	Job = function(player, session, id, job)
-		if not atHome(player, session, 4) then
-			tell(player, "No", "Choose your soldiers at home")
+		if not inTown(player) then
+			tell(player, "No", "Choose your soldiers in town")
 			return
 		end
 		if type(id) == "number" and type(job) == "string" then
@@ -348,7 +294,7 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		tell(player, "Trained", id)
 	end,
 	Sell = function(player, session, id)
-		if type(id) == "number" and atHome(player, session, 4) then
+		if type(id) == "number" and inTown(player) then
 			local value, problem = Rules.sell(session.profile, id)
 			if value then
 				session.down[id] = nil
@@ -360,7 +306,11 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		end
 	end,
 	Order = function(player, session, order)
-		if type(order) == "string" and ORDERS[order] then
+		if
+			type(order) == "string"
+			and ORDERS[order]
+			and not (order == "retreat" and Dungeon.of(player))
+		then
 			Army.leaders[player].order = order
 			player:SetAttribute("Order", order)
 			session.dirty = true
@@ -723,8 +673,8 @@ local function onCharacter(player: Player, character: Model)
 	human.WalkSpeed = Config.WalkSpeed
 	human.MaxSlopeAngle = Config.SteepestWalk
 	task.wait()
-	local start = session.home:FindFirstChild("Start") :: BasePart
-	local spot = start.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.pi, 0)
+	local spot = TOWN
+		* CFrame.new(Config.Arrive + Vector3.new(math.random(-12, 12), 4, math.random(-5, 5)))
 	if session.fellInArena then -- back at its gate, for another round
 		session.fellInArena = nil
 		spot = Valley.arenaGate() * CFrame.new(0, 4, 0)
@@ -743,8 +693,7 @@ end
 
 local function join(player: Player)
 	local profile = Data.load(player)
-	local home = if profile then table.remove(freeHomes, 1) else nil
-	if not profile or not home then
+	if not profile then
 		return
 	end
 	local stats = Instance.new("Folder")
@@ -757,8 +706,6 @@ local function join(player: Player)
 	stats.Parent = player
 	local session: Session = {
 		profile = profile,
-		home = home,
-		homeAt = home:GetPivot(),
 		units = {},
 		down = {},
 		dirty = true,
@@ -769,12 +716,12 @@ local function join(player: Player)
 	Tester.joined(player, session)
 	Army.leaders[player] = {
 		player = player,
-		x = session.homeAt.X,
-		z = session.homeAt.Z,
-		dirX = session.homeAt.LookVector.X,
-		dirZ = session.homeAt.LookVector.Z,
+		x = TOWN.X,
+		z = TOWN.Z,
+		dirX = TOWN.LookVector.X,
+		dirZ = TOWN.LookVector.Z,
 		order = "charge", -- soldiers fight what you fight
-		gate = session.homeAt * CFrame.new(0, 0, -Config.HomeSize / 2 - 14),
+		gate = TOWN * CFrame.new(0, 0, -Config.TownSize - 8),
 		alive = false,
 		up = 0,
 		peak = 0,
@@ -784,11 +731,6 @@ local function join(player: Player)
 	player:SetAttribute("Order", "charge")
 	sessions[player] = session
 	Fight.states[player] = session.fight
-	local owner = (home:FindFirstChild("Gate") :: Instance):FindFirstChild(
-			"Text",
-			true
-		) :: TextLabel
-	owner.Text = player.DisplayName .. "'s camp"
 	muster(player, session)
 	if waiting[player] then
 		waiting[player] = nil
@@ -810,23 +752,11 @@ local function leave(player: Player)
 	if session then
 		sessions[player] = nil
 		Fight.states[player] = nil
-		local owner = (session.home:FindFirstChild("Gate") :: Instance):FindFirstChild(
-				"Text",
-				true
-			) :: TextLabel
-		owner.Text = "FREE HOME"
-		table.insert(freeHomes, session.home)
 	end
 	Data.close(player)
 end
 
-local function addPrompt(
-	on: Instance,
-	action: string,
-	object: string,
-	run: (Player, Session) -> (),
-	home: Model? -- whose owner may use it; without one, everybody
-)
+local function addPrompt(on: Instance, action: string, object: string, run: (Player, Session) -> ())
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = action
 	prompt.ObjectText = object
@@ -835,7 +765,7 @@ local function addPrompt(
 	prompt.Parent = on
 	prompt.Triggered:Connect(function(player)
 		local session = sessions[player]
-		if session and (not home or session.home == home) then
+		if session then
 			run(player, session)
 		end
 	end)
@@ -846,48 +776,6 @@ PhysicsService:RegisterCollisionGroup("Units")
 PhysicsService:CollisionGroupSetCollidable("Units", "Default", false)
 PhysicsService:CollisionGroupSetCollidable("Units", "Units", false)
 Army.start()
-for index = 1, #Config.Homes do
-	local home = (Valley.get():FindFirstChild("Homes") :: Instance):FindFirstChild(
-			"Home" .. index
-		) :: Model
-	home:SetAttribute("At", home:GetPivot()) -- clients need it before the parts stream in
-	table.insert(freeHomes, home)
-	local machine = home:FindFirstChild("Machine") :: Model
-	addPrompt(
-		machine:FindFirstChild("Tray") or machine,
-		"Get a soldier",
-		"Clone Machine",
-		function(player, session)
-			buyClone(player, session, "Brawler")
-		end,
-		home
-	)
-	Valley.healthStand(home)
-	addPrompt(
-		Valley.egg(home, CFrame.new(-12, 0.5, -23), "egg_stripes"),
-		"Open",
-		"Mystery Egg",
-		buyEgg,
-		home
-	)
-	for name in Config.Gone do -- their stands are still in the saved place
-		local stand = home:FindFirstChild("Stand_" .. name)
-		if stand then
-			stand:Destroy()
-		end
-	end
-	for name, upgrade in Config.Upgrades :: any do
-		addPrompt(
-			home:FindFirstChild("Stand_" .. name) :: Instance,
-			"Buy",
-			upgrade.name,
-			function(player, session)
-				buyUpgrade(player, session, name)
-			end,
-			home
-		)
-	end
-end
 local town = Valley.get():FindFirstChild("Town") :: Model
 local townEgg = Valley.egg(town, CFrame.new(20, 0.5, -8), "egg_star")
 addPrompt(townEgg, "Open", "Mystery Egg", function(player, session)
@@ -900,12 +788,9 @@ front.Parent = stall
 addPrompt(front, "Open", "Weapon shop", function(player)
 	tell(player, "Shop")
 end)
-for name in Config.Gone do
-	local goods = town:FindFirstChild("Goods_" .. name)
-	if goods then
-		goods:Destroy()
-	end
-end
+addPrompt(town:FindFirstChild("Counter") :: BasePart, "Open", "Trading post", function(player)
+	tell(player, "Post")
+end)
 for name, upgrade in Config.Upgrades :: any do
 	local goods = town:FindFirstChild("Goods_" .. name)
 	if goods then
@@ -986,10 +871,6 @@ Dungeon.start()
 local walled = {}
 for _, model in Camps.gates do
 	table.insert(walled, { frame = model:GetPivot(), radius = Rules.campRadius(#Config.Camps) })
-end
-for _, home in freeHomes do
-	local frame = home:GetPivot() * CFrame.Angles(0, math.pi, 0) -- a home's open front is -Z
-	table.insert(walled, { frame = frame, radius = Config.HomeSize / 2 })
 end
 for _, camp in Camps.list do
 	table.insert(walled, { frame = camp.frame, radius = Rules.campRadius(camp.level) })
@@ -1078,7 +959,7 @@ while true do
 			if Dungeon.isOut(player) then
 				Dungeon.won(camp.run)
 			end
-		elseif camp and atHome(player, session, 0) then
+		elseif camp and atPost(player) then
 			deliver(player, session, camp)
 		elseif camp and Dungeon.takes(player, camp) then
 			Camps.finish(camp)

@@ -158,7 +158,7 @@ draw = function()
 		elseif
 			Rules.overSea(level)
 		then `Have these first. A boat costs {Config.BoatPrice} coins each way.`
-		else "Have these first. Buy them at home or in town."
+		else "Have these first. Buy them in the shop."
 	local missing = Journey.missing(state.levels, level)
 	local gifts = if won or #chapter.ready == 0 then giftsOf(chapter) else {}
 	for index, pill in needs do
