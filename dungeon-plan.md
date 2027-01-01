@@ -17,7 +17,7 @@ Everything below is Claude's proposal.
 
 ## In one sentence
 
-Steal crates from camps, use them to open the land's dungeon, beat its boss and get out with the big crate.
+A clone RPG of camps and dungeons. Steal crates from camps, use them to open the land's dungeon, beat its boss and get out with the big crate.
 
 ## The loop
 
@@ -33,16 +33,16 @@ Steal crates from camps, use them to open the land's dungeon, beat its boss and 
 
 The owner's question (voice, 2027-01-01): how to beat camps, "and who like does the most work". Claude's proposal:
 
-**The player does about 70% of the damage, all assistants together at most about 30%.** They mostly keep some of the guards busy.
+**The player does about 70% of the damage, all soldiers together at most about 30%.** They mostly keep some of the guards busy.
 
-- Today a clone hits for a number of its own, so the clones overtake the player as soon as there are enough of them. New: an assistant's hit is a
+- Today a clone hits for a number of its own, so the clones overtake the player as soon as there are enough of them. New: a soldier's hit is a
   **share of the player's own**, see "Clones". So the split holds from the first camp to the last, and every stronger hit the player buys makes
-  the assistants stronger too.
-- A skilled player can beat a camp alone, slower and with more danger. Assistants make it easier but are never the key to it.
+  the soldiers stronger too.
+- A skilled player can beat a camp alone, slower and with more danger. Soldiers make it easier but are never the key to it.
 
 **A camp in three beats**, about a minute:
 
-1. **The guards.** At most two or three go for the player at once, the others circle or fight the assistants. Every blow shows before it lands.
+1. **The guards.** At most two or three go for the player at once, the others circle or fight the soldiers. Every blow shows before it lands.
 2. **The captain**, tougher, with one big move that has to be dodged or blocked. When he falls the rest run away, so a bold player can go
    straight for him.
 3. **The crate**: grab it, the alarm sounds, get out.
@@ -66,7 +66,7 @@ to the nearest home, from level 3 76 to 103, from level 4 more than 160, and the
 - **Key crates open the dungeon.** Camps of levels 3 and 4 guard them. They are carried to the gate of the land's dungeon; three open it the first
   time, one each time after that. From the nearest camps that takes 16 to 29 seconds to King Gloop, 13 to 31 to Bonejaw and 14 to 32 to Old Kaboom
   (distances from `Layout.luau`, at the carrying speed once nobody chases; a little longer with guards behind you).
-- **Loot crates** at levels 1 and 2 go home as now, a short way: coins, an assistant, or a discount on the next weapon. The sign
+- **Loot crates** at levels 1 and 2 go home as now, a short way: coins, a soldier, or a discount on the next weapon. The sign
   still shows what is inside before the fight.
 - **The boss's crate ends every dungeon.** When he falls the place begins to collapse. One player carries the crate and cannot fight, the others
   clear the way; alone, you throw it ahead, fight, and pick it up again. Whoever gets it out opens it for the whole party.
@@ -115,21 +115,31 @@ everybody who likes the camps sees a dungeon in the first session.
 - A blow from an enemy of your strength takes about an eighth of your health, a boss's big move about a third.
 - Later upgrades give damage; the health row gets shorter.
 
-## Clones: assistants, not an army
+## Clones: a few soldiers, not an army
 
-The owner (voice, 2027-01-01): "we should stop calling this an army game"; "we can keep calling it a clone game"; "at most you should have like 5 to
-10 kind of like assistants". Today it is at most 18 fighters and 15 workers.
+The owner (voice, 2027-01-01):
+- "focus this on more of like camp fighting and like dungeon RPG game"
+- "we can keep calling it a clone game", but not an army game; "at most you should have like 5 to 10"
+- "a few like soldiers", still clones, who are "basically equal to your skill. At the moment you buy them. They're obviously not going to stay equal
+  because you can level them up and you can level up."
+- The last words were cut off: "set that ... out as number one, like level one". Not clear: whether every new soldier starts at level 1.
+
+Today it is at most 18 fighters and 15 workers, all alike and without a level.
 
 Claude's proposal within that:
 
-- **Start with 2, at most 8.** The shop row "Bigger army" has six steps, from 5 to 18 places. The same six steps become 2, 3, 4, 5, 6, 7, 8 and are called
-  "More assistants". So every save keeps its steps and nothing has to be paid back.
-- **70% you, 30% assistants is meant for the full team.** The first two do about 15% together, eight about 30%. What they do is a share
-  of the player's own hit, so they cannot overtake the player.
-- **Special ones** (Golden, Lava, Galaxy) hit up to 6 times as hard today. Eight of those would do most of the work again. They get a small bonus and
-  something of their own instead: Frozen slows, Lava burns, Golden finds more coins.
-- Clones that do not come along stay at home and earn coins, as workers do today. No clone is taken from anybody's save.
-- The orders (follow, charge, retreat) become one: assistants fight what you fight.
+- **A soldier is a copy of you with a soldier's gear and a level of their own**, shown over the head: "Archer Lv. 7". A new player is level 1, and so
+  are the first two soldiers.
+- **A soldier you buy has your level at that moment.** From then on both go their own way: you level by fighting, a soldier by fighting beside you, and
+  faster for coins ("Train"). Whoever stays at home falls behind.
+- **Own up to 8, take up to 4 along.** Four can be told apart and levelled with care, eight leave a choice: which four for which dungeon? Start
+  with 2; the six steps of "Bigger army" become places for more soldiers, so that saves keep what was bought.
+- **Roles instead of numbers**: Fighter, Archer and Tank, as the three kinds today. The special ones (Golden, Frozen, Lava, Galaxy) are rare soldiers
+  with something of their own instead of up to 6 times the strength: Frozen slows, Lava burns, Golden finds more coins.
+- **Equal in level, not in damage.** Four soldiers who hit as hard as the player would do 80% of the work. So at the same level a soldier has about
+  the player's health, but hits for about a ninth; four of them together then do 30%. One who is trained above the player does more, one left behind less.
+- A soldier who falls is out for the rest of the camp or room, and back after it.
+- Nobody loses a clone: those a player has beyond 8 stay at home and earn coins.
 
 This ends three rules decided earlier the same day: the first camp takes both clones, Old Kaboom takes the largest army, and a friend counts as six
 clones. The word "army" goes from the screen, the shop and the store page; the store pictures show an army as well.
@@ -144,12 +154,12 @@ clones. The word "army" goes from the screen, the shop and the store page; the s
 - Each step can be played and published by itself:
   1. King Gloop's dungeon with plain rooms: key crates at the gate, queue, three rooms, boss, the way out, prize, record.
   2. The owner plays it. Then the trap rooms and the feel.
-  3. Clones become assistants, camps and prices follow.
+  3. Clones become soldiers with levels, camps and prices follow.
   4. Bonejaw and Old Kaboom.
   5. Harder levels.
 
 ## For the owner to decide
 
-1. **Assistants**: start with 2 and at most 8 (proposed, within the owner's 5 to 10)?
+1. **Soldiers**: does one bought later start at your level (proposed) or at level 1? Own up to 8 and take 4 along (proposed)?
 2. **The way over the sea**: opened by King Gloop (proposed), or 200 coins for each crossing as it is now? Both can be true together.
 3. **The name**: "Grow a Clone Army" no longer fits. A new one is an experience setting, so the owner changes it.
