@@ -59,11 +59,11 @@ We have and the video does not show: a clone army, blocking, air rows, heavy hit
 2. The level is a real one and makes stronger. In the code. Mastery of weapons is not decided.
 3. Moves on Q and E cost energy and keep their waiting time. In the code.
 4. Camera films only for finishing moves; scaled back for everything else. In the code.
-5. No side dash of its own: A or D and dash. In the code since commit 88da030 (tested; publishing waits for the owner).
+5. No side dash of its own: A or D and dash. In the code since commit 88da030.
 6. Screen: dark red and gold (choice C) with the task bar of A and the move list on the right. In the code.
-7. Arrows on the ground like a conveyor belt. In the code since commit 88da030 (tested; publishing waits for the owner).
+7. Arrows on the ground like a conveyor belt. In the code since commit 88da030.
 
-Points 1 to 4 and 6 were tested in Studio on 2026-12-31. Open from the list above: the dash's new streaks, air dash and
+All of it is live since 2027-01-01, 03:10 UTC. Open from the list above: the dash's new streaks, air dash and
 whoosh, and all of step 4 (feel of hits).
 
 ## The dash sound
