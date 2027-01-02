@@ -301,7 +301,12 @@ end
 -- Takes such a crate away again.
 function Camps.forget(camp: Camp)
 	if camp.carrier then
-		Camps.drop(camp.carrier)
+		local human = camp.carrier.Character
+			and camp.carrier.Character:FindFirstChildOfClass("Humanoid")
+		if human then
+			human.WalkSpeed = Config.WalkSpeed
+		end
+		camp.carrier = nil
 	end
 	for _, unit in table.clone(Army.units) do
 		if unit.camp == camp then

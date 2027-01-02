@@ -186,7 +186,7 @@ Config.BeastGuards = {
 -- prize: the kind of soldier in its egg, for everybody who took part.
 Config.Dungeons =
 	{
-		["King Gloop"] = { hp = 9000, damage = 40, prize = "Lava", coins = 1000, xp = 400 },
+		["King Gloop"] = { hp = 40000, damage = 55, prize = "Lava", coins = 1000, xp = 400 },
 	} :: { [string]: { hp: number, damage: number, prize: string, coins: number, xp: number } }
 Config.Raid = {
 	players = 4,
@@ -207,14 +207,14 @@ Config.Raid = {
 	out = 70,
 	-- hp and damage: times those of a guard
 	rooms = {
-		{ { kind = "Brawler", folk = "Raider", count = 9, hp = 0.5, damage = 0.5 } },
+		{ { kind = "Brawler", folk = "Raider", count = 14, hp = 1.6, damage = 0.6 } },
 		{
-			{ kind = "Tank", folk = "Dark", count = 1, hp = 3, damage = 1.6, scale = 1.5 },
-			{ kind = "Archer", folk = "Dark", count = 3, hp = 1, damage = 0.8 },
+			{ kind = "Tank", folk = "Dark", count = 1, hp = 14, damage = 2, scale = 1.5 },
+			{ kind = "Archer", folk = "Dark", count = 4, hp = 3, damage = 0.9 },
 		},
 		{
-			{ kind = "Tank", folk = "Troll", count = 2, hp = 1.6, damage = 1.4, scale = 1.3 },
-			{ kind = "Brawler", folk = "Dark", count = 4, hp = 0.9, damage = 0.8 },
+			{ kind = "Tank", folk = "Troll", count = 3, hp = 5, damage = 1.6, scale = 1.3 },
+			{ kind = "Brawler", folk = "Dark", count = 6, hp = 2.5, damage = 0.9 },
 		},
 	} :: {
 		{

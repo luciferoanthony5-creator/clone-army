@@ -23,15 +23,28 @@ local controls = player.PlayerScripts:FindFirstChild("PlayerModule")
 if controls then require(controls):GetControls():Disable() end
 local function parts() local c = player.Character return c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid") end
 local function flat(v) return v * Vector3.new(1, 0, 1) end
-local last = ""
+local last, stuck = "", 0
 local function step() -- one look: walks, fights, steals
 	local root, human = parts()
 	if state.goalText ~= last then last = state.goalText note(`{state.goal}: {last} (health {human and math.floor(human.Health)}, soldiers {#state.clones}, coins {state.coins})`) end
 	if not root or human.Health <= 0 then return end
-	if state.carrying then return root, human end
+	if state.carrying then seen.carried = seen.carried or os.clock() return root, human end
 	for _, egg in workspace:GetChildren() do
 		local prompt = egg.Name == "StolenEgg" and egg:FindFirstChild("Grab", true)
 		if prompt and prompt.Enabled and (egg:GetPivot().Position - root.Position).Magnitude < 110 then
+			stuck = if root.AssemblyLinearVelocity.Magnitude < 2 and (egg:GetPivot().Position - root.Position).Magnitude > 9 then stuck + 1 else 0
+			if stuck > 5 then -- behind a tent: round by the open front of the camp
+				stuck = 0
+				for _, camp in workspace.Map.Camps:GetChildren() do
+					local at = camp:GetAttribute("At")
+					if at and (at.Position - egg:GetPivot().Position).Magnitude < 40 then
+						local side = if at:PointToObjectSpace(root.Position).X > 0 then 1 else -1
+						human:MoveTo((at * CFrame.new(side * 42, 0, 0)).Position) task.wait(1.5)
+						human:MoveTo((at * CFrame.new(side * 30, 0, 42)).Position) task.wait(2)
+						human:MoveTo((at * CFrame.new(0, 0, 42)).Position) task.wait(1.5)
+					end
+				end
+			end
 			human:MoveTo(egg:GetPivot().Position)
 			if (egg:GetPivot().Position - root.Position).Magnitude < 10 then prompt:InputHoldBegin() task.wait(0.7) prompt:InputHoldEnd() end
 			return
@@ -62,6 +75,7 @@ task.spawn(function()
 				if free and arrow then human:MoveTo(arrow.Position) end
 				task.wait(0.12)
 			end
+			if seen.carried then note(string.format("carried for %.0f s", os.clock() - seen.carried)) end
 			task.wait(2)
 			note(if #state.clones == 1 and seen.Opened then `ok the first soldier: level {state.clones[1].level}, hit {state.clones[1].hit}, health {state.clones[1].hp}; next: {state.goal} {state.goalText}` else "FAILED no soldier")
 		end
