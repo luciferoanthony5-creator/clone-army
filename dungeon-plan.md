@@ -1,6 +1,6 @@
 # The new game: an RPG of camps and dungeon raids (draft, 2027-01-01)
 
-Not built. The owner asked for this draft on a voice call on 2027-01-01. Once decided it moves into `GAME_DESIGN.md`.
+Being built on the branch `new-loop`. The owner asked for the draft on a voice call on 2027-01-01. Once it is live it moves into `GAME_DESIGN.md`.
 
 ## What the owner said
 
@@ -14,7 +14,22 @@ Not built. The owner asked for this draft on a voice call on 2027-01-01. Once de
 - Earlier the same day: a boss fight that has begun is closed to others, who can load into one of their own. Camps stay open to
   everybody. The three boss places become queues, each to a dungeon that ends with that boss. The game records who took part.
 
-Everything below is Claude's proposal.
+## Decided since (owner, 2027-01-01); where the text below says otherwise, this counts
+
+- **No home bases.** Everybody starts in the town: weapon shop, egg shop, trading post, and a big nest as the hatchery.
+- **Eggs, not crates.** A camp holds an egg. It is stolen, carried to the nest in town and hatches there.
+- **Nobody chases the carrier.** The danger on the way is other players who knock the egg loose and take it. The carrier is slower but can
+  still fight. Soldiers alone are no match for a player, so they only help.
+- **Beating the camp is the hard part**, not the way back.
+- **No idle income**: soldiers earn no coins. Nothing has to be paid back to old saves.
+- **A dungeon takes at least 10 to 15 minutes.**
+- After this plan: play the game and make tweaks so that its loop is more focused.
+
+Claude's own decisions: with an egg plain hits, blocks and dodges work, but no moves and no finishing move; the first egg cannot be stolen;
+eggs of level 3 and higher open King Gloop's gate (three, then one each time); his dungeon has eight rooms with waves, then him, then the way out;
+five tries each; the trading post opens the soldiers' window until trading between players is built.
+
+Everything below is Claude's proposal from before that.
 
 ## In one sentence
 

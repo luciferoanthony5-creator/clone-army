@@ -19,6 +19,7 @@ export type Run = {
 	place: Place,
 	members: { [Player]: number }, -- how often each has fallen
 	room: number, -- the last one is the beast's
+	wave: number,
 	left: number, -- enemies still standing in it
 	egg: Camps.Camp?,
 	began: number,
@@ -275,8 +276,9 @@ local function open(door: Part)
 	):Play()
 end
 
-local function enter(run: Run, index: number)
-	run.room = index
+-- Lets a wave of a room in; the beast is the only one of its room.
+local function enter(run: Run, index: number, wave: number)
+	run.room, run.wave = index, wave
 	local rule = Config.Raid
 	local middle, long, wide = roomAt(index)
 	local at = run.place.at * CFrame.new(middle, 0, 0)
@@ -313,7 +315,7 @@ local function enter(run: Run, index: number)
 		})
 	else
 		local all, count = {}, 0
-		for _, group in rule.rooms[index] do
+		for _, group in rule.rooms[index].waves[wave] do
 			for _ = 1, group.count do
 				table.insert(all, group)
 			end
@@ -373,16 +375,20 @@ function Dungeon.leave(player: Player, walk: boolean?)
 	end
 end
 
-local function begin(beast: string, players: { Player }): boolean
+-- `from`: the room it begins with, for testers.
+local function begin(beast: string, players: { Player }, from: number?): boolean
 	local place = freePlace()
 	if not place then
 		return false
 	end
+	local first = math.clamp(from or 1, 1, #Config.Raid.rooms + 1)
+	local middle, long = roomAt(first)
 	local run: Run = {
 		beast = beast,
 		place = place,
 		members = {},
-		room = 1,
+		room = first,
+		wave = 1,
 		left = 0,
 		began = os.clock(),
 	}
@@ -397,7 +403,7 @@ local function begin(beast: string, players: { Player }): boolean
 		task.spawn(function()
 			Dungeon.goTo(
 				player,
-				(place.at * CFrame.new(-Config.Raid.long / 2 + 14, 0, (index - 2.5) * 7)).Position,
+				(place.at * CFrame.new(middle - long / 2 + 14, 0, (index - 2.5) * 7)).Position,
 				Vector3.xAxis
 			)
 			Dungeon.rest(player)
@@ -407,7 +413,7 @@ local function begin(beast: string, players: { Player }): boolean
 		title = string.upper(beast) .. "'S RAID",
 		text = "Beat every room. Nobody else can come in",
 	})
-	enter(run, 1)
+	enter(run, first, 1)
 	return true
 end
 Dungeon.begin = begin
@@ -423,6 +429,17 @@ function Dungeon.knockedOut(unit: Army.Unit)
 		changed(run)
 		return
 	end
+	local room = Config.Raid.rooms[run.room]
+	if room and run.wave < #room.waves then
+		local index, wave = run.room, run.wave + 1
+		run.left = #room.waves[wave] -- nobody is counted before they are here
+		task.delay(Config.Raid.between, function()
+			if not run.over and run.room == index then
+				enter(run, index, wave)
+			end
+		end)
+		return
+	end
 	open(run.place.doors[run.room])
 	if run.room <= #Config.Raid.rooms then
 		for player in run.members do
@@ -431,9 +448,11 @@ function Dungeon.knockedOut(unit: Army.Unit)
 		local last = run.room == #Config.Raid.rooms
 		say(run, "Raid", {
 			title = if last then string.upper(run.beast) else "ROOM CLEARED!",
-			text = if last then "is waiting behind the last door" else "The next door is open",
+			text = if last
+				then "is waiting behind the last door"
+				else `Next: {Config.Raid.rooms[run.room + 1].name}`,
 		})
-		enter(run, run.room + 1)
+		enter(run, run.room + 1, 1)
 		return
 	end
 	run.till = os.clock() + Config.Raid.seconds
@@ -494,7 +513,7 @@ function Dungeon.fell(player: Player)
 			Dungeon.tell(player, "Raid", {
 				title = "YOU FELL!",
 				text = if left > 0
-					then "You can get up once more after this"
+					then `{left} more tries after this one`
 					else "This is your last try",
 				bad = true,
 			})
@@ -524,7 +543,8 @@ function Dungeon.text(player: Player): string?
 	elseif run.room > #Config.Raid.rooms then
 		return `Beat {run.beast}!`
 	end
-	return `Room {run.room} of {#Config.Raid.rooms}: {run.left} left`
+	local room = Config.Raid.rooms[run.room]
+	return `{run.room}/{#Config.Raid.rooms} {room.name}: wave {run.wave}/{#room.waves}, {run.left} left`
 end
 
 -- The gates ---------------------------------------------------------------------------------

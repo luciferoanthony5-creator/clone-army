@@ -186,7 +186,7 @@ Config.BeastGuards = {
 -- prize: the kind of soldier in its egg, for everybody who took part.
 Config.Dungeons =
 	{
-		["King Gloop"] = { hp = 40000, damage = 55, prize = "Lava", coins = 1000, xp = 400 },
+		["King Gloop"] = { hp = 75000, damage = 55, prize = "Lava", coins = 2500, xp = 1500 },
 	} :: { [string]: { hp: number, damage: number, prize: string, coins: number, xp: number } }
 Config.Raid = {
 	players = 4,
@@ -195,7 +195,7 @@ Config.Raid = {
 	first = 3, -- so many the first time, later `again`
 	again = 1,
 	near = 30,
-	up = 2, -- so often a player gets up again
+	up = 5, -- so often a player gets up again, at the door of the room
 	seconds = 45, -- from the fall of the beast until the place falls in
 	most = 8, -- raids at the same time
 	level = 3, -- its enemies are measured by the guards of this level
@@ -205,27 +205,173 @@ Config.Raid = {
 	boss = 86, -- the last room, both ways
 	gap = 18,
 	out = 70,
-	-- hp and damage: times those of a guard
+	pay = 0.35, -- the share of coins and experience an enemy in here brings: there are so many of them
+	between = 2, -- seconds from one wave to the next
+	-- Each room has waves, each wave groups of enemies. hp and damage: times those of a guard.
 	rooms = {
-		{ { kind = "Brawler", folk = "Raider", count = 14, hp = 1.6, damage = 0.6 } },
 		{
-			{ kind = "Tank", folk = "Dark", count = 1, hp = 14, damage = 2, scale = 1.5 },
-			{ kind = "Archer", folk = "Dark", count = 4, hp = 3, damage = 0.9 },
+			name = "The Gate",
+			waves = {
+				{ { kind = "Brawler", folk = "Raider", count = 10, hp = 1.6, damage = 0.5 } },
+				{
+					{ kind = "Brawler", folk = "Raider", count = 10, hp = 1.6, damage = 0.5 },
+					{ kind = "Archer", folk = "Raider", count = 2, hp = 1.5, damage = 0.6 },
+				},
+				{ { kind = "Brawler", folk = "Raider", count = 14, hp = 1.8, damage = 0.5 } },
+			},
 		},
 		{
-			{ kind = "Tank", folk = "Troll", count = 3, hp = 3.5, damage = 1.5, scale = 1.3 },
-			{ kind = "Brawler", folk = "Dark", count = 5, hp = 2, damage = 0.9 },
+			name = "The Archers",
+			waves = {
+				{ { kind = "Archer", folk = "Raider", count = 6, hp = 2, damage = 0.7 } },
+				{
+					{ kind = "Tank", folk = "Raider", count = 3, hp = 3, damage = 0.8 },
+					{ kind = "Archer", folk = "Raider", count = 5, hp = 2, damage = 0.7 },
+				},
+				{
+					{ kind = "Tank", folk = "Raider", count = 4, hp = 3, damage = 0.8 },
+					{ kind = "Archer", folk = "Raider", count = 7, hp = 2, damage = 0.7 },
+				},
+			},
+		},
+		{
+			name = "The Knights",
+			waves = {
+				{ { kind = "Brawler", folk = "Dark", count = 8, hp = 2.4, damage = 0.8 } },
+				{
+					{ kind = "Tank", folk = "Dark", count = 4, hp = 3.2, damage = 0.9 },
+					{ kind = "Brawler", folk = "Dark", count = 4, hp = 2.4, damage = 0.8 },
+				},
+				{
+					{ kind = "Tank", folk = "Dark", count = 4, hp = 3.2, damage = 0.9 },
+					{ kind = "Brawler", folk = "Dark", count = 6, hp = 2.4, damage = 0.8 },
+				},
+			},
+		},
+		{
+			name = "The Captain",
+			waves = {
+				{
+					{ kind = "Brawler", folk = "Dark", count = 8, hp = 2.2, damage = 0.8 },
+					{ kind = "Archer", folk = "Dark", count = 3, hp = 2, damage = 0.8 },
+				},
+				{
+					{ kind = "Tank", folk = "Dark", count = 1, hp = 22, damage = 1.9, scale = 1.8 },
+					{ kind = "Archer", folk = "Dark", count = 4, hp = 2.4, damage = 0.8 },
+				},
+			},
+		},
+		{
+			name = "The Troll Pit",
+			waves = {
+				{
+					{
+						kind = "Tank",
+						folk = "Troll",
+						count = 4,
+						hp = 3.6,
+						damage = 1.3,
+						scale = 1.3,
+					},
+				},
+				{
+					{
+						kind = "Tank",
+						folk = "Troll",
+						count = 3,
+						hp = 3.6,
+						damage = 1.3,
+						scale = 1.3,
+					},
+					{ kind = "Brawler", folk = "Raider", count = 8, hp = 1.6, damage = 0.6 },
+				},
+				{
+					{
+						kind = "Tank",
+						folk = "Troll",
+						count = 6,
+						hp = 3.6,
+						damage = 1.3,
+						scale = 1.3,
+					},
+				},
+			},
+		},
+		{
+			name = "The Ambush",
+			waves = {
+				{ { kind = "Brawler", folk = "Raider", count = 12, hp = 1.6, damage = 0.6 } },
+				{ { kind = "Archer", folk = "Dark", count = 7, hp = 2.4, damage = 0.8 } },
+				{ { kind = "Brawler", folk = "Dark", count = 8, hp = 2.4, damage = 0.9 } },
+				{
+					{
+						kind = "Tank",
+						folk = "Troll",
+						count = 2,
+						hp = 3.6,
+						damage = 1.3,
+						scale = 1.3,
+					},
+					{ kind = "Archer", folk = "Dark", count = 5, hp = 2.4, damage = 0.8 },
+				},
+			},
+		},
+		{
+			name = "The Guard Hall",
+			waves = {
+				{
+					{ kind = "Tank", folk = "Dark", count = 5, hp = 3.4, damage = 1 },
+					{ kind = "Archer", folk = "Dark", count = 3, hp = 2.4, damage = 0.9 },
+				},
+				{ { kind = "Brawler", folk = "Dark", count = 10, hp = 2.6, damage = 0.9 } },
+				{
+					{ kind = "Tank", folk = "Dark", count = 4, hp = 3.4, damage = 1 },
+					{ kind = "Brawler", folk = "Dark", count = 5, hp = 2.6, damage = 0.9 },
+					{ kind = "Archer", folk = "Dark", count = 3, hp = 2.4, damage = 0.9 },
+				},
+			},
+		},
+		{
+			name = "The Twins",
+			waves = {
+				{
+					{ kind = "Brawler", folk = "Dark", count = 8, hp = 2.4, damage = 0.9 },
+					{
+						kind = "Tank",
+						folk = "Troll",
+						count = 2,
+						hp = 3.6,
+						damage = 1.3,
+						scale = 1.3,
+					},
+				},
+				{
+					{
+						kind = "Tank",
+						folk = "Troll",
+						count = 2,
+						hp = 18,
+						damage = 1.8,
+						scale = 1.9,
+					},
+				},
+			},
 		},
 	} :: {
 		{
-			{
-				kind: string,
-				folk: string,
-				count: number,
-				hp: number,
-				damage: number,
-				scale: number?,
-			}
+			name: string,
+			waves: {
+				{
+					{
+						kind: string,
+						folk: string,
+						count: number,
+						hp: number,
+						damage: number,
+						scale: number?,
+					}
+				}
+			},
 		}
 	},
 }

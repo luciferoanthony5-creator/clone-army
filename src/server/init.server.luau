@@ -451,7 +451,9 @@ Army.onKnockedOut = function(unit, by)
 	end
 	local session = by and sessions[by]
 	if by and session then
-		local coins = (Config.Camps :: any)[unit.level].kill * (if unit.boss then 10 else 1)
+		local pay = if unit.camp.run then Config.Raid.pay else 1
+		local coins =
+			math.ceil((Config.Camps :: any)[unit.level].kill * (if unit.boss then 10 else 1) * pay)
 		session.profile.coins += coins
 		Fight.charge(
 			session.profile,
@@ -459,7 +461,9 @@ Army.onKnockedOut = function(unit, by)
 			if unit.boss then Powers.Gain.boss else Powers.Gain.guard
 		)
 		session.dirty = true
-		local xp = Config.Level.guard[unit.level] * (if unit.boss then Config.Level.boss else 1)
+		local xp = math.ceil(
+			Config.Level.guard[unit.level] * (if unit.boss then Config.Level.boss else 1) * pay
+		)
 		learn(by, session, xp)
 		tell(by, "Kill", {
 			id = unit.id,

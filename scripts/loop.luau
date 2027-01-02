@@ -1,7 +1,8 @@
 -- The loop of the game, played by a script: town, the first camp alone, its egg to the nest, the first soldier, then
--- King Gloop's raid with three soldiers, his egg out. In Play mode (about 150 s):
---   node scripts/steps.js play "wait 5000" "bot scripts/loop.luau 200" stop
+-- King Gloop's raid with three soldiers, his egg out. In Play mode (about 15 minutes; the start alone 70 s):
+--   node scripts/steps.js play "wait 5000" "bot scripts/loop.luau 1100" stop
 local PART = "all" -- or "camp" or "raid" alone
+local ROOM, LAST = 1, 1000 -- the room a raid begins in, and the seconds it may take
 local player = game.Players.LocalPlayer
 local remotes = game.ReplicatedStorage.Remotes
 local Wire = require(game.ReplicatedStorage.Shared.Wire)
@@ -26,7 +27,8 @@ local function flat(v) return v * Vector3.new(1, 0, 1) end
 local last, stuck = "", 0
 local function step() -- one look: walks, fights, steals
 	local root, human = parts()
-	if state.goalText ~= last then last = state.goalText note(`{state.goal}: {last} (health {human and math.floor(human.Health)}, soldiers {#state.clones}, coins {state.coins})`) end
+	local words = string.gsub(string.gsub(state.goalText, ", %d+ left", ""), "%d+ s$", "") -- each wave once
+	if words ~= last then last = words note(`{state.goal}: {last} (health {human and math.floor(human.Health)}, soldiers {#state.clones}, coins {state.coins})`) end
 	if not root or human.Health <= 0 then return end
 	if state.carrying then seen.carried = seen.carried or os.clock() return root, human end
 	for _, egg in workspace:GetChildren() do
@@ -89,8 +91,8 @@ task.spawn(function()
 		if PART ~= "camp" then
 			act:FireServer("Test", "ready 4") task.wait(1)
 			act:FireServer("Hand", "weapon")
-			act:FireServer("Test", "raid") task.wait(2)
-			local till = os.clock() + 170
+			act:FireServer("Test", "raid " .. ROOM) task.wait(2)
+			local till = os.clock() + LAST
 			while os.clock() < till and not seen.RaidWon and (seen.Raid or 0) > 0 do
 				local free, human = step()
 				if free then human:MoveTo(free.Position + Vector3.new(60, 0, if math.abs(free.Position.Z % 50) > 1 then math.sign(math.sign(free.Position.Z) * (Config.Deep + 350) - free.Position.Z) * 8 else 0)) end

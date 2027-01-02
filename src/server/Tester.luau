@@ -422,7 +422,7 @@ local COMMANDS: { [string]: Command } = {
 	},
 	raid = {
 		use = "/raid",
-		help = "starts King Gloop's raid at once; /raid next: beats the room you are in; /raid gate: to his gate",
+		help = "starts King Gloop's raid at once, /raid 5 in its fifth room; /raid next: beats the room you are in; /raid gate: to his gate",
 		run = function(player, session, words)
 			local run = Dungeon.of(player)
 			if words[1] == "gate" then
@@ -441,7 +441,7 @@ local COMMANDS: { [string]: Command } = {
 				Dungeon.leave(player, true)
 				return "Out again"
 			end
-			return if Dungeon.begin("King Gloop", { player })
+			return if Dungeon.begin("King Gloop", { player }, tonumber(words[1]))
 				then "Good luck"
 				else "Every raid is full"
 		end,

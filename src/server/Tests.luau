@@ -464,11 +464,21 @@ local CASES: { [string]: () -> () } = {
 				and Rules.landOf(0, z) ~= 0
 		)
 		check(z + Config.Raid.boss < 2700)
-		for _, room in Config.Raid.rooms do
-			check(
-				math.sqrt(Config.Raid.long ^ 2 + Config.Raid.wide ^ 2) / 2 < Config.CampLeash
-					and #room > 0
-			)
+		local rule = Config.Raid
+		check(math.sqrt(rule.long ^ 2 + rule.wide ^ 2) / 2 < Config.CampLeash)
+		check(
+			rule.long * #rule.rooms + rule.boss + rule.out < 950,
+			"one place reaches into the next"
+		)
+		for _, room in rule.rooms do
+			check(#room.waves >= 2, room.name)
+			for _, wave in room.waves do
+				local most = 0
+				for _, group in wave do
+					most += group.count
+				end
+				check(most > 0 and most <= 16, room.name .. " is too full")
+			end
 		end
 	end,
 	["the goal walks through the loop"] = function()
