@@ -187,13 +187,6 @@ local function refit(session: Session, clone: Rules.Clone)
 	end
 end
 
-local function questDid(player: Player, session: Session)
-	if Rules.questDid(session.profile) then
-		session.dirty = true
-		tell(player, "Quest", { done = true })
-	end
-end
-
 local dressStyle: (Player, Session) -> ()
 local takeHand: (Player, Session, any) -> ()
 
@@ -569,7 +562,6 @@ Camps.onCleared = function(camp, player)
 			unlocked = if first then Journey.words(camp.level) else nil,
 			camp = camp.model.Name,
 		})
-		questDid(player, session)
 		learn(player, session, Config.Level.clear[camp.level])
 	end
 end
@@ -636,9 +628,7 @@ local function deliver(player: Player, session: Session, camp: Camps.Camp)
 	session.profile.pods += 1
 	Fight.charge(session.profile, session.fight, Powers.Gain.cage)
 	openCage(player, session, kind, mut, hatchery)
-	if Rules.startQuest(session.profile) then
-		tell(player, "Quest", { done = false })
-	end
+	Rules.hatchedFirst(session.profile)
 end
 
 -- What the class of a player puts on them: nothing as long as they have no weapon.

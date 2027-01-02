@@ -112,11 +112,7 @@ local function goalAt(root: BasePart): Vector3?
 	then
 		return nil
 	end
-	if state.goal == "egg" then
-		local town = map:FindFirstChild("Town")
-		local egg = town and town:FindFirstChild("Egg") :: Model?
-		return if egg then egg:GetPivot().Position else TOWN.Position
-	elseif state.goal == "home" then
+	if state.goal == "home" then
 		return TOWN * Config.Nest
 	end
 	if state.goal == "gate" then
@@ -271,23 +267,6 @@ local FX: { [string]: (any, any?) -> () } = {
 		elseif data.level then
 			Streak.call(`MASTERY {data.level}!`, YELLOW)
 		end
-	end,
-	Quest = function(data)
-		local quest = Config.Quest
-		task.delay(if data.done then 1.2 else 3, function() -- after the banner of what caused it
-			if data.done then
-				Sounds.play("Coins")
-				Sounds.play("Cleared")
-				Hud.banner("QUEST DONE!", `+{quest.reward} coins. Open an egg in town!`, GREEN)
-			else
-				Sounds.play("Upgraded")
-				Hud.banner(
-					"NEW QUEST!",
-					`Beat {quest.camps} camps. Reward: {quest.reward} coins`,
-					YELLOW
-				)
-			end
-		end)
 	end,
 	Egg = function(data)
 		local shell = data.nest and data.nest:FindFirstChild("Shell") :: Model?
@@ -819,14 +798,7 @@ RunService:BindToRenderStep("CloneArmy", Enum.RenderPriority.Camera.Value + 1, f
 		else 1
 	if target and shown then
 		shown = shown:Lerp(target, 1 - math.exp(-dt * 7)) -- glides from spot to spot
-		marker.CFrame = CFrame.new(
-			shown
-				+ Vector3.new(
-					0,
-					(if state and state.goal == "egg" then 11 else 13)
-						+ math.sin(os.clock() * 4) * 1.2,
-					0
-				)
-		) * CFrame.Angles(math.rad(45), os.clock() * 2, math.rad(45))
+		marker.CFrame = CFrame.new(shown + Vector3.new(0, 13 + math.sin(os.clock() * 4) * 1.2, 0))
+			* CFrame.Angles(math.rad(45), os.clock() * 2, math.rad(45))
 	end
 end)

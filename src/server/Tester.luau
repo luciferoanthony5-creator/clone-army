@@ -364,17 +364,6 @@ local COMMANDS: { [string]: Command } = {
 			return ""
 		end,
 	},
-	quest = {
-		use = "/quest",
-		help = "starts the first quest again",
-		run = function(player, session)
-			session.profile.best = math.max(session.profile.best, 1)
-			session.profile.step = "first"
-			Rules.startQuest(session.profile)
-			game_.tell(player, "Quest", { done = false })
-			return ""
-		end,
-	},
 	go = {
 		use = "/go 3",
 		help = "town, arena, or the nearest guarded camp of a level",

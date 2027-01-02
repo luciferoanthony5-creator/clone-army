@@ -31,7 +31,6 @@ export type Profile = {
 	ults: { [string]: boolean }, -- finishing moves given by testers, or found in the old loot boxes
 	power: number, -- how full the finishing move is, 0 to 100
 	step: string, -- "first" (guided to a cage), "quest", "egg" (guided to an egg), then "done"
-	did: { [string]: number }, -- how far the quest is
 	scale: number, -- see Rules.rescale
 	taught: boolean, -- has changed who comes along once
 	journey: number, -- see Rules.keepClasses
@@ -59,7 +58,6 @@ function Rules.newProfile(): Profile
 		ults = {},
 		power = 0,
 		step = "first",
-		did = { camps = 0 },
 		taught = false,
 		scale = 2,
 		journey = 1,
@@ -236,21 +234,12 @@ function Rules.repair(profile: Profile)
 	profile.taught = profile.taught == true
 	profile.keys = math.max(0, math.floor(tonumber(profile.keys) or 0))
 	profile.raids = if type(profile.raids) == "table" then profile.raids else {}
-	if type(profile.did) ~= "table" then
-		profile.did = Rules.newProfile().did
-	end
-	for name in Rules.newProfile().did do
-		profile.did[name] = math.max(0, tonumber(profile.did[name]) or 0)
-	end
-	if not table.find({ "first", "quest", "egg", "done" }, profile.step) then
-		profile.step = "first"
-	end
-	if profile.step == "first" and profile.best > 0 then -- a save from before the quest
-		if profile.best > 1 then
-			profile.step = "done"
-		elseif profile.pods > 0 then
-			profile.step = "quest"
-		end
+	if profile.step == "quest" or profile.step == "egg" then -- a side quest of older saves
+		profile.step = "done"
+	elseif profile.step ~= "done" then
+		profile.step = if profile.best > 1 or (profile.best > 0 and profile.pods > 0)
+			then "done"
+			else "first"
 	end
 	if not Rules.hasStyle(profile, profile.style) then
 		profile.style = "Sword" -- also of who has no weapon at all: see Rules.armed
@@ -631,30 +620,13 @@ function Rules.hasUlt(profile: Profile, name: any): boolean
 		or (ult.style ~= nil and Rules.hasStyle(profile, ult.style))
 end
 
--- The first quest and eggs -----------------------------------------------------------------
+-- The first egg and bought eggs -----------------------------------------------------------
 
--- A cage came home. Returns whether that started the quest.
-function Rules.startQuest(profile: Profile): boolean
-	if profile.step ~= "first" or profile.best < 1 then
-		return false
+-- An egg came home: the first steps are done.
+function Rules.hatchedFirst(profile: Profile)
+	if profile.step == "first" and profile.best > 0 then
+		profile.step = "done"
 	end
-	profile.step, profile.did = "quest", { camps = 0 }
-	return true
-end
-
--- Counts a beaten camp. Returns whether that finished the quest, which pays at once.
-function Rules.questDid(profile: Profile): boolean
-	if profile.step ~= "quest" then
-		return false
-	end
-	local quest: any = Config.Quest
-	profile.did.camps = math.min(quest.camps, profile.did.camps + 1)
-	if profile.did.camps < quest.camps then
-		return false
-	end
-	profile.step = "egg"
-	profile.coins += quest.reward
-	return true
 end
 
 -- Hatches an egg. With every place taken the weakest clone leaves for the new one and is paid for.
@@ -665,9 +637,6 @@ function Rules.buyEgg(profile: Profile, a: number, b: number): (Hatched?, string
 		return nil, `You need {Config.Egg.price} coins`
 	end
 	profile.coins -= Config.Egg.price
-	if profile.step == "egg" then
-		profile.step = "done"
-	end
 	local mut, left = Config.Egg.odds[1].mut, a * 100
 	for _, each in Config.Egg.odds do
 		mut = each.mut
@@ -1153,47 +1122,51 @@ function Rules.goal(
 		and profile.coins >= Powers.Styles.Sword.price
 	then
 		return "shop", "Buy your first weapon in the shop!", level
-	elseif profile.step == "quest" then
-		local quest, did = Config.Quest, profile.did
-		return "none", `Quest: beat {quest.camps} camps! {did.camps}/{quest.camps}`, level
-	elseif profile.step == "egg" then
-		if profile.coins >= Config.Egg.price then
-			return "egg", "Open an egg in town!", level
-		end
-		return "none", `Save {Config.Egg.price} coins for an egg`, level
 	end
-	return "none", Rules.nextStep(profile), level
+	return Rules.nextStep(profile)
 end
 
--- The next step of the journey: the upgrades that make the next camp possible, then the camp, and
--- after the crater the last things there are to want.
-function Rules.nextStep(profile: Profile): string
+-- The next step of the journey, always one thing: an upgrade, the camp that pays for it, eggs for
+-- a dungeon, the dungeon, or the next camp. After the crater the last things there are to want.
+function Rules.nextStep(profile: Profile): (string, string, number?)
 	local level = profile.best + 1
-	if level <= #Config.Camps then
-		local missing = Journey.missing(profile.levels, level)
-		if missing then
-			local name = (Config.Upgrades :: any)[missing.upgrade].name
-			return `{name} {profile.levels[missing.upgrade]}/{missing.level}, then {Journey.campName(
-				level
-			)}`
+	if level > #Config.Camps then
+		local done, all = 0, 0
+		for name, upgrade in Config.Upgrades :: any do
+			done += profile.levels[name]
+			all += upgrade.max
 		end
-		local raid = nextRaid(profile)
-		if raid then
-			return if profile.keys >= Config.Raid.first
-				then `Beat {raid}: start the raid at his gate!`
-				else `Beat {raid}: eggs to his gate {profile.keys}/{Config.Raid.first}`
-		end
-		if Rules.overSea(level) and profile.coins < Config.BoatPrice then
-			return `Save {Config.BoatPrice} coins for a boat to {Journey.campName(level)}`
-		end
-		return `Beat {Journey.campName(level)}: get {Journey.words(level)}`
+		return "none", if done < all then `Every upgrade: {done}/{all}` else ""
 	end
-	local done, all = 0, 0
-	for name, upgrade in Config.Upgrades :: any do
-		done += profile.levels[name]
-		all += upgrade.max
+	local raid = nextRaid(profile)
+	if raid and profile.keys >= Config.Raid.first then
+		return "gate", `Beat {raid}: start the raid at his gate!`
 	end
-	return if done < all then `Every upgrade: {done}/{all}` else ""
+	local missing = Journey.missing(profile.levels, level)
+	if missing then
+		local upgrade = (Config.Upgrades :: any)[missing.upgrade]
+		local now = profile.levels[missing.upgrade]
+		local price = Rules.upgradePrice(profile, missing.upgrade) or 0
+		if profile.coins >= price then
+			return "shop", `Buy {upgrade.name} {now + 1}/{missing.level}`, level
+		end
+		return "camp",
+			`{price - profile.coins} more coins for {upgrade.name}: beat {Journey.campName(
+				profile.best
+			)}`,
+			profile.best
+	end
+	if raid then
+		return "camp",
+			`Beat {raid}: eggs to his gate {profile.keys}/{Config.Raid.first}`,
+			Config.Raid.key
+	end
+	if Rules.overSea(level) and profile.coins < Config.BoatPrice then
+		return "camp",
+			`Save {Config.BoatPrice} coins for a boat to {Journey.campName(level)}`,
+			profile.best
+	end
+	return "camp", `Beat {Journey.campName(level)}: get {Journey.words(level)}`, level
 end
 
 return Rules

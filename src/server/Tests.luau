@@ -120,11 +120,14 @@ local CASES: { [string]: () -> () } = {
 		for _, need in (Journey.chapter(4) :: Journey.Chapter).ready do
 			profile.levels[need.upgrade] = need.level
 		end
-		check(string.find(Rules.nextStep(profile), "King Gloop"), "his raid comes before the sea")
+		local function step(): string
+			return (select(2, Rules.nextStep(profile)))
+		end
+		check(string.find(step(), "King Gloop"), "his raid comes before the sea")
 		Rules.raidWon(profile, "King Gloop", 300)
-		check(string.find(Rules.nextStep(profile), "boat"), Rules.nextStep(profile))
+		check(string.find(step(), "boat"), step())
 		profile.coins = Config.BoatPrice
-		check(not string.find(Rules.nextStep(profile), "boat"))
+		check(not string.find(step(), "boat"))
 		check(
 			Config.BoatPrice * 2 < Config.Camps[4].clear,
 			"a camp over there pays for the way there and back"
@@ -348,7 +351,7 @@ local CASES: { [string]: () -> () } = {
 			guard += 1
 			check(guard < 100)
 			local need = Journey.missing(profile.levels, profile.best + 1)
-			local words = Rules.nextStep(profile)
+			local _, words = Rules.nextStep(profile)
 			if need then
 				check(
 					string.find(words, (Config.Upgrades :: any)[need.upgrade].name, 1, true),
@@ -360,7 +363,7 @@ local CASES: { [string]: () -> () } = {
 				profile.best += 1
 			end
 		end
-		check(string.find(Rules.nextStep(profile), "Every upgrade"))
+		check(string.find(select(2, Rules.nextStep(profile)), "Every upgrade"))
 	end,
 	["weapons come from the shop: first the camp, then the coins"] = function()
 		local profile = Rules.newProfile()
@@ -381,7 +384,7 @@ local CASES: { [string]: () -> () } = {
 		end
 		check(not Rules.buyStyle(profile, "Nope") and not Rules.buyStyle(profile, 3))
 		local first = Rules.newProfile()
-		first.best, first.step, first.coins = 1, "quest", Powers.Styles.Sword.price
+		first.best, first.step, first.coins = 1, "done", Powers.Styles.Sword.price
 		for _ = 1, 3 do
 			Rules.addClone(first, "Brawler", "Normal")
 		end
@@ -488,32 +491,38 @@ local CASES: { [string]: () -> () } = {
 		profile.best = 1
 		check(Rules.goal(profile, false) == "camp", "its egg")
 		check(Rules.goal(profile, true) == "home")
-		profile.best = 5
-		profile.step = "done"
-		check(select(3, Rules.goal(profile, false)) == 5)
-	end,
-	["the guide stops after the first cage and returns for the first egg"] = function()
-		local profile = Rules.newProfile()
+		Rules.hatchedFirst(profile)
+		check(profile.step == "done")
 		Rules.giveStyle(profile, "Sword") -- else the shop comes first
-		profile.coins = 1000
-		Rules.addClone(profile, "Brawler", "Normal")
-		check(not Rules.startQuest(profile), "no quest before a camp is beaten")
-		check(not Rules.questDid(profile) and profile.did.camps == 0)
-		profile.best = 1
-		check(Rules.goal(profile, false) == "camp") -- its cage
-		check(Rules.startQuest(profile) and not Rules.startQuest(profile))
-		check(Rules.goal(profile, false) == "none")
-		for _ = 2, Config.Quest.camps do
-			check(not Rules.questDid(profile))
+		-- every step has a place to go to, and following them leads to the raid
+		local raided, guard = false, 0
+		while profile.best < #Config.Camps do
+			guard += 1
+			check(guard < 200, "the guide goes round in circles")
+			local now, words, at = Rules.goal(profile, false)
+			check(now ~= "none" and words ~= "", words)
+			if now == "shop" then
+				local need = Journey.missing(profile.levels, profile.best + 1) :: Journey.Need
+				check(Rules.buyUpgrade(profile, need.upgrade), "it can be paid: " .. words)
+			elseif now == "gate" then
+				Rules.raidWon(profile, "King Gloop", 300)
+				raided = true
+			else
+				local beaten = at :: number
+				check(beaten <= profile.best + 1, "never further than the next camp")
+				profile.coins += Config.Camps[beaten].clear
+				profile.best = math.max(profile.best, beaten)
+				if beaten >= Config.Raid.key then
+					profile.keys += 1
+				end
+			end
 		end
-		profile.coins = 0
-		check(Rules.questDid(profile) and not Rules.questDid(profile))
-		check(profile.coins == Config.Egg.price, "the reward buys exactly one egg")
-		check(Rules.goal(profile, false) == "egg")
+		check(raided, "the raid is on the way")
+	end,
+	["a bought egg costs its price"] = function()
+		local profile = Rules.newProfile()
+		profile.best, profile.coins = 1, Config.Egg.price
 		check(Rules.buyEgg(profile, 0, 0) and profile.coins == 0)
-		local goal, words = Rules.goal(profile, false)
-		check(goal == "none" and profile.step == "done")
-		check(string.find(words, "Log Fort"), "from here on it names the next step: " .. words)
 		check(not Rules.buyEgg(profile, 0, 0))
 	end,
 	["experience makes levels, levels make stronger, and older saves only gain"] = function()
@@ -628,14 +637,13 @@ local CASES: { [string]: () -> () } = {
 			check((a - b).Magnitude > move.out * 1.8, `pass {pass} is short`)
 		end
 	end,
-	["saves from before the quest go on where they were"] = function()
-		for _, each in { { 0, 0, "first" }, { 1, 0, "first" }, { 1, 2, "quest" }, { 3, 9, "done" } } do
+	["saves from the time of the quest go on where they were"] = function()
+		for _, each in { { 0, 0, "first" }, { 1, 0, "first" }, { 1, 2, "done" }, { 3, 9, "done" } } do
 			local profile = Rules.newProfile()
 			profile.best, profile.pods = each[1] :: number, each[2] :: number
-			profile.did = nil :: any
+			profile.step = if each[2] > 0 then "quest" else nil :: any
 			Rules.repair(profile)
 			check(profile.step == each[3], `{each[1]} {each[2]} {profile.step}`)
-			check(profile.did.camps == 0)
 		end
 	end,
 	["eggs keep to their odds and never make the army weaker"] = function()

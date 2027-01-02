@@ -87,7 +87,7 @@ Config.Camps = {
 		style = "RaiderTents",
 		guards = 3,
 		hp = 370,
-		damage = 2,
+		damage = 6,
 		heal = 0,
 		clear = 40,
 		kill = 4,
@@ -488,8 +488,6 @@ Config.BeastMoves = {
 	},
 } :: { [string]: { any } }
 
--- After the first cage the guide goes quiet and this quest starts. Its reward buys one egg.
-Config.Quest = { camps = 3, reward = 150 }
 -- Eggs cost coins, never Robux; the sign on the nest shows the odds (out of 100).
 Config.Egg = {
 	price = 150,
