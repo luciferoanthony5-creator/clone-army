@@ -37,8 +37,6 @@ local MADE = {
 	Frozen = "yeti",
 }
 local CAMP = {
-	Raider = { Brawler = "raider", Archer = "raider_archer", Tank = "raider_tank" },
-	Dark = { Brawler = "dark_knight", Archer = "dark_archer", Tank = "dark_tank" },
 	Troll = { Brawler = "troll", Archer = "troll_archer", Tank = "troll_tank" },
 	Golem = { Brawler = "golem", Archer = "golem_archer", Tank = "golem_tank" },
 }
@@ -147,6 +145,166 @@ local OWN: { [string]: Stance } = {
 		LFore = { 6, 0, 0 },
 	}),
 }
+
+-- Raiders and Dark Knights are the ordinary Roblox body, as the players are (owner, 2027-01-01), in
+-- clothes made of parts: trolls and golems stay monsters.
+local SKIN = Color3.fromRGB(232, 180, 138)
+local CLOTH = Color3.fromRGB(242, 236, 222)
+local RED = Color3.fromRGB(210, 42, 48)
+local LEATHER = Color3.fromRGB(88, 56, 36)
+local BLACK = Color3.fromRGB(24, 22, 28)
+local ARMOUR = Color3.fromRGB(52, 50, 66)
+local PLATE = Color3.fromRGB(92, 90, 112)
+local GLOW = Color3.fromRGB(255, 45, 55)
+local FLAT, METAL, NEON = Enum.Material.SmoothPlastic, Enum.Material.Metal, Enum.Material.Neon
+
+type Weld = (BasePart, Vector3, CFrame, Color3, Enum.Material?) -> Part
+local LIMBS = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder lies along X
+
+-- Dresses an R6 body as one of the camp's people. False for people that have no outfit.
+function Bodies.outfit(model: Model, folk: string, weld: Weld): boolean
+	if folk ~= "Raider" and folk ~= "Dark" then
+		return false
+	end
+	local parts: { [string]: BasePart } = {}
+	for _, name in LIMBS do
+		local limb = model:FindFirstChild(name) :: BasePart?
+		if not limb then
+			return false
+		end
+		parts[name] = limb
+	end
+	-- these would put the plain body's own colours back
+	for _, each in model:GetDescendants() do
+		if each:IsA("BodyColors") or each:IsA("HumanoidDescription") or each:IsA("Clothing") then
+			each:Destroy()
+		end
+	end
+	local head, torso = parts.Head, parts.Torso
+	local function box(
+		on: BasePart,
+		size: Vector3,
+		at: CFrame,
+		color: Color3,
+		material: Enum.Material?
+	)
+		return weld(on, size, at, color, material or FLAT)
+	end
+	local function round(
+		on: BasePart,
+		height: number,
+		across: number,
+		y: number,
+		color: Color3,
+		material: Enum.Material?
+	)
+		local made = box(
+			on,
+			Vector3.new(height, across, across),
+			CFrame.new(0, y, 0) * UPRIGHT,
+			color,
+			material
+		)
+		made.Shape = Enum.PartType.Cylinder
+		return made
+	end
+	local colors: { [string]: Color3 }
+	if folk == "Raider" then
+		colors = {
+			Head = SKIN,
+			Torso = CLOTH,
+			["Left Arm"] = SKIN,
+			["Right Arm"] = SKIN,
+			["Left Leg"] = LEATHER,
+			["Right Leg"] = LEATHER,
+		}
+		for stripe = 0, 2 do
+			box(torso, Vector3.new(2.06, 0.3, 1.06), CFrame.new(0, 0.6 - stripe * 0.56, 0), RED)
+		end
+		box(torso, Vector3.new(2.1, 0.28, 1.1), CFrame.new(0, -0.9, 0), BLACK)
+		box(
+			torso,
+			Vector3.new(0.4, 0.34, 0.1),
+			CFrame.new(0, -0.9, -0.56),
+			Color3.fromRGB(250, 200, 60),
+			METAL
+		)
+		for _, name in { "Left Arm", "Right Arm" } do -- striped sleeves to the elbow
+			local limb = parts[name]
+			box(limb, Vector3.new(1.06, 0.9, 1.06), CFrame.new(0, 0.56, 0), CLOTH)
+			box(limb, Vector3.new(1.1, 0.24, 1.1), CFrame.new(0, 0.72, 0), RED)
+			box(limb, Vector3.new(1.1, 0.24, 1.1), CFrame.new(0, 0.3, 0), RED)
+		end
+		for _, name in { "Left Leg", "Right Leg" } do
+			box(parts[name], Vector3.new(1.08, 0.7, 1.08), CFrame.new(0, -0.66, 0), BLACK)
+		end
+		-- the bandana, with its knot at the back, and the patch over one eye
+		round(head, 0.42, 1.34, 0.46, RED)
+		for side = -1, 1, 2 do
+			box(
+				head,
+				Vector3.new(0.22, 0.6, 0.12),
+				CFrame.new(side * 0.18, 0.1, 0.72) * CFrame.Angles(-0.5, 0, side * 0.35),
+				RED
+			)
+		end
+		box(head, Vector3.new(0.36, 0.3, 0.12), CFrame.new(0.22, 0.1, -0.61), BLACK)
+		box(
+			head,
+			Vector3.new(1.05, 0.08, 0.08),
+			CFrame.new(0, 0.2, -0.6) * CFrame.Angles(0, 0, 0.16),
+			BLACK
+		)
+	else
+		colors = {
+			Head = BLACK,
+			Torso = ARMOUR,
+			["Left Arm"] = ARMOUR,
+			["Right Arm"] = ARMOUR,
+			["Left Leg"] = BLACK,
+			["Right Leg"] = BLACK,
+		}
+		local face = head:FindFirstChildOfClass("Decal")
+		if face then
+			face:Destroy()
+		end
+		-- a closed helmet with a glowing slit, a crest
+		round(head, 1.34, 1.42, 0.08, PLATE, METAL)
+		box(head, Vector3.new(0.86, 0.17, 0.2), CFrame.new(0, 0.1, -0.66), GLOW, NEON)
+		box(head, Vector3.new(0.16, 0.45, 1), CFrame.new(0, 0.9, 0.05), RED)
+		-- breastplate with a red heart, belt, shoulders, gloves and greaves
+		box(torso, Vector3.new(1.7, 1.25, 0.2), CFrame.new(0, 0.28, -0.55), PLATE, METAL)
+		box(
+			torso,
+			Vector3.new(0.4, 0.4, 0.14),
+			CFrame.new(0, 0.35, -0.66) * CFrame.Angles(0, 0, math.pi / 4),
+			GLOW,
+			NEON
+		)
+		box(torso, Vector3.new(2.1, 0.28, 1.1), CFrame.new(0, -0.85, 0), RED)
+		for _, name in { "Left Arm", "Right Arm" } do
+			local limb = parts[name]
+			local out = if name == "Left Arm" then -1 else 1
+			box(limb, Vector3.new(1.3, 0.55, 1.3), CFrame.new(out * 0.1, 0.8, 0), PLATE, METAL)
+			box(limb, Vector3.new(0.3, 0.45, 0.3), CFrame.new(out * 0.35, 1.25, 0), BLACK, METAL)
+			box(limb, Vector3.new(1.1, 0.7, 1.1), CFrame.new(0, -0.62, 0), PLATE, METAL)
+		end
+		for _, name in { "Left Leg", "Right Leg" } do
+			box(parts[name], Vector3.new(1.1, 0.9, 1.1), CFrame.new(0, -0.55, 0), PLATE, METAL)
+		end
+	end
+	local function colour()
+		for name, color in colors do
+			local limb = parts[name]
+			limb.Color, limb.Material, limb.Transparency = color, FLAT, 0
+		end
+	end
+	colour()
+	task.defer(colour) -- the Humanoid can still recolour the limbs once the model is shown
+	model:SetAttribute("Folk", folk)
+	return true
+end
 
 local function models(): Instance?
 	return ReplicatedStorage:FindFirstChild("PeopleModels")

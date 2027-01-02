@@ -34,7 +34,7 @@ local function face()
 		best, far = nil, 1e9
 		for _, body in workspace.Units:GetChildren() do
 			local head = body:IsA("Model") and body.PrimaryPart -- a guard's body is one mesh, named after its look
-			if head and (string.find(head.Name, "^raider") or string.find(head.Name, "^dark_") or string.find(head.Name, "^troll") or string.find(head.Name, "^golem")) and (head.Position - spot()).Magnitude < far then best, far = head.Position, (head.Position - spot()).Magnitude end
+			if head and (body:GetAttribute("Folk") or string.find(head.Name, "^troll") or string.find(head.Name, "^golem")) and (head.Position - spot()).Magnitude < far then best, far = head.Position, (head.Position - spot()).Magnitude end
 		end
 		if far > 60 then task.wait(0.1) end
 	until far < 60 or os.clock() > till
