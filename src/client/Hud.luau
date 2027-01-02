@@ -998,7 +998,7 @@ local function makeScreen(touch: boolean)
 		fitText()
 		carryBar.Position = if touch
 			then UDim2.new(0.5, if compact then -20 else 0, 1, -12) -- clear of the attack buttons
-			else UDim2.new(0.5, 0, 1, -16)
+			else UDim2.new(0.5, 0, 1, -20 - 112 * scale) -- above the weapon and its keys
 	end)
 	showGoal = function() -- no words, no card: the player is on their own now
 		card.Visible = not covered and goal.Text ~= "" and os.clock() > foughtUntil

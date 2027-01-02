@@ -1116,12 +1116,14 @@ function Rules.goal(
 			return "camp", "Carry an egg to the nest in town!", 1
 		end
 		return "camp", `Beat a level 1 camp: {Config.Camps[1].name}`, 1
-	elseif
-		not Rules.armed(profile)
-		and Rules.inShop(profile, "Sword")
-		and profile.coins >= Powers.Styles.Sword.price
-	then
-		return "shop", "Buy your first weapon in the shop!", level
+	elseif not Rules.armed(profile) and Rules.inShop(profile, "Sword") then
+		local short = Powers.Styles.Sword.price - profile.coins
+		if short <= 0 then
+			return "shop", "Buy your first weapon in the shop!", level
+		end
+		return "camp",
+			`{short} more coins for your first weapon: beat {Journey.campName(profile.best)}`,
+			profile.best
 	end
 	return Rules.nextStep(profile)
 end

@@ -155,6 +155,29 @@ function Valley.nest(town: Model): Model
 	local step = drum(model, "Step", at * CFrame.new(0, 0.5, 0), 21, 1, STONE)
 	local foot = at * CFrame.new(0, 1, 0)
 	Sculpt.whole(model, "egg_stripes_nest", foot, 3.4)
+	-- a rim of twigs and straw, so that it reads as a nest from afar; nobody stumbles over it
+	local twigs = {
+		Color3.fromRGB(121, 82, 48),
+		Color3.fromRGB(160, 114, 64),
+		Color3.fromRGB(214, 176, 92),
+	}
+	local luck = Random.new(7)
+	for layer = 0, 3 do
+		for turn = 1, 22 do
+			local angle = (turn + layer / 2) / 22 * math.pi * 2
+			local twig = Instance.new("Part")
+			twig.Name = "Twig"
+			twig.Size = Vector3.new(luck:NextNumber(4.5, 7), 0.8, 0.8)
+			twig.Color = twigs[luck:NextInteger(1, #twigs)]
+			twig.Material = Enum.Material.SmoothPlastic
+			twig.Anchored, twig.CanCollide, twig.CanQuery, twig.CanTouch = true, false, false, false
+			twig.CFrame = foot
+				* CFrame.Angles(0, angle, 0)
+				* CFrame.new(0, 0.6 + layer * 0.8, 8.2 + layer * 0.45)
+				* CFrame.Angles(0, luck:NextNumber(-0.3, 0.3), luck:NextNumber(-0.28, 0.28))
+			twig.Parent = model
+		end
+	end
 	local shell = Instance.new("Model")
 	shell.Name = "Shell"
 	Sculpt.whole(shell, "egg_stripes", foot * CFrame.new(0, 0.6, 0), 2.6)
