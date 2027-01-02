@@ -7,7 +7,7 @@ const { execFileSync } = require("child_process"), fs = require("fs"), path = re
 const out = path.join(os.tmpdir(), "clone-looks");
 fs.mkdirSync(out, { recursive: true });
 const near = "client @scripts/beside.luau", style = (n) => ["client game.ReplicatedStorage.Remotes.Act:FireServer('Style','" + n + "') game.ReplicatedStorage.Remotes.Act:FireServer('Hand',false) return 1", "wait 900"];
-const camp = (level) => ["test go " + level, "wait 2200", "test refill", "client game.ReplicatedStorage.Remotes.Act:FireServer('Order','retreat') return 1", "wait 900"];
+const camp = (level) => ["test go " + level, "wait 2200", "test refill", "client game.ReplicatedStorage.Remotes.Act:FireServer('Order','follow') return 1", "wait 900"];
 const moves = (name) => ({ before: [...style(name), ...camp(3), near], keys: ["keys ButtonR2:40 450 ButtonR2:40 450 ButtonR2:40 450 ButtonR2:40 1300", near, "keys Q:60 1700", "test refill", near, "keys E:60 2300"] });
 const ults = (name, list) => ({ before: [...style(name), ...camp(3), near, "test nowait"], keys: ["client workspace:SetAttribute('Ults', '" + list + "') return 1", "client @scripts/ults.luau", "wait " + (list.includes("BlackSun") ? 7500 : list.split(",").length * 4100)], after: ["test nowait"] });
 const SCENES = {

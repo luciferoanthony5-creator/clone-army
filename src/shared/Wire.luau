@@ -8,7 +8,7 @@ local Wire = {}
 
 -- client -> server
 --   Act: ("Ready") | ("Clone", kind) | ("Upgrade", name) | ("Job", id, job) | ("Sell", id)
---        | ("Order", "follow"|"charge"|"retreat") | ("Swing", direction, kind of Powers.Hits?) | ("Drop")
+--        | ("Order", "follow"|"charge") | ("Swing", direction, kind of Powers.Hits?) | ("Drop")
 --        | ("Volume", "Music"|"Effects"|"Shake", 0 to 1) | ("Move", 1|2, direction, aim) | ("Ult", direction)
 --        | ("Block", on) | ("Pose", name, direction): the others see a flip, a roll and so on
 --        | ("Dash", direction, slide?, air?) | ("Hand", Powers.Hand) | ("BuyStyle", name) | ("Style", name) | ("PickUlt", name) | ("Test", command) (test versions only)

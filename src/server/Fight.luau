@@ -1124,7 +1124,7 @@ function Fight.step(player: Player, profile: Rules.Profile, fight: State, dt: nu
 	if me and me.alive and Rules.inArena(me.x, me.z) then
 		if not fight.arena then
 			fight.arena = 0
-			Wire.get("Fx"):FireClient(player, "Say", "Arena: no clones, nothing to win or lose")
+			Wire.get("Fx"):FireClient(player, "Say", "Arena: no familiars, nothing to win or lose")
 		end
 	else
 		fight.arena = nil

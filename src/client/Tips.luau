@@ -12,7 +12,7 @@ type Tip = { key: string, keys: string, pad: string, touch: string }
 local LIST: { Tip } = {
 	{
 		key = "weapon",
-		keys = "Press 2 to draw your weapon: it hits harder and you learn its moves",
+		keys = "Press 1 to draw your weapon: it hits harder and you learn its moves",
 		pad = "Press the left stick to draw your weapon: it hits harder and you learn its moves",
 		touch = "Tap the weapon button to draw it: it hits harder and you learn its moves",
 	},

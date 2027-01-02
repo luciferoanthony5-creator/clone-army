@@ -154,7 +154,7 @@ draw = function()
 	card.title.Text = if level == 0 then "The start" else Journey.campName(level)
 	card.line.Text = (if won then "Unlocked: " else "Unlocks: ") .. Journey.words(level)
 	card.hint.Text = if won or #chapter.ready == 0
-		then (if won then "Beaten! Weapons are in the shop." else "Bring your soldiers and fight!")
+		then (if won then "Beaten! Weapons are in the shop." else "Bring your familiars and fight!")
 		elseif
 			Rules.overSea(level)
 		then `Have these first. A boat costs {Config.BoatPrice} coins each way.`

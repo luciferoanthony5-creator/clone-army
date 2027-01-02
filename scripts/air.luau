@@ -52,7 +52,7 @@ function row(u, count) for _ = 1, count do u = where[u.id] or u act:FireServer("
 act:FireServer("Ready")
 task.spawn(function()
 	repeat task.wait() until state
-	test("reset") test("style sword") act:FireServer("Hand", "weapon") task.wait(0.4) test("god") test("go 3") task.wait(2.5) act:FireServer("Order", "retreat") test("refill") task.wait(1.5)
+	test("reset") test("style sword") act:FireServer("Hand", "weapon") task.wait(0.4) test("god") test("go 3") task.wait(2.5) act:FireServer("Order", "follow") test("refill") task.wait(1.5)
 	act:FireServer("Ready") task.wait(0.3)
 	-- a kind that is not possible now is a plain hit
 	local u, t, hits

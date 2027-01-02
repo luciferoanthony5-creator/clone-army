@@ -272,26 +272,34 @@ local function pick(root: BasePart, human: Humanoid, way: Vector3, foe: any, las
 	return nil
 end
 
--- Nothing in the hands: no hit, and now and then a word on how to fight again.
-local emptyAt = -99
-local function empty(): boolean
-	if Fighter.hand ~= "empty" then
-		return false
+-- Without a weapon in the hand every hit is a punch: the fists come up by themselves and go down again when
+-- the fight is over (owner, 2027-01-01). There is no button for them.
+local REST = 5 -- seconds without a hit
+local raisedAt = -99
+local function bare(): boolean
+	return Fighter.hand == "fists" or Fighter.style == "Giant" and Fighter.hand == "weapon"
+end
+
+local function raise()
+	if Fighter.hand == "empty" then
+		raisedAt = os.clock()
+		-- a giant's fists are its weapon
+		Fighter.hand = if Fighter.style == "Giant" and Fighter.armed then "weapon" else "fists"
+		act:FireServer("Hand", Fighter.hand)
 	end
-	if os.clock() - emptyAt > 5 then
-		emptyAt = os.clock()
-		local input = UserInputService.PreferredInput
-		Battle.refuse("fists")
-		Hud.say(
-			if input == Enum.PreferredInput.Touch
-				then "Your hands are empty. Tap the fist to fight"
-				elseif
-					input == Enum.PreferredInput.Gamepad
-				then "Your hands are empty. Press the left stick to fight"
-				else "Your hands are empty. Press 1 to fight"
-		)
+end
+
+local function lower()
+	if
+		bare()
+		and not held
+		and not blocking
+		and not falling
+		and os.clock() - math.max(swungAt, raisedAt) > REST
+	then
+		Fighter.hand = "empty"
+		act:FireServer("Hand", "empty")
 	end
-	return true
 end
 
 local function swing(asked: string?): boolean
@@ -388,9 +396,10 @@ end
 -- The button goes down and up again. Held, it gathers a heavy hit; the wizard just keeps on throwing.
 function Fighter.attack(down: boolean)
 	if down then
-		if empty() then
+		if not fighter() then
 			return
 		end
+		raise()
 		held, heldAt = true, os.clock()
 		if not swing() then
 			early = { slot = "hit", at = os.clock() }
@@ -627,6 +636,7 @@ local function press(slot: string): boolean
 		way,
 		if through then foe and foe.info.id else pointed(root, way, foe, move.reach or 40)
 	)
+	raisedAt = os.clock()
 	Fighter.hand = "weapon" -- a move draws the weapon, on the server as well
 	Body.move(root.Parent :: Model, Powers.Styles[style].moves[index])
 	if through then
@@ -637,44 +647,25 @@ local function press(slot: string): boolean
 	return true
 end
 
--- The weapon, fists, or nothing at all. Asking for what is in the hands already puts it away.
-function Fighter.take(wanted: Powers.Hand)
+-- Draws the weapon, or puts it away.
+function Fighter.draw()
 	if not fighter() then
 		return
-	elseif wanted == "weapon" and not Fighter.armed then
-		Battle.refuse("fists")
+	elseif not Fighter.armed then
 		Hud.say("Get your first weapon in the shop!")
 		return
-	elseif wanted == "fists" and Fighter.style == "Giant" and Fighter.armed then
-		wanted = "weapon" -- its fists are its weapon
 	end
-	if wanted == Fighter.hand then
-		wanted = "empty"
-	end
-	Fighter.hand = wanted
+	local wanted: Powers.Hand = if Fighter.hand == "weapon" then "empty" else "weapon"
+	Fighter.hand, raisedAt = wanted, os.clock()
 	row, held = 0, false
 	endGather()
 	act:FireServer("Hand", wanted)
 	Sounds.play("Style", nil, nil, if wanted == "weapon" then 1 else 0.85)
 end
 
--- A gamepad has one button: weapon, fists, nothing, and round again.
-local function nextHand()
-	local bare = Fighter.style == "Giant" or not Fighter.armed
-	if Fighter.hand == "weapon" then
-		Fighter.take(if bare then "empty" else "fists")
-	elseif Fighter.hand == "fists" then
-		Fighter.take("empty")
-	else
-		Fighter.take(if Fighter.armed then "weapon" else "fists")
-	end
-end
-
 function Fighter.press(slot: string)
-	if slot == "hand" then
-		nextHand()
-	elseif slot == "fists" or slot == "weapon" then
-		Fighter.take(slot :: Powers.Hand)
+	if slot == "weapon" then
+		Fighter.draw()
 	elseif slot == "block" then
 		Fighter.block(true)
 	elseif not press(slot) then
@@ -694,13 +685,12 @@ ProximityPromptService.PromptHidden:Connect(function()
 	prompts = math.max(0, prompts - 1)
 end)
 local KEYS: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.One] = "fists",
-	[Enum.KeyCode.Two] = "weapon",
+	[Enum.KeyCode.One] = "weapon",
 	[Enum.KeyCode.Q] = "one",
 	[Enum.KeyCode.E] = "two",
 	[Enum.KeyCode.LeftShift] = "dash",
 	[Enum.KeyCode.R] = "ult",
-	[Enum.KeyCode.ButtonL3] = "hand",
+	[Enum.KeyCode.ButtonL3] = "weapon",
 	[Enum.KeyCode.ButtonL2] = "one",
 	[Enum.KeyCode.ButtonB] = "two",
 	[Enum.KeyCode.ButtonL1] = "dash",
@@ -814,11 +804,12 @@ local function rest()
 			not finger.rests
 			and not finger.stick
 			and not held
-			and Fighter.hand ~= "empty"
+			and fighter()
 			and finger.moved < short() * 0.05
 			and os.clock() - finger.began > TAP
 		then
 			finger.rests = true
+			raise()
 			held, heldAt = true, finger.began
 		end
 	end
@@ -839,6 +830,7 @@ local taught = false
 local function step()
 	rest()
 	hold()
+	lower()
 	watchBlocks()
 	local root, now = rootPart(), os.clock()
 	if early then
@@ -850,9 +842,7 @@ local function step()
 			early = nil
 		end
 	end
-	local foe = if root
-			and not Eye.filming
-			and Fighter.hand ~= "empty"
+	local foe = if root and not Eye.filming
 		then foeNear(root, if locked then 70 else Powers.Styles[Fighter.style].attack.range + 9)
 		else nil
 	if foe and not taught and UserInputService.PreferredInput == Enum.PreferredInput.Touch then
@@ -890,6 +880,7 @@ function Fighter.start()
 	-- the server has the last word, also after a new start
 	player:GetAttributeChangedSignal("Hand"):Connect(function()
 		Fighter.hand = player:GetAttribute("Hand") :: any or "empty"
+		raisedAt = os.clock()
 		if Fighter.hand == "weapon" then -- also drawn by a move: no tip needed
 			Tips.used("weapon")
 		end

@@ -508,7 +508,7 @@ Config.GuardSpeed = 18
 
 Config.Upgrades = {
 	Army = { -- how many soldiers one can own; Config.Party of them come along
-		name = "More soldiers",
+		name = "More familiars",
 		price = 90,
 		growth = 2.3,
 		max = 6,

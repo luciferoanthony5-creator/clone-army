@@ -329,7 +329,7 @@ end
 
 function Rules.buyClone(profile: Profile, kind: string): (Clone?, string?)
 	if not (Config.Kinds :: any)[kind] then
-		return nil, "No such soldier"
+		return nil, "No such familiar"
 	end
 	if not Rules.unlocked(profile, kind) then
 		return nil, `Beat a level {Journey.levelOf("clone", kind)} camp first`
@@ -340,7 +340,7 @@ function Rules.buyClone(profile: Profile, kind: string): (Clone?, string?)
 	end
 	local clone = Rules.addClone(profile, kind, "Normal")
 	if not clone then
-		return nil, "No room! Get More soldiers in the shop"
+		return nil, "No room! Get More familiars in the shop"
 	end
 	profile.coins -= price
 	return clone
@@ -419,7 +419,7 @@ function Rules.setJob(profile: Profile, id: number, job: string): (boolean, stri
 			return true
 		end
 	end
-	return false, "No such soldier"
+	return false, "No such familiar"
 end
 
 -- The next step of a soldier's training: the one of their two sides that is behind. Nil when both are at their best.
@@ -456,13 +456,13 @@ function Rules.train(profile: Profile, id: number): (boolean, string?)
 			return true
 		end
 	end
-	return false, "No such soldier"
+	return false, "No such familiar"
 end
 
 -- Letting a soldier go pays back a part of what a new one costs.
 function Rules.sell(profile: Profile, id: number): (number?, string?)
 	if #profile.clones <= 1 then
-		return nil, "Keep at least one soldier"
+		return nil, "Keep at least one familiar"
 	end
 	for index, clone in profile.clones do
 		if clone.id == id then
@@ -472,7 +472,7 @@ function Rules.sell(profile: Profile, id: number): (number?, string?)
 			return value
 		end
 	end
-	return nil, "No such soldier"
+	return nil, "No such familiar"
 end
 
 function Rules.sellValue(clone: { kind: string, mut: string }): number

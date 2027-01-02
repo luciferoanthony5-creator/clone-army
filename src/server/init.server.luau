@@ -124,8 +124,8 @@ local function push(player: Player, session: Session)
 	})
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
-		(stats:FindFirstChild("Clones") :: IntValue).Value = #profile.clones;
-		(stats:FindFirstChild("Pods") :: IntValue).Value = profile.pods
+		(stats:FindFirstChild("Familiars") :: IntValue).Value = #profile.clones;
+		(stats:FindFirstChild("Eggs") :: IntValue).Value = profile.pods
 	end
 end
 
@@ -242,8 +242,6 @@ local function buyEgg(player: Player, session: Session, egg: Model)
 	end)
 end
 
-local ORDERS = { follow = true, charge = true, retreat = true }
-
 local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 	Ready = function(player, session)
 		Army.sendAll(player)
@@ -261,7 +259,7 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 	end,
 	Job = function(player, session, id, job)
 		if not inTown(player) then
-			tell(player, "No", "Choose your soldiers in town")
+			tell(player, "No", "Choose your familiars in town")
 			return
 		end
 		if type(id) == "number" and type(job) == "string" then
@@ -303,17 +301,16 @@ local ACTIONS: { [string]: (Player, Session, any, any, any) -> () } = {
 		end
 	end,
 	Order = function(player, session, order)
-		if
-			type(order) == "string"
-			and ORDERS[order]
-			and not (order == "retreat" and Dungeon.of(player))
-		then
+		if order == "follow" or order == "charge" then
 			Army.leaders[player].order = order
 			player:SetAttribute("Order", order)
 			session.dirty = true
 		end
 	end,
 	Swing = function(player, session, direction, kind)
+		if session.fight.hand == "empty" then -- without a weapon out, every hit is a punch
+			takeHand(player, session, "fists")
+		end
 		Fight.swing(player, session.profile, session.fight, direction, kind)
 	end,
 	Move = function(player, session, slot, direction, aim)
@@ -500,8 +497,8 @@ Army.onTooStrong = function(player, unit)
 		player,
 		"Say",
 		if helped
-			then "They heal too fast! Get better gear, more soldiers or friends"
-			else "They heal too fast for you alone! Bring your soldiers"
+			then "They heal too fast! Get better gear, more familiars or friends"
+			else "They heal too fast for you alone! Bring your familiars"
 	)
 end
 
@@ -665,7 +662,9 @@ local function hand(player: Player, session: Session, wanted: any)
 		session.fight.hand = now
 		player:SetAttribute("Hand", now)
 		session.dirty = true
-		dressStyle(player, session)
+		if session.profile.style ~= "Giant" then -- it carries nothing, and dressing takes its growth away
+			dressStyle(player, session)
+		end
 	end
 end
 takeHand = hand
@@ -709,7 +708,7 @@ local function join(player: Player)
 	end
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
-	for _, name in { "Clones", "Pods" } do
+	for _, name in { "Familiars", "Eggs" } do
 		local value = Instance.new("IntValue")
 		value.Name = name
 		value.Parent = stats
@@ -826,7 +825,7 @@ Boats.pay = function(player)
 		tell(
 			player,
 			"No",
-			`A boat costs {Config.BoatPrice} coins. You can swim, but your soldiers cannot!`
+			`A boat costs {Config.BoatPrice} coins. You can swim, but your familiars cannot!`
 		)
 		return false
 	end

@@ -70,7 +70,7 @@ export type Leader = {
 	dirZ: number,
 	order: string,
 	alive: boolean,
-	gate: CFrame?, -- before their home, looking out: where retreating clones wait
+	gate: CFrame?, -- before the town, looking out
 	carrying: boolean?, -- a cage: the clones stay close
 	rival: Player?, -- the player they fight with
 	rivalUntil: number?,
@@ -371,24 +371,6 @@ local function stepDeck(boat: CFrame, squad: { Unit })
 	end
 end
 
--- Retreat: they march home and wait before the gate in rows.
-local function stepHome(gate: CFrame, squad: { Unit }, dt: number)
-	table.sort(squad, function(a, b)
-		return a.id < b.id
-	end)
-	for index, unit in squad do
-		unit.aboard, unit.target = nil, nil
-		unit.cool -= dt
-		if unit.way then
-			walk(unit, unit.way.X, unit.way.Z, 1, dt, 1.8)
-		else
-			local spot = gate * CFrame.new(((index - 1) % 6 - 2.5) * 4, 0, -((index - 1) // 6) * 4)
-			walk(unit, spot.X, spot.Z, 0.8, dt, 1.4)
-		end
-	end
-	spread(squad, 2.8)
-end
-
 -- Clones join a fight only when told to charge; otherwise they stay with their leader.
 local function stepSquad(
 	leader: Leader,
@@ -401,10 +383,7 @@ local function stepSquad(
 		local crew, rest = {}, {}
 		for _, unit in squad do
 			local near = distance(unit.x, unit.z, leader.x, leader.z) < 120
-			table.insert(
-				if unit.aboard or (near and leader.order ~= "retreat") then crew else rest,
-				unit
-			)
+			table.insert(if unit.aboard or near then crew else rest, unit)
 		end
 		stepDeck(leader.boat, crew)
 		squad = rest
@@ -430,9 +409,6 @@ local function stepSquad(
 			stepDeck(leader.deck, crew)
 		end
 		squad = rest
-	end
-	if leader.order == "retreat" and leader.gate then
-		return stepHome(leader.gate, squad, dt)
 	end
 	local rows: { [number]: { Unit } } = {}
 	for _, unit in squad do
@@ -515,7 +491,7 @@ local function stepShore(leader: Leader, unit: Unit, dt: number)
 	local land = Rules.landOf(unit.x, unit.z)
 	local cut = (land ~= 0 or not unit.dryX)
 		and not leader.boat
-		and (leader.order == "retreat" or not unit.dryX or Rules.landOf(leader.x, leader.z) ~= land)
+		and (not unit.dryX or Rules.landOf(leader.x, leader.z) ~= land)
 	unit.lost = if unit.lost == math.huge
 		then unit.lost
 		elseif cut then (unit.lost or 0) + dt

@@ -459,6 +459,22 @@ end
 
 -- Screen size -----------------------------------------------------------------------------
 
+-- Played with fingers. Settled once: a keyboard that turns up later must not shrink the buttons.
+Theme.touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+-- Whether this is a phone, and whether a very low one. It goes by the shorter side, as Roblox does for its own jump button: a phone is
+-- still upright while the game loads, and its height alone then looks like that of a tablet.
+function Theme.phone(): (boolean, boolean)
+	local camera = workspace.CurrentCamera
+	local since = os.clock()
+	while camera.ViewportSize.X < 2 and os.clock() - since < 5 do -- not known in the first moments
+		task.wait()
+	end
+	local view = camera.ViewportSize
+	local low = math.min(view.X, view.Y)
+	return Theme.touch and low <= 500, Theme.touch and low < 385
+end
+
 -- Runs now and whenever the screen changes. `scale` grows a layout drawn for a small screen;
 -- `compact` is a phone held sideways, which has its own arrangement.
 function Theme.onScreen(apply: (scale: number, compact: boolean, view: Vector2) -> ())
@@ -466,8 +482,7 @@ function Theme.onScreen(apply: (scale: number, compact: boolean, view: Vector2) 
 	local function run()
 		local view = camera.ViewportSize
 		-- a small window on a computer shows everything smaller; on a phone fingers need the size
-		local fingers = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-		local least = if fingers then 1 else 0.65
+		local least = if Theme.touch then 1 else 0.65
 		apply(math.clamp(math.min(view.Y / 620, view.X / 1000), least, 1.6), view.Y < 500, view)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(run)

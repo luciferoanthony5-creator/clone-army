@@ -60,7 +60,7 @@ task.spawn(function()
 	act:FireServer("BuyStyle", "Sword") check("the sword is bought and in the hand", function() return state.classes.Sword and had - state.coins > 90 and player:GetAttribute("Hand") == "weapon" and #player.Character.Gear:GetChildren() > 0 end)
 	act:FireServer("BuyStyle", "Wizard") task.wait(0.4) check("the staff is not for sale yet", function() return not state.classes.Wizard and state.style == "Sword" end)
 	act:FireServer("Hand", "empty") task.wait(0.4) test("go 2") task.wait(2.5)
-	do local way = face() local hits = seen.Hits or 0 act:FireServer("Order", "follow") act:FireServer("Swing", way) task.wait(0.6) check("empty hands do not hit", function() return (seen.Hits or 0) == hits end, 0) end
+	do local way = face() local hits = seen.Hits or 0 act:FireServer("Order", "follow") act:FireServer("Swing", way) task.wait(0.6) check("empty hands punch", function() return (seen.Hits or 0) > hits and player:GetAttribute("Hand") == "fists" end, 2) end
 	test("reset") check("new again, with nothing charged", function() return (seen.lastPower or 0) == 0 and not next(state.classes) end) -- the camp above has charged it
 	test("go") task.wait(1)
 	test("give all") check("give all", function() return state.coins > 1e6 and count(state.ults) == 1 and #state.clones == state.army + state.work end)
@@ -73,7 +73,7 @@ task.spawn(function()
 	test("go 3") task.wait(2.5)
 	for name, style in Powers.Styles do
 		act:FireServer("Style", name) act:FireServer("Hand", "weapon") check(name .. " style", function() local gear = player.Character:FindFirstChild("Gear") return state.style == name and gear and (#gear:GetChildren() > 0 or name == "Giant") and player.Character.Head.Transparency == 0 end)
-		test("refill") act:FireServer("Order", "retreat")
+		test("refill") act:FireServer("Order", "follow")
 		local _, far = campNear() check(name .. " stands at a camp", function() return far < 90, far end)
 		local camp = campNear()
 		local at = camp:GetAttribute("At").Position
@@ -115,7 +115,7 @@ task.spawn(function()
 	end
 	-- the Tank's armour and wall, measured on real blows
 	local function blow(name, wall)
-		act:FireServer("Style", name) act:FireServer("Hand", "weapon") task.wait(0.4) test("refill") act:FireServer("Order", "retreat") task.wait(0.3)
+		act:FireServer("Style", name) act:FireServer("Hand", "weapon") task.wait(0.4) test("refill") act:FireServer("Order", "follow") task.wait(0.3)
 		face()
 		if wall then act:FireServer("Move", 2, Vector3.zAxis) task.wait(0.6) end
 		seen.lastHurt = nil

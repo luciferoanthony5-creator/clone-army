@@ -63,12 +63,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		PathWindow.toggle()
 	elseif input.KeyCode == Enum.KeyCode.T and Config.isTester(player) then
 		TestMenu.toggle()
-	elseif input.KeyCode == Enum.KeyCode.Z or input.KeyCode == Enum.KeyCode.DPadLeft then
-		Hud.onOrder("follow")
 	elseif input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.DPadUp then
-		Hud.onOrder("charge")
-	elseif input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.DPadRight then
-		Hud.onOrder("retreat")
+		Hud.onOrder()
 	elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY then
 		Hud.toggle()
 	elseif input.KeyCode == Enum.KeyCode.DPadDown then
@@ -76,13 +72,15 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
-Hud.onOrder = function(order)
-	act:FireServer("Order", order)
-	Sounds.play(if order == "charge" then "Charge" else "Follow", nil, 0.8)
-	if order == "retreat" and state and state.order ~= order then
-		Hud.say("Your soldiers head back to town!")
+Hud.onOrder = function()
+	if not state then
+		return
 	end
-	if order == "charge" then
+	local charge = state.order ~= "charge"
+	act:FireServer("Order", if charge then "charge" else "follow")
+	Sounds.play(if charge then "Charge" else "Follow", nil, 0.8)
+	Hud.say(if charge then "Your familiars fight!" else "Your familiars stay close to you")
+	if charge then
 		Eye.shake(0.25)
 	end
 end
@@ -205,8 +203,8 @@ local function callArmy()
 		calledAt = os.clock()
 		Hud.say(
 			if UserInputService.KeyboardEnabled
-				then "Press V to charge: your soldiers join the fight!"
-				else "Tap Charge: your soldiers join the fight!"
+				then "Your familiars are staying close. Press V to let them fight!"
+				else "Your familiars are staying close. Tap their button to let them fight!"
 		)
 	end
 end
@@ -436,7 +434,7 @@ local FX: { [string]: (any, any?) -> () } = {
 	end,
 	Joint = function(data)
 		Units.leap(data.ids)
-		Streak.call(if data.pass then "CLONE PASS!" else "TEAM HIT!", Color3.fromRGB(130, 206, 255))
+		Streak.call(if data.pass then "TEAM PASS!" else "TEAM HIT!", Color3.fromRGB(130, 206, 255))
 	end,
 	Pose = function(data)
 		local root = Show.rootOf(data.user)
@@ -659,6 +657,7 @@ local FX: { [string]: (any, any?) -> () } = {
 		Units.puff(at, Color3.fromRGB(190, 235, 255), 18, 1.6)
 		Units.puff(at, color, 18, 2)
 		if data.user == player.UserId then
+			local first = state ~= nil and #state.clones <= 1 and not data.out and data.coins == 0
 			Sounds.play("Opened")
 			Eye.shake(0.6)
 			Hud.banner(
@@ -667,6 +666,7 @@ local FX: { [string]: (any, any?) -> () } = {
 					then `takes the place of a {data.out}  +{data.coins} coins`
 					elseif data.coins > 0 then `No room, so it became {data.coins} coins`
 					elseif data.job == "home" then "waits in town"
+					elseif first then "Your first familiar! It fights beside you."
 					else "fights at your side",
 				color
 			)

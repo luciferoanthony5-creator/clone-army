@@ -34,7 +34,7 @@ type Tile = {
 local Battle = {}
 Battle.onPress = function(_slot: string) end
 Battle.hand = function(): Powers.Hand -- Fighter says so
-	return "fists"
+	return "empty"
 end
 Battle.onLift = function(_slot: string) end -- the finger leaves a button
 
@@ -45,7 +45,6 @@ local BLUE, PURPLE = Color3.fromRGB(70, 152, 255), Color3.fromRGB(176, 88, 245)
 local STEEL, VIOLET = Color3.fromRGB(150, 190, 255), Color3.fromRGB(126, 52, 206)
 local tiles: { [string]: Tile } = {}
 local middle: any -- the task bar
-local hands: any -- fists and weapon: in the task bar, or by themselves on a phone
 local plates: { [string]: Theme.Plate } = {}
 local list: any -- the moves
 local weapon: any -- its name over them, how well it is handled, and the bar to the next level of that
@@ -198,19 +197,15 @@ function Battle.set(style: string, ult: string, has: boolean)
 	tiles.ult.name = Powers.Ults[ult].name
 end
 
--- Lights what is in the hands; nothing is lit when they are empty.
+-- The weapon button is lit while the weapon is drawn. The Giant's fists are its weapon, so it has no button.
 local held: string? = nil
 function Battle.hold(hand: Powers.Hand)
-	local only = styleOn == "Giant" and armed -- its fists are its weapon
-	tiles.weapon.place.Visible = armed and not only
-	local lit = if only and hand == "weapon" then "fists" else hand
-	if lit ~= held then
-		held = lit
-		for _, slot in { "fists", "weapon" } do
-			plates[slot].tint(if slot == lit then Theme.Pair.Lit else Theme.Pair.Ink)
-			if slot == lit then
-				tiles[slot].popAt = os.clock()
-			end
+	tiles.weapon.place.Visible = armed and styleOn ~= "Giant"
+	if hand ~= held then
+		held = hand
+		plates.weapon.tint(if hand == "weapon" then Theme.Pair.Lit else Theme.Pair.Ink)
+		if hand == "weapon" then
+			tiles.weapon.popAt = os.clock()
 		end
 	end
 end
@@ -589,14 +584,25 @@ end
 
 -- `alive`: the bars also show while the hands are full and the buttons are gone.
 function Battle.show(on: boolean, alive: boolean)
-	middle.Visible, list.Visible, hands.Visible = on, on, on
+	middle.Visible, list.Visible = on, on
 	bars.Visible = alive
 end
+
+-- Roblox's jump button, from the lower right corner: its middle and its half width.
+local JUMP = { phone = { x = 60, y = 55, r = 35 }, tablet = { x = 110, y = 150, r = 60 } }
+-- Where the buttons for the right thumb lie round it, from its middle: the dash beside it, since it is pressed
+-- most, the shield up and left, and the weapon further out. `off` counts from the edge of the jump button.
+local ROUND = {
+	dash = { off = 50, y = 8, size = 64 },
+	block = { off = 66, y = -62, size = 64 },
+	weapon = { off = 120, y = 10, size = 56 },
+}
 
 -- `touch`: round the jump button; otherwise along the bottom with their keys. `under`: the level, the
 -- menu button and the coins; the bars come right below them.
 function Battle.start(gui: Instance, touch: boolean, under: any)
-	small = touch and workspace.CurrentCamera.ViewportSize.Y < 500
+	local low: boolean
+	small, low = Theme.phone()
 	middle = new("Frame", gui, { Name = "TaskBar", BackgroundTransparency = 1 })
 	list = new("Frame", gui, { Name = "Moves", BackgroundTransparency = 1 })
 	bars = new("Frame", under, { Name = "Bars", BackgroundTransparency = 1 })
@@ -605,14 +611,10 @@ function Battle.start(gui: Instance, touch: boolean, under: any)
 	local function keyOf(key: string): string?
 		return if touch then nil else key
 	end
-	hands = if touch
-		then new("Frame", gui, { Name = "Hands", BackgroundTransparency = 1 })
-		else middle
-	makeSlot(hands, "fists", "fist", keyOf("1"), 1)
-	makeSlot(hands, "weapon", "weapon", keyOf("2"), 2)
+	makeSlot(middle, "weapon", "weapon", keyOf("1"), 2)
 	makeSlot(middle, "block", "tank", keyOf("C"), 3)
 	makeSlot(middle, "dash", Powers.Dash.icon, keyOf("Shift"), 4)
-	local tall = if small then 44 else 48
+	local tall = if low then 38 elseif small then 44 else 48
 	new("UIListLayout", list, {
 		Padding = UDim.new(0, if small then 5 else 7),
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -642,46 +644,34 @@ function Battle.start(gui: Instance, touch: boolean, under: any)
 	local wide = if small then 112 else 268
 	list.Size = UDim2.fromOffset(wide, tall * 3 + (if small then 10 else 51))
 	list.AnchorPoint = Vector2.new(1, 1)
-	local side = if small then 56 else 70
-	local flow = new("UIListLayout", middle, {
-		Padding = UDim.new(0, if small then 8 else 12),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		FillDirection = if small and touch
-			then Enum.FillDirection.Vertical
-			else Enum.FillDirection.Horizontal,
-	})
-	for _, slot in { "fists", "weapon", "block", "dash" } do
-		tiles[slot].place.Size = UDim2.fromOffset(side, side)
-	end
-	local gap = flow.Padding.Offset
-	local long = if touch then side * 2 + gap else side * 4 + gap * 3
-	if touch then
-		new("UIListLayout", hands, {
-			Padding = UDim.new(0, gap),
+	if not touch then
+		new("UIListLayout", middle, {
+			Padding = UDim.new(0, 12),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			FillDirection = Enum.FillDirection.Horizontal,
 		})
-		hands.Size = UDim2.fromOffset(long, side)
-		hands.AnchorPoint = Vector2.new(0.5, 1)
-		hands.Position = UDim2.new(0.5, 0, 1, -12)
-		Theme.fits(hands)
+		middle.Size = UDim2.fromOffset(70 * 3 + 12 * 2, 70)
+		for _, slot in { "weapon", "block", "dash" } do
+			tiles[slot].place.Size = UDim2.fromOffset(70, 70)
+		end
 	end
-	middle.Size = if small and touch
-		then UDim2.fromOffset(side, long)
-		else UDim2.fromOffset(long, side)
 	Theme.fits(middle)
 	Theme.fits(list)
 	Theme.onScreen(function(scale)
-		if touch and small then -- Roblox's jump button: 70 wide, 25 from the right, 20 from the foot
-			list.Position = UDim2.new(1, -16, 1, -100)
-			middle.AnchorPoint = Vector2.new(1, 1)
-			middle.Position = UDim2.new(1, -140, 1, -14)
-		elseif touch then -- on a tablet 120 wide, 50 from the right, 90 from the foot
-			list.Position = UDim2.new(1, -24, 1, -228)
-			middle.AnchorPoint = Vector2.new(1, 1)
-			middle.Position = UDim2.new(1, -196, 1, -100)
+		if touch then
+			local jump = if small then JUMP.phone else JUMP.tablet
+			middle.Position = UDim2.new(1, -jump.x, 1, -jump.y)
+			for slot, at in ROUND do
+				local place = tiles[slot].place
+				place.AnchorPoint = Vector2.new(0.5, 0.5)
+				place.Size = UDim2.fromOffset(at.size, at.size)
+				place.Position = UDim2.fromOffset(-jump.r / scale - at.off, at.y)
+			end
+			-- the moves stand over the jump button; on a tablet they are wider and clear the shield as well
+			list.Position = if small
+				then UDim2.new(1, -12, 1, -100)
+				else UDim2.new(1, -24, 1, -jump.y - (62 + 32 + 12) * scale)
 		else
 			list.Position = UDim2.new(1, -22, 1, -20)
 			middle.AnchorPoint = Vector2.new(0.5, 1)

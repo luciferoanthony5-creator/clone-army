@@ -1,5 +1,5 @@
 --!strict
--- The screens: coins, the goal card, army orders, the army and sound windows, and messages.
+-- The screens: coins, the goal card, the command for the familiars, their window and sound windows, and messages.
 -- Everything is drawn from the State the server sends; buttons only send requests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,7 +22,7 @@ local TestMenu = require(script.Parent.TestMenu)
 local Theme = require(script.Parent.Theme)
 
 local Hud = {}
-Hud.onOrder = function(_order: string) end
+Hud.onOrder = function() end -- fight or stay close, the other one of the two
 
 local Color = Theme.Color
 local new = Theme.new
@@ -44,7 +44,7 @@ local coins, goal, carryBar, messages, levelWords, earned: any
 local showGoal: () -> () = nil :: any
 local pressMenu, pressShop: any -- "Press here!" signs for the first weapon
 local steps: { any } = {}
-local orders: { [string]: any } = {}
+local showOrder: () -> () = nil :: any
 local shown = 0
 local foughtUntil = 0 -- in a fight the goal steps aside, and the messages move up into its place
 local menuWindow: Theme.Window
@@ -239,7 +239,7 @@ drawArmy = function()
 end
 
 local function makeArmyWindow()
-	armyWindow = Theme.window("Army", "Your soldiers", Theme.Pair.Cyan, 700, 480, "BuyBrawler")
+	armyWindow = Theme.window("Army", "Your familiars", Theme.Pair.Cyan, 700, 480, "BuyBrawler")
 	local body = armyWindow.body
 	local list = new("ScrollingFrame", body, {
 		BackgroundTransparency = 1,
@@ -363,7 +363,7 @@ local function makeArmyWindow()
 		local wide, low = if compact then 156 else 190, if compact then 58 else 72
 		list.Size = UDim2.new(1, -wide - 14, 1, -low - 6)
 		card.frame.Size = UDim2.new(0, wide, 1, if compact then 0 else -low - 14)
-		local size = if compact then 72 else 104
+		local size = if compact then 60 else 104
 		disc.frame.Size = UDim2.fromOffset(size, size)
 		disc.frame.Position = UDim2.new(0.5, 0, 0, size / 2 + (if compact then 10 else 18))
 		clonecard.name.Position = UDim2.fromOffset(4, size + (if compact then 12 else 26))
@@ -570,7 +570,7 @@ end
 function Hud.say(value: string, color: Color3?, seconds: number?)
 	shown += 1
 	local label = text(messages, value, {
-		Size = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, if Theme.phone() then 22 else 30),
 		TextColor3 = color or Color3.new(1, 1, 1),
 		LayoutOrder = shown,
 	})
@@ -717,9 +717,7 @@ function Hud.update(now: any)
 		local won = level <= now.best
 		step.ImageColor3 = if won then Color.Accent else Color3.fromRGB(92, 100, 160)
 	end
-	for name, order in orders do -- the one in use is lit
-		order.tint(if name == now.order then Theme.Pair.Lit else Theme.Pair.Ink)
-	end
+	showOrder()
 	levelWords.Text = tostring(now.level)
 	Battle.setLevel(now.levelPart)
 	if not before then -- the saved volumes; from here on the sliders lead
@@ -743,7 +741,7 @@ function Hud.update(now: any)
 end
 
 local function makeScreen(touch: boolean)
-	local small = touch and workspace.CurrentCamera.ViewportSize.Y < 500
+	local small, low = Theme.phone()
 	-- the level, the menu button and the coins; Battle hangs its bars below
 	local purse = new("Frame", gui, {
 		Name = "Purse",
@@ -778,11 +776,14 @@ local function makeScreen(touch: boolean)
 	coins = Theme.text(purse, "0", if small then 17 else 25, {
 		Name = "Coins",
 		TextColor3 = Theme.Cream,
-		Position = if small then UDim2.fromOffset(134, 2) else UDim2.fromOffset(round + 12, 41),
+		Position = if small then UDim2.fromOffset(156, 2) else UDim2.fromOffset(round + 12, 41),
 		Size = UDim2.fromOffset(0, if small then 22 else 32),
 		AutomaticSize = Enum.AutomaticSize.X,
 	})
 	Theme.outline(coins, 2)
+	if small then -- too little room for the word
+		Theme.icon(purse, "coins", 20, Theme.Gold).Position = UDim2.fromOffset(143, 13)
+	end
 	-- the menu: everything that opens a window of its own
 	menuWindow = Theme.window("Menu", "Menu", Theme.Pair.Lit, 660, 220, "Army")
 	local shelf = new("Frame", menuWindow.body, {
@@ -800,7 +801,7 @@ local function makeScreen(touch: boolean)
 		{
 			{
 				"army",
-				"Soldiers",
+				"Familiars",
 				function()
 					Hud.toggle()
 				end,
@@ -840,7 +841,7 @@ local function makeScreen(touch: boolean)
 	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
 		front.Enabled = gui.Enabled
 	end)
-	local edge = 16
+	local edge, middle = 16, 0 -- how far the goal is from the top, and from the middle
 	local top = new("Frame", front, {
 		Name = "Top",
 		BackgroundTransparency = 1,
@@ -889,45 +890,54 @@ local function makeScreen(touch: boolean)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 
-	-- orders: over the level on a computer; in the upper right corner on a touch screen
+	-- the one command: familiars fight what you fight, or stay close. The word says what they do now. Over the
+	-- level on a computer; in the upper right corner on a touch screen. Only there with somebody to command.
+	local size = if low then 42 elseif small then 50 else 62
 	local bottom = new("Frame", gui, {
 		Name = "Orders",
 		BackgroundTransparency = 1,
-		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.fromOffset(size + 30, size + 18),
 	})
 	Theme.fits(bottom)
-	new("UIListLayout", bottom, {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 6),
-		SortOrder = Enum.SortOrder.LayoutOrder,
+	local call = Theme.button(bottom, Color3.new(), {
+		Name = "Familiars",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	}, function()
+		Hud.onOrder()
+	end)
+	-- a square on its corner
+	local diamond = Theme.plate(call, Theme.Pair.Ink, 3, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, size / 2),
+		Size = UDim2.fromOffset(size * 0.7, size * 0.7),
+		Rotation = 45,
 	})
-	for index, order in { { "follow", "Z" }, { "charge", "V" }, { "retreat", "B" } } do
-		local size = if small then 50 else 62
-		local made = Theme.button(bottom, Color3.new(), {
-			Name = order[1],
-			BackgroundTransparency = 1,
-			LayoutOrder = index,
-			Size = UDim2.fromOffset(size, size),
-		}, function()
-			Hud.onOrder(order[1])
-		end)
-		-- a square on its corner
-		local plate = Theme.plate(made, Theme.Pair.Ink, 3, {
+	local sign = Theme.icon(call, "charge", size * 0.48)
+	sign.Position = UDim2.new(0.5, 0, 0, size / 2)
+	local doing = Theme.label(call, "", if small then 13 else 15, {
+		Position = UDim2.fromOffset(-10, if low then -17 else size), -- a low phone has the moves right below
+		Size = UDim2.new(1, 20, 0, 18),
+	})
+	if not touch then
+		Theme.key(call, "V", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.7, 0.7),
-			Rotation = 45,
+			Position = UDim2.new(0.5, size * 0.42, 0, size * 0.2),
+			Size = UDim2.fromOffset(20, 16),
 		})
-		Theme.icon(made, order[1], size * 0.48)
-		if not touch then
-			Theme.key(made, order[2], {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 1, -2),
-				Size = UDim2.fromOffset(20, 16),
-			})
-		end
-		orders[order[1]] = plate
 	end
+	local covered = false -- by an open window
+	showOrder = function()
+		local fights, any = state ~= nil and state.order == "charge", false
+		for _, clone in if state then state.clones else {} do
+			any = any or clone.job == "army"
+		end
+		bottom.Visible = any and not covered
+		diamond.tint(if fights then Theme.Pair.Lit else Theme.Pair.Ink)
+		Theme.setIcon(sign, if fights then "charge" else "follow")
+		doing.Text = if fights then "Fighting" else "Staying close"
+	end
+	showOrder()
 
 	carryBar = Theme.plate(gui, Theme.Pair.Gold, 999, {
 		Name = "Carry",
@@ -956,8 +966,14 @@ local function makeScreen(touch: boolean)
 	Theme.label(drop.face, "Drop", 18)
 
 	-- the ribbon is as wide as what it says
+	local tall, room = 42, math.huge -- of the ribbon, and the width it may take
 	local function fitText()
+		ribbon.Size = UDim2.fromOffset(10, tall)
 		fitRibbon()
+		while ribbon.Size.X.Offset > room and ribbon.Size.Y.Offset > 20 do -- long words get smaller
+			ribbon.Size = UDim2.fromOffset(10, ribbon.Size.Y.Offset - 2)
+			fitRibbon()
+		end
 		local star = ribbon.Size.Y.Offset * 0.72
 		card.Size = UDim2.fromOffset(ribbon.Size.X.Offset, ribbon.Size.Y.Offset + star * 0.72)
 		for level, step in steps do
@@ -974,12 +990,11 @@ local function makeScreen(touch: boolean)
 
 	Battle.start(gui, touch, purse)
 	-- an open window has the lower part to itself: level and coins go up into the corner
-	local covered = false
 	local function place(scale: number)
-		local low = not touch and not covered
+		local below = not touch and not covered
 		local under = purse.Bars.Size.Y.Offset + 8
-		purse.AnchorPoint = Vector2.new(0, if low then 1 else 0)
-		purse.Position = if low
+		purse.AnchorPoint = Vector2.new(0, if below then 1 else 0)
+		purse.Position = if below
 			then UDim2.new(0, 22, 1, -18 - under * scale)
 			else UDim2.fromOffset(16, edge)
 		menu.Visible = not covered
@@ -993,8 +1008,17 @@ local function makeScreen(touch: boolean)
 		lastScale = scale
 		edge = if compact then 6 else 16
 		place(scale)
-		top.Position = UDim2.new(0.5, 0, 0, edge)
-		ribbon.Size = UDim2.fromOffset(10, if compact then 30 else 42)
+		tall = if compact then 30 else 42
+		if small then -- between the coins and the button for the familiars
+			local left, right = 210, 96
+			middle = (left - right) / 2
+			local free = gui.AbsoluteSize.X - left - right
+			top.Size = UDim2.fromOffset(free, 190)
+			room = free - 36 -- the tails stick out
+		end
+		top.Position = if covered
+			then UDim2.new(0.5, 0, 1, -64)
+			else UDim2.new(0.5, middle, 0, edge)
 		fitText()
 		carryBar.Position = if touch
 			then UDim2.new(0.5, if compact then -20 else 0, 1, -12) -- clear of the attack buttons
@@ -1006,10 +1030,10 @@ local function makeScreen(touch: boolean)
 	Theme.onWindow = function(on)
 		covered = on
 		showGoal()
-		bottom.Visible = not on
+		showOrder()
 		purse.Visible = not ShopWindow.shown() -- it shows the coins itself
 		place(lastScale)
-		top.Position = if on then UDim2.new(0.5, 0, 1, -64) else UDim2.new(0.5, 0, 0, edge)
+		top.Position = if on then UDim2.new(0.5, 0, 1, -64) else UDim2.new(0.5, middle, 0, edge)
 		Battle.show(not on, not on)
 	end
 end
@@ -1058,7 +1082,7 @@ function Hud.start()
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
-	makeScreen(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+	makeScreen(Theme.touch)
 	makeArmyWindow()
 	makeSoundWindow()
 	PowerWindows.start()

@@ -1,5 +1,5 @@
 --!strict
--- Long marches of clones: home when their player says retreat, and back to the player afterwards.
+-- Long marches of familiars who were left far behind: back to their player.
 -- They keep to the roads, passes and bridges, and wait on a dock where the way goes over the sea. The way is worked out here, beside the game, so that
 -- a first look at the big map never stops the server.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -62,7 +62,6 @@ local function plan(leader: Army.Leader, squad: { Army.Unit }, places: { Paths.W
 	end
 	local home = flat(gate.Position)
 	local here = Vector3.new(leader.x, 0, leader.z)
-	local back = leader.order == "retreat"
 	local points: { Vector3 }? = nil
 	for _, unit in squad do
 		local at = Vector3.new(unit.x, 0, unit.z)
@@ -70,10 +69,6 @@ local function plan(leader: Army.Leader, squad: { Army.Unit }, places: { Paths.W
 		if unit.aboard then
 			unit.way = nil
 			continue
-		elseif back then
-			if (home - at).Magnitude > 60 then
-				way = flat(Paths.guide(at, home, places))
-			end
 		elseif leader.boat then
 			way = at -- left on land: they wait until the boat is ashore again
 		elseif (here - at).Magnitude > FAR then
