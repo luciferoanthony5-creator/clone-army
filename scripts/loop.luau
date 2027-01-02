@@ -16,6 +16,7 @@ remotes.Gone.OnClientEvent:Connect(function(id) foes[id] = nil end)
 remotes.Move.OnClientEvent:Connect(function(packed) for _, u in Wire.unpack(packed) do if foes[u.id] then foes[u.id] = Vector3.new(u.x, 0, u.z) end end end)
 remotes.Fx.OnClientEvent:Connect(function(name, data)
 	seen[name] = (seen[name] or 0) + 1
+	if name == "Raid" and data.title == "OUT!" then seen.out = true end
 	if name == "Raid" or name == "Opened" or name == "Grabbed" or name == "Dropped" or name == "RaidWon" or name == "Cleared" or name == "No" or name == "Say" then
 		note(name .. " " .. (if type(data) == "table" then game.HttpService:JSONEncode(data) else tostring(data)))
 	end
@@ -93,7 +94,14 @@ task.spawn(function()
 			act:FireServer("Hand", "weapon")
 			act:FireServer("Test", "raid " .. ROOM) task.wait(2)
 			local till = os.clock() + LAST
-			while os.clock() < till and not seen.RaidWon and (seen.Raid or 0) > 0 do
+			local room = ROOM
+			while os.clock() < till and not seen.RaidWon do
+				room = tonumber(string.match(state.goalText, "^(%d+)/")) or (if string.find(state.goalText, "^Beat .*!$") then #Config.Raid.rooms + 1 else room)
+				if seen.out then -- fell too often: in again at the same room, so that the whole length is measured
+					seen.out = nil
+					note("knocked out for good in room " .. room .. ", goes on there")
+					task.wait(5) act:FireServer("Hand", "weapon") act:FireServer("Test", "raid " .. room) task.wait(3)
+				end
 				local free, human = step()
 				if free then human:MoveTo(free.Position + Vector3.new(60, 0, if math.abs(free.Position.Z % 50) > 1 then math.sign(math.sign(free.Position.Z) * (Config.Deep + 350) - free.Position.Z) * 8 else 0)) end
 				task.wait(0.12)

@@ -329,8 +329,8 @@ local function enter(run: Run, index: number, wave: number)
 				kind = group.kind,
 				folk = group.folk,
 				scale = group.scale or 1,
-				hp = stats.hp * group.hp,
-				damage = stats.damage * group.damage,
+				hp = stats.hp * group.hp * rule.hp,
+				damage = stats.damage * group.damage * rule.damage,
 				x = at.X + long * (0.1 + row * 0.2),
 				z = at.Z + across * (wide - 16),
 			})
@@ -513,7 +513,7 @@ function Dungeon.fell(player: Player)
 			Dungeon.tell(player, "Raid", {
 				title = "YOU FELL!",
 				text = if left > 0
-					then `{left} more tries after this one`
+					then `{left} more {if left == 1 then "try" else "tries"} after this one`
 					else "This is your last try",
 				bad = true,
 			})

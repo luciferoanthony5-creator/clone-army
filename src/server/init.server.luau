@@ -856,12 +856,16 @@ Dungeon.onChange = function(player)
 		session.dirty = true
 	end
 end
-Dungeon.rest = function(player)
+Dungeon.rest = function(player) -- all are well again, at every door
 	local session = sessions[player]
 	if session then
 		session.down = {}
 		for _, unit in session.units do
 			unit.hp = unit.maxHp
+		end
+		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if human and human.Health > 0 then
+			human.Health = human.MaxHealth
 		end
 		muster(player, session)
 	end

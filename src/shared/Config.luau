@@ -186,7 +186,7 @@ Config.BeastGuards = {
 -- prize: the kind of soldier in its egg, for everybody who took part.
 Config.Dungeons =
 	{
-		["King Gloop"] = { hp = 75000, damage = 55, prize = "Lava", coins = 2500, xp = 1500 },
+		["King Gloop"] = { hp = 100000, damage = 45, prize = "Lava", coins = 2500, xp = 1500 },
 	} :: { [string]: { hp: number, damage: number, prize: string, coins: number, xp: number } }
 Config.Raid = {
 	players = 4,
@@ -206,12 +206,15 @@ Config.Raid = {
 	gap = 18,
 	out = 70,
 	pay = 0.35, -- the share of coins and experience an enemy in here brings: there are so many of them
+	hp = 1.35, -- all enemies but the beast: this times what the waves say. Long fights, softer blows:
+	damage = 0.7, -- a raid takes 10 to 15 minutes (owner, 2027-01-01)
 	between = 2, -- seconds from one wave to the next
 	-- Each room has waves, each wave groups of enemies. hp and damage: times those of a guard.
 	rooms = {
 		{
 			name = "The Gate",
 			waves = {
+				{ { kind = "Brawler", folk = "Raider", count = 8, hp = 1.6, damage = 0.5 } },
 				{ { kind = "Brawler", folk = "Raider", count = 10, hp = 1.6, damage = 0.5 } },
 				{
 					{ kind = "Brawler", folk = "Raider", count = 10, hp = 1.6, damage = 0.5 },
@@ -223,6 +226,10 @@ Config.Raid = {
 		{
 			name = "The Archers",
 			waves = {
+				{
+					{ kind = "Brawler", folk = "Raider", count = 8, hp = 1.8, damage = 0.6 },
+					{ kind = "Archer", folk = "Raider", count = 3, hp = 2, damage = 0.7 },
+				},
 				{ { kind = "Archer", folk = "Raider", count = 6, hp = 2, damage = 0.7 } },
 				{
 					{ kind = "Tank", folk = "Raider", count = 3, hp = 3, damage = 0.8 },
@@ -237,6 +244,7 @@ Config.Raid = {
 		{
 			name = "The Knights",
 			waves = {
+				{ { kind = "Brawler", folk = "Raider", count = 10, hp = 1.8, damage = 0.6 } },
 				{ { kind = "Brawler", folk = "Dark", count = 8, hp = 2.4, damage = 0.8 } },
 				{
 					{ kind = "Tank", folk = "Dark", count = 4, hp = 3.2, damage = 0.9 },
@@ -251,6 +259,7 @@ Config.Raid = {
 		{
 			name = "The Captain",
 			waves = {
+				{ { kind = "Archer", folk = "Dark", count = 6, hp = 2.2, damage = 0.8 } },
 				{
 					{ kind = "Brawler", folk = "Dark", count = 8, hp = 2.2, damage = 0.8 },
 					{ kind = "Archer", folk = "Dark", count = 3, hp = 2, damage = 0.8 },
@@ -264,6 +273,7 @@ Config.Raid = {
 		{
 			name = "The Troll Pit",
 			waves = {
+				{ { kind = "Brawler", folk = "Raider", count = 12, hp = 1.8, damage = 0.6 } },
 				{
 					{
 						kind = "Tank",
@@ -319,6 +329,7 @@ Config.Raid = {
 		{
 			name = "The Guard Hall",
 			waves = {
+				{ { kind = "Brawler", folk = "Dark", count = 9, hp = 2.4, damage = 0.8 } },
 				{
 					{ kind = "Tank", folk = "Dark", count = 5, hp = 3.4, damage = 1 },
 					{ kind = "Archer", folk = "Dark", count = 3, hp = 2.4, damage = 0.9 },
@@ -334,6 +345,10 @@ Config.Raid = {
 		{
 			name = "The Twins",
 			waves = {
+				{
+					{ kind = "Tank", folk = "Dark", count = 4, hp = 3.4, damage = 1 },
+					{ kind = "Archer", folk = "Dark", count = 4, hp = 2.4, damage = 0.8 },
+				},
 				{
 					{ kind = "Brawler", folk = "Dark", count = 8, hp = 2.4, damage = 0.9 },
 					{
