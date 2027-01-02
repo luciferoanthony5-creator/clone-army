@@ -57,13 +57,13 @@ task.spawn(function()
 	act:FireServer("Hand", "weapon") check("no weapon to draw yet", function() return player:GetAttribute("Hand") == "fists" end)
 	test("go 1") task.wait(2) test("clear") check("the first camp", function() return state.best == 1 and not next(state.classes) end, 6)
 	local had = state.coins
-	act:FireServer("BuyStyle", "Sword") check("the sword is bought and in the hand", function() return state.classes.Sword and had - state.coins > 90 and player:GetAttribute("Hand") == "weapon" and #player.Character.Gear:GetChildren() > 0 end)
+	act:FireServer("BuyStyle", "Sword") check("the sword is bought and in the hand", function() return state.classes.Sword and had - state.coins == Powers.Styles.Sword.price and player:GetAttribute("Hand") == "weapon" and #player.Character.Gear:GetChildren() > 0 end)
 	act:FireServer("BuyStyle", "Wizard") task.wait(0.4) check("the staff is not for sale yet", function() return not state.classes.Wizard and state.style == "Sword" end)
 	act:FireServer("Hand", "empty") task.wait(0.4) test("go 2") task.wait(2.5)
 	do local way = face() local hits = seen.Hits or 0 act:FireServer("Order", "follow") act:FireServer("Swing", way) task.wait(0.6) check("empty hands punch", function() return (seen.Hits or 0) > hits and player:GetAttribute("Hand") == "fists" end, 2) end
 	test("reset") check("new again, with nothing charged", function() return (seen.lastPower or 0) == 0 and not next(state.classes) end) -- the camp above has charged it
 	test("go") task.wait(1)
-	test("give all") check("give all", function() return state.coins > 1e6 and count(state.ults) == 1 and #state.clones == state.army + state.work end)
+	test("give all") check("give all", function() return state.coins >= 1e6 and count(state.ults) == 1 and #state.clones >= 3 end)
 	test("upgrades 0") check("no upgrades", function() return state.upgrades.Sword > 0 end)
 	test("upgrades") check("best upgrades", function() return state.upgrades.Sword <= 0 end)
 	test("army lava") check("lava army", function() return state.clones[1].mut == "Lava" end)
@@ -123,6 +123,11 @@ task.spawn(function()
 		repeat task.wait(0.05) until seen.lastHurt or os.clock() > till
 		return seen.lastHurt and seen.lastHurt.damage or 0
 	end
+	-- the familiars stay in town, or the blows hit them
+	test("go town") task.wait(1.5)
+	for _, clone in state.clones do if clone.job == "army" then act:FireServer("Job", clone.id, "home") end end
+	check("familiars can stay in town", function() for _, clone in state.clones do if clone.job == "army" then return false end end return true end)
+	test("go 3") task.wait(2.5)
 	test("god")
 	local plain, armoured, walled = blow("Sword"), blow("Tank"), blow("Tank", true)
 	note(string.format("a guard's blow: Swordsman %.1f, Tank %.1f, behind the iron wall %.1f", plain, armoured, walled))
@@ -135,7 +140,7 @@ task.spawn(function()
 	test("clear") check("clear", function() return (seen.Cleared or 0) > 0 or campNear():GetAttribute("State") ~= "guarded" end)
 	test("commands") check("commands list", function() return seen.lastTestHelp and #seen.lastTestHelp > 15 end)
 	test("nonsense") check("unknown command", function() return seen.lastNo ~= nil end)
-	test("go") task.wait(1) check("go home", function() local at = workspace.Map.Homes[state.home]:GetAttribute("At").Position return (at - spot()).Magnitude < 60 end)
+	test("go") task.wait(1) check("go to the town", function() local town = require(game.ReplicatedStorage.Shared.Config).Town return (Vector3.new(town.x, spot().Y, town.z) - spot()).Magnitude < 90 end)
 	note(`{passed} passed, {failed} failed`) note("end")
 end)
 return "tour started"

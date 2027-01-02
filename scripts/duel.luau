@@ -33,7 +33,7 @@ local ok, problem = pcall(function()
 		if strong then profile.levels.Sword, profile.levels.Health, profile.xp = 15, 14, Rules.xpFor(50) end
 		human.MaxHealth = Rules.health(profile) human.Health = human.MaxHealth
 		Army.leaders[player] = { player = player, x = x, z = z, dirX = 0, dirZ = 1, order = "charge", alive = true, up = 0, peak = 0, peakAt = 0 }
-		Fight.states[player] = Fight.new()
+		Fight.states[player] = Fight.new() Fight.states[player].hand = "fists" -- the hands start empty
 		return player, profile, human
 	end
 	local weak, weakSave, weakBody = person(1, A.x, A.z - 3, false)

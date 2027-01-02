@@ -1,9 +1,9 @@
 # The dungeon raid game: design
 
 The name is still open (owner, 2027-01-01: "a new name"). The older sections further down say "clones", "army" and "home" where the game
-now has soldiers, a party and the town; where they contradict this part, this part counts.
+now has familiars, a party and the town; where they contradict this part, this part counts.
 
-**In one sentence:** beat a camp, steal its egg, hatch a soldier out of it, and take your small party into the dungeons.
+**In one sentence:** beat a camp, steal its egg, hatch a familiar out of it, and take your small party into the dungeons.
 
 ## The loop (owner, 2027-01-01)
 
@@ -11,18 +11,27 @@ now has soldiers, a party and the town; where they contradict this part, this pa
 2. **Camp.** Beat it with your own skill; the first one alone with bare fists. This is the hard part.
 3. **Egg.** Steal it and carry it to the nest. You walk slower but can still hit, block and dodge. The guards do not chase. Other players
    can knock the egg loose and take it; on the ground it lies for 5 seconds, then it is back at its camp.
-4. **Soldier.** The egg hatches. A new soldier is about as strong as the player; from then on both level separately. Three come along.
+4. **Familiar.** The egg hatches. A new familiar is about as strong as the player; from then on both level separately. Three come along.
 5. **Stronger.** Coins only come from camps, eggs and dungeons. They buy weapons and upgrades.
 6. **Dungeon.** Eggs of strong camps open King Gloop's gate. At least 10 to 15 minutes, up to four players.
 
 **The guide always names one next step and points there** (`Rules.goal`, `Rules.nextStep`): first egg, first weapon, upgrade, the camp that
 pays for it, eggs for the gate, the dungeon, the next camp. There is no side quest (Claude's decision for "a more focused loop").
 
+**The fighters are called familiars** (owner, 2027-01-01). In code they are still `clones` and "army".
+
+**One command** (owner, 2027-01-01, out of three proposals): they fight what the player fights; the button (V, on a phone at the top right)
+calls them close, and again lets them fight. The word at it says what they do. It only shows with a familiar along. Retreat is gone with the home bases.
+
+**Phones** (owner, 2027-01-01: "more natural control", not in the middle): dash, shield and weapon lie round Roblox's jump button, the
+moves above it (`ROUND` in `client/Battle.luau`). The game is held sideways (`StarterGui.ScreenOrientation`). `Theme.phone` goes by the
+shorter side of the screen, because a phone is still upright while the game loads.
+
 ## King Gloop's dungeon
 
 Eight rooms with three or four waves each, a captain in the fourth, two giant trolls in the eighth, then King Gloop, then 45 seconds to
 carry his egg out (`Config.Raid`). At each door everybody is well again; each player has five more tries. The test player with three
-soldiers, ready for level 4, took 11.5 minutes on 2027-01-01 and used four tries.
+familiars, ready for level 4, took 11.5 minutes on 2027-01-01 and used four tries.
 
 ## The path
 
@@ -30,13 +39,13 @@ soldiers, ready for level 4, took 11.5 minutes on 2027-01-01 and used four tries
 
 | Beat | You get | Have these first (advice, never a lock) |
 | --- | --- | --- |
-| start | bare fists, alone; the first egg holds the first soldier | |
+| start | bare fists, alone; the first egg holds the first familiar | |
 | 1 Raider Tents | Long Sword and Long Bow in the shop, Archers | |
 | 2 Log Fort | Giant Strength in the shop | hits 2, health 2 |
-| 3 Rock Towers | War Hammer in the shop, Tanks; its eggs open King Gloop's gate | soldiers 1, hits 4, health 4 |
-| King Gloop's dungeon | a Lava soldier, 2,500 coins | three eggs of level 3 or higher |
-| 4 Troll Tents | Magic Staff in the shop | soldiers 2, hits 7, health 7 |
-| 5 Beast Crater | Black Sun | soldiers 4, hits 9, health 9 |
+| 3 Rock Towers | War Hammer in the shop, Tanks; its eggs open King Gloop's gate | familiars 1, hits 4, health 4 |
+| King Gloop's dungeon | a Lava familiar, 2,500 coins | three eggs of level 3 or higher |
+| 4 Troll Tents | Magic Staff in the shop | familiars 2, hits 7, health 7 |
+| 5 Beast Crater | Black Sun | familiars 4, hits 9, health 9 |
 
 ## How hard it is
 
@@ -45,8 +54,8 @@ soldiers, ready for level 4, took 11.5 minutes on 2027-01-01 and used four tries
   it was knocked out once.
 - Camps 2 to 4 with the gear the guide asks for (`scripts/loop.luau`, "fights"): won 5 of 6, in 8 to 16 seconds, by a test player who never
   blocks or dodges. Camp 2 was made a little softer after that.
-- From a fresh start, doing only what the guide says: first soldier after 1 minute, first weapon right after it, camp 2 beaten after 4.5
-  minutes, on the way to camp 3 with three soldiers after 7.5 minutes, no knock-out. Three eggs to the gate take 2 minutes more.
+- From a fresh start, doing only what the guide says: first familiar after 1 minute, first weapon right after it, camp 2 beaten after 4.5
+  minutes, on the way to camp 3 with three familiars after 7.5 minutes, no knock-out. Three eggs to the gate take 2 minutes more.
 - Camp 5 is not balanced for the small party yet. `progression.xlsx`, `scripts/pace.luau` and `scripts/fights.luau` still describe the army
   game.
 
@@ -90,9 +99,9 @@ Claude's decisions, not yet judged by the owner:
   side dash (owner, 2026-12-31).
 - **Everybody starts with just fists** (owner, 2026-12-31 and 2027-01-01): no weapon in the hand or on the back until the first is
   bought. Fists hit for 0.8 of a plain hit (`Powers.Fists`). The Giant has only fists.
-- **Hands hold a weapon, fists, or nothing** (owner, 2027-01-01: "the player should be able to hold nothing"). Key 1 or the fist button
-  raises the fists, key 2 or the weapon button draws the weapon; the same again puts it away. Empty hands hang loose and cannot hit;
-  blocking and dashing still work, and a move draws the weapon.
+- **Hands hold a weapon or nothing** (owner, 2027-01-01). Without a weapon out, a tap or click is a punch: the fists come up by
+  themselves and go down after 5 seconds without a hit. There is no fist button. Key 1 or the weapon button draws the weapon and puts it away.
+  A move draws the weapon.
 - **No vibration** on phones or gamepads (owner, 2027-01-01).
 - **Levels make stronger** (owner, 2026-12-31): experience from beaten guards, bosses and camps, also by clones. Each level
   adds 2% damage and health, up to level 50 (`Config.Level`). Older saves start at 1 + 3 for each camp level beaten.
