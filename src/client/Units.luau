@@ -297,7 +297,8 @@ local function dress(view: View)
 	end
 	local model = from:Clone()
 	model.Name = info.kind
-	if info.owner == 0 then
+	local dressed = info.owner == 0 and Bodies.outfit(model, info.folk, weldTo)
+	if info.owner == 0 and not dressed then
 		local skin = GUARD_SKIN[info.level] or GUARD_SKIN[1]
 		paint(model, skin, Enum.Material.SmoothPlastic, 0)
 		local torso, head = bodyPart(model, "Torso"), bodyPart(model, "Head")
@@ -329,7 +330,7 @@ local function dress(view: View)
 				end
 			end
 		end
-	elseif info.mut ~= "Normal" then
+	elseif info.owner ~= 0 and info.mut ~= "Normal" then
 		local look = (MATERIAL :: any)[info.mut]
 		local color = (Config.Mutations :: any)[info.mut].color
 		paint(model, color, look[1], look[2])
