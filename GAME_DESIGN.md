@@ -43,8 +43,12 @@ soldiers, ready for level 4, took 11.5 minutes on 2027-01-01 and used four tries
 - Balance comes from damage, not from health (owner, 2027-01-01). The player's own hits count twice those of before (`Config.Hero`).
 - First camp: the test player, who never blocks or dodges, wins alone with 34 of 100 health left. With guards at 6 damage instead of 3.5
   it was knocked out once.
-- Camps 2 to 5 are not balanced for the small party yet. `progression.xlsx`, `scripts/pace.luau` and `scripts/fights.luau` still
-  describe the army game.
+- Camps 2 to 4 with the gear the guide asks for (`scripts/loop.luau`, "fights"): won 5 of 6, in 8 to 16 seconds, by a test player who never
+  blocks or dodges. Camp 2 was made a little softer after that.
+- From a fresh start, doing only what the guide says: first soldier after 1 minute, first weapon right after it, camp 2 beaten after 4.5
+  minutes, on the way to camp 3 with three soldiers after 7.5 minutes, no knock-out. Three eggs to the gate take 2 minutes more.
+- Camp 5 is not balanced for the small party yet. `progression.xlsx`, `scripts/pace.luau` and `scripts/fights.luau` still describe the army
+  game.
 
 ## The five classes
 
