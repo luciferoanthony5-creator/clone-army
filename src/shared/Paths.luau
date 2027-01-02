@@ -24,6 +24,11 @@ for _, x in { -1, 1 } do
 end
 
 local Paths = {}
+-- The ring of the arena beside the road, open towards the road (-Z of the world).
+Paths.Arena = {
+	frame = CFrame.new(Config.Arena.x, 0, Config.Arena.z) * CFrame.Angles(0, math.pi, 0),
+	radius = Config.Arena.r + Config.Arena.wall + 2,
+} :: Walled
 -- Called now and then while a map is worked out; the client waits a frame here so the game never stops.
 Paths.breathe = function() end
 

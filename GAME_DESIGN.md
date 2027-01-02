@@ -1,74 +1,50 @@
-# Clone Army: design
+# The dungeon raid game: design
 
-**In one sentence:** clone yourself, lead your copies into a camp, and run home with what you find.
+The name is still open (owner, 2027-01-01: "a new name"). The older sections further down say "clones", "army" and "home" where the game
+now has soldiers, a party and the town; where they contradict this part, this part counts.
 
-## The loop (one to three minutes)
+**In one sentence:** beat a camp, steal its egg, hatch a soldier out of it, and take your small party into the dungeons.
 
-1. **Clone.** Press E at the machine. Your copies wear the class that fights the way they do. The starting coins buy exactly two, and the first camp takes both.
-2. **March.** Walk to a camp. Its sign shows what is frozen inside before you fight.
-3. **Smash.** Fight beside your clones. Orders: follow, charge, retreat.
-   - **Charge** is the only order in which clones fight: guards, and the player you are fighting.
-   - **Follow** keeps them beside you without fighting. **Retreat** sends them home over roads and bridges, where
-     they wait at the gate (owner, 2026-12-28).
-4. **Carry.** Grab the frozen pod. You are slow and cannot fight, chasers come, your clones cover you.
-5. **Grow.** At home the pod opens and that clone joins you. Spend coins, try a harder camp.
+## The loop (owner, 2027-01-01)
 
-**The first minutes, one thing at a time** (owner, 2026-12-28 and 2027-01-01): clone twice; beat a camp with both and take its cage
-home; put the third clone, from the cage, to work, because workers earn the coins; quest: beat 3 camps; its reward buys an egg, and the
-arrow leads to it.
+1. **Town.** Everybody starts here and comes back here: weapon shop, egg shop, trading post, and the big nest. Nobody has a base.
+2. **Camp.** Beat it with your own skill; the first one alone with bare fists. This is the hard part.
+3. **Egg.** Steal it and carry it to the nest. You walk slower but can still hit, block and dodge. The guards do not chase. Other players
+   can knock the egg loose and take it; on the ground it lies for 5 seconds, then it is back at its camp.
+4. **Soldier.** The egg hatches. A new soldier is about as strong as the player; from then on both level separately. Three come along.
+5. **Stronger.** Coins only come from camps, eggs and dungeons. They buy weapons and upgrades.
+6. **Dungeon.** Eggs of strong camps open King Gloop's gate. At least 10 to 15 minutes, up to four players.
 
-**Starting strength** (owner, 2026-12-28): a new player is weak, 5 damage a hit and 100 health, and reaches 14 and
-200 after about five minutes. The first five sword steps and four health steps are cheap for that; the later
-ones are as before. Saves from before keep their strength.
+**The guide always names one next step and points there** (`Rules.goal`, `Rules.nextStep`): first egg, first weapon, upgrade, the camp that
+pays for it, eggs for the gate, the dungeon, the next camp. There is no side quest (Claude's decision for "a more focused loop").
 
-## The path (2026-12-31, asked for by the owner: one thought-out order, classes and progression together)
+## King Gloop's dungeon
 
-`src/shared/Journey.luau` is the only place that says what unlocks when. One chapter for each camp level:
+Eight rooms with three or four waves each, a captain in the fourth, two giant trolls in the eighth, then King Gloop, then 45 seconds to
+carry his egg out (`Config.Raid`). At each door everybody is well again; each player has five more tries. The test player with three
+soldiers, ready for level 4, took 11.5 minutes on 2027-01-01 and used four tries.
+
+## The path
+
+`src/shared/Journey.luau` is the only place that says what unlocks when.
 
 | Beat | You get | Have these first (advice, never a lock) |
 | --- | --- | --- |
-| start | bare fists, Brawler clones | |
-| 1 Raider Tents | Long Sword and Long Bow in the shop, Archer clones | |
-| 2 Log Fort | Giant Strength in the shop | hits 3, workers 1, health 4, army 1, clones 1 |
-| 3 Rock Towers | War Hammer in the shop, Tank clones | workers 2, army 2, clones 2, hits 5, health 5 |
-| 4 Troll Tents | Magic Staff in the shop | workers 3, army 4, clones 3, hits 7, health 7 |
-| 5 Beast Crater | Black Sun | workers 4, army 6, clones 5, hits 9, health 9 |
+| start | bare fists, alone; the first egg holds the first soldier | |
+| 1 Raider Tents | Long Sword and Long Bow in the shop, Archers | |
+| 2 Log Fort | Giant Strength in the shop | hits 2, health 2 |
+| 3 Rock Towers | War Hammer in the shop, Tanks; its eggs open King Gloop's gate | soldiers 1, hits 4, health 4 |
+| King Gloop's dungeon | a Lava soldier, 2,500 coins | three eggs of level 3 or higher |
+| 4 Troll Tents | Magic Staff in the shop | soldiers 2, hits 7, health 7 |
+| 5 Beast Crater | Black Sun | soldiers 4, hits 9, health 9 |
 
-- Every level gives something; a weapon and the clones that fight like it come together.
-- After the first egg the ribbon names one next step at a time (`Rules.nextStep`): an upgrade, or the camp. After
-  the crater: an army of Galaxy clones, then every upgrade. The arrow still leads only to the first cage and egg.
-- The Path window (J) shows all of it as stepping stones.
-- The Wizard moved from level 3 to level 4. Saves that had it keep it (`Rules.keepClasses`).
-- How long it all takes: `progression.xlsx`, made by `scripts/pace.py` from the real rules.
+## How hard it is
 
-## How hard it is (owner, 2027-01-01)
-
-What the owner set:
-- **The first camp cannot be beaten without the tutorial clones.** A player starts with coins for 2 and has room for 5 fighters.
-- **Each next level takes better gear**, not one upgrade for one fight, but always rising.
-- **Old Kaboom in the crater is the last fight**, just impossible without the largest army. A few other players can stand in for it.
-- **A boat costs money, a new one for each crossing.** A player alone can swim over; clones only come by boat.
-
-How it works (Claude's decisions, not yet judged by the owner):
-- **Guards win back health during a fight** (`heal` in `Config.Camps`). Whoever hits too weakly never gets one down, however well they
-  dodge. Players who fight together share it, and against one player without any clone it is 2.5 times as fast
-  (`Config.AloneHeal`), so that no skill makes up for an army. The game says so: "They heal too fast for you alone! Bring your clones".
-- **A boss heals less the more stand against it** (`Config.BossHeal`): numbers count, not only strength. A friend counts as 6 clones, so
-  4 players without clones can do it.
-- **King Gloop (45%) and Bonejaw (75%) are steps on the way**: weaker, with Lava cages. Only Old Kaboom finishes level 5 and has Galaxy cages.
-- A boat is 200 coins each way; a level 4 camp pays 1,360. Clones without a boat wait at the shore. Those left across the sea are back home
-  after 30 seconds, also on Retreat.
-- Nobody can lock themselves out: before the first camp, no upgrade can be bought with the clones' coins, and a save without them gets them.
-
-`scripts/fights.luau` plays every match-up many times with the real fight code. On 2027-01-01, share of fights won:
-
-| Level | Too weak | As the path wants it |
-| --- | --- | --- |
-| 1 | alone 0%, also for an expert who is never hit | 2 clones 100% |
-| 2 | 5 clones without upgrades 0% | 6 clones 90% |
-| 3 | gear of level 2: 0% | 8 clones 100% |
-| 4 | gear of level 3: 7% | 12 clones 100% |
-| 5, the crater | 15 of the best clones 20%, 15 usual ones 0%; alone with everything 0% | 18 clones 50%, better trained 80%, all Lava 100%; 4 players without clones 100% |
+- Balance comes from damage, not from health (owner, 2027-01-01). The player's own hits count twice those of before (`Config.Hero`).
+- First camp: the test player, who never blocks or dodges, wins alone with 34 of 100 health left. With guards at 6 damage instead of 3.5
+  it was knocked out once.
+- Camps 2 to 5 are not balanced for the small party yet. `progression.xlsx`, `scripts/pace.luau` and `scripts/fights.luau` still
+  describe the army game.
 
 ## The five classes
 
@@ -77,7 +53,7 @@ class comes with its weapon. A beaten camp puts the weapon in the shop, and coin
 
 | Weapon | Camp to beat | Price |
 | --- | --- | --- |
-| Long Sword | 1 Raider Tents | 100 |
+| Long Sword | 1 Raider Tents | 50 |
 | Long Bow | 1 Raider Tents | 250 |
 | Giant Strength | 2 Log Fort | 500 |
 | War Hammer | 3 Rock Towers | 1,200 |

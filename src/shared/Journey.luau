@@ -36,25 +36,24 @@ Journey.Chapters = {
 		level = 2,
 		unlocks = { class("Giant") },
 		ready = {
-			need("Sword", 3),
-			need("Health", 4),
-			need("Army", 1),
+			need("Sword", 2),
+			need("Health", 2),
 		},
 	},
 	{
 		level = 3,
 		unlocks = { class("Tank"), clone("Tank") },
 		ready = {
-			need("Army", 2),
-			need("Sword", 5),
-			need("Health", 5),
+			need("Army", 1),
+			need("Sword", 4),
+			need("Health", 4),
 		},
 	},
 	{
 		level = 4,
 		unlocks = { class("Wizard") },
 		ready = {
-			need("Army", 4),
+			need("Army", 2),
 			need("Sword", 7),
 			need("Health", 7),
 		},
@@ -63,7 +62,7 @@ Journey.Chapters = {
 		level = 5,
 		unlocks = { { kind = "ult", name = "BlackSun" } },
 		ready = {
-			need("Army", 6),
+			need("Army", 4),
 			need("Sword", 9),
 			need("Health", 9),
 		},

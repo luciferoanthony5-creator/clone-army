@@ -102,6 +102,7 @@ local function townDistance(root: BasePart): number
 	return ((TOWN.Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude
 end
 
+local chosen: Instance? = nil -- the camp the arrow leads to; it stays until that one is beaten
 local function goalAt(root: BasePart): Vector3?
 	local map = workspace:FindFirstChild("Map")
 	if
@@ -133,7 +134,7 @@ local function goalAt(root: BasePart): Vector3?
 			return (pod :: Model):GetPivot().Position
 		end
 	end
-	local best, bestFar = nil, math.huge
+	local best, bestFar, pick: Instance? = nil, math.huge, nil
 	for _, camp in (map :: any).Camps:GetChildren() do
 		local frame = camp:GetAttribute("At") :: CFrame?
 		if not frame then
@@ -145,11 +146,12 @@ local function goalAt(root: BasePart): Vector3?
 		if
 			status == "guarded"
 			and camp:GetAttribute("Level") == state.goalLevel
-			and far < bestFar
+			and (far < bestFar or camp == chosen)
 		then
-			best, bestFar = at, far
+			best, bestFar, pick = at, if camp == chosen then -1 else far, camp
 		end
 	end
+	chosen = pick
 	return best
 end
 
@@ -161,8 +163,9 @@ local function guideTo(root: BasePart): Vector3?
 	if not target or not map then
 		return target
 	end
-	if #walled < #Config.Places then
+	if #walled < #Config.Places + 1 then
 		table.clear(walled)
+		table.insert(walled, Paths.Arena)
 		for _, each in map.Camps:GetChildren() do
 			local at = each:GetAttribute("At") :: CFrame?
 			if at then

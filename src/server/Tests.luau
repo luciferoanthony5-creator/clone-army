@@ -740,7 +740,7 @@ local CASES: { [string]: () -> () } = {
 	end,
 	["the arrow leads from the town to every camp and back without climbing or swimming"] = function()
 		local flat = Vector3.new(1, 0, 1)
-		local spots, places = {}, {}
+		local spots, places = {}, { Paths.Arena }
 		local map = workspace:FindFirstChild("Map") :: any
 		table.insert(spots, Land.townFrame() * Config.Nest * flat)
 		for _, camp in map.Camps:GetChildren() do

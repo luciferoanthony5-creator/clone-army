@@ -1,7 +1,8 @@
 -- The loop of the game, played by a script: town, the first camp alone, its egg to the nest, the first soldier, then
 -- King Gloop's raid with three soldiers, his egg out. In Play mode (about 15 minutes; the start alone 70 s):
 --   node scripts/steps.js play "wait 5000" "bot scripts/loop.luau 1100" stop
-local PART = "all" -- or "camp" or "raid" alone
+local PART = "all" -- or "camp" or "raid" alone, or "guide": a new player who does just what the guide says, to the
+-- first raid; says what each step took. "fights": camps 2 to 4, two tries each (about three minutes)
 local ROOM, LAST = 1, 1000 -- the room a raid begins in, and the seconds it may take
 local player = game.Players.LocalPlayer
 local remotes = game.ReplicatedStorage.Remotes
@@ -53,7 +54,7 @@ local function step() -- one look: walks, fights, steals
 			return
 		end
 	end
-	local best, least = nil, 70
+	local best, least = nil, if PART == "guide" then 48 else 70
 	for _, at in foes do local d = (at - flat(root.Position)).Magnitude if d < least then best, least = at, d end end
 	if best then
 		stuck = if least > 12 and root.AssemblyLinearVelocity.Magnitude < 2 then stuck + 1 else 0
@@ -73,7 +74,23 @@ act:FireServer("Ready")
 task.spawn(function()
 	local ok, why = pcall(function()
 		repeat task.wait() until state
-		if PART ~= "raid" then
+		if PART == "fights" then -- camps 2 to 4 with the gear the guide asks for, two tries each
+			for level = 2, 4 do
+				for try = 1, 2 do
+					act:FireServer("Test", "ready " .. level) task.wait(1) act:FireServer("Hand", "weapon") act:FireServer("Test", "go " .. level) task.wait(1.5)
+					local _, body = parts()
+					local low, from, cleared, full = math.huge, os.clock(), seen.Cleared or 0, body.MaxHealth
+					while os.clock() - from < 50 and (seen.Cleared or 0) == cleared and low > 0 do
+						step()
+						_, body = parts()
+						low = math.min(low, body and body.Health or 0)
+						task.wait(0.1)
+					end
+					note(string.format("camp %d try %d: %s after %.0f s, lowest health %d of %d, soldiers %d", level, try, if (seen.Cleared or 0) > cleared then "WON" elseif low <= 0 then "KNOCKED OUT" else "NO END", os.clock() - from, low, full, #state.clones))
+					act:FireServer("Test", "go town") task.wait(if low <= 0 then 6 else 1)
+				end
+			end
+		elseif PART ~= "raid" then
 			act:FireServer("Test", "reset") task.wait(1.5)
 			act:FireServer("Hand", "fists")
 			local root = parts()
@@ -89,7 +106,28 @@ task.spawn(function()
 			task.wait(2)
 			note(if #state.clones == 1 and seen.Opened then `ok the first soldier: level {state.clones[1].level}, hit {state.clones[1].hit}, health {state.clones[1].hp}; next: {state.goal} {state.goalText}` else "FAILED no soldier")
 		end
-		if PART ~= "camp" then
+		if PART == "fights" then
+			note("fights done")
+		elseif PART == "guide" then
+			local till, falls, down = os.clock() + LAST, 0, false
+			local Journey = require(game.ReplicatedStorage.Shared.Journey)
+			while os.clock() < till and state.goal ~= "none" and not (state.goal == "gate" and not state.carrying) do
+				local free, human = step()
+				local arrow = workspace:FindFirstChild("GuideArrow")
+				local _, body = parts()
+				local now = body == nil or body.Health <= 0
+				if now and not down then falls += 1 note("knocked out, time " .. falls) end
+				down = now
+				if state.goal == "shop" and not state.carrying then
+					local need = Journey.missing(state.levels, state.best + 1)
+					if string.find(state.goalText, "weapon") then act:FireServer("BuyStyle", "Sword") task.wait(0.5) act:FireServer("Style", "Sword") act:FireServer("Hand", "weapon")
+					elseif need then act:FireServer("Upgrade", need.upgrade) end
+					task.wait(1)
+				elseif free and arrow then human:MoveTo(arrow.Position) end
+				task.wait(0.12)
+			end
+			note(`{if state.goal == "gate" then "ok" else "STOPPED"} {state.goal}: {state.goalText}; fell {falls} times, soldiers {#state.clones}, best camp {state.best}`)
+		elseif PART ~= "camp" then
 			act:FireServer("Test", "ready 4") task.wait(1)
 			act:FireServer("Hand", "weapon")
 			act:FireServer("Test", "raid " .. ROOM) task.wait(2)

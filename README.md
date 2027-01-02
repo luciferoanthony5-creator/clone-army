@@ -19,14 +19,13 @@ Studio that has it open.
 
     node scripts/studio-sync.js                 send the code to the open place (Edit mode)
     node scripts/upload-image.js art/ui/icons.png "UI icons"   upload the icons; the id goes in Theme.luau (same for patterns.py and shapes.js)
-    python scripts/layout.py                    plan the map into src/shared/Layout.luau and options/map/outline.png, then --rebuild-map --dress --docks --look --sculpt
+    python scripts/layout.py                    plan the map into src/shared/Layout.luau and options/map/outline.png, then --rebuild-map --docks --look --sculpt
     node scripts/steps.js play "wait 6000" "shot hud"   many Studio steps over one connection; also phones: "device iphone_7"
     node scripts/import-models.js               upload the home models that art/export.py wrote
     node scripts/import-models.js bosses        upload the bosses that art/models/bosses.py wrote
     node scripts/import-people.js new           upload the characters, boats, camps, plants and shops that art/models/light.py, brutes.py and ship.py wrote
     node scripts/import-models.js gear          upload the weapons that art/export_gear.py wrote (uploaded now: 102974709730187); only the fist of "Big fist" is still used
     python art/sun.py                           paint the Black Sun's crown, then upload-image.js; the ids go in Show.luau
-    node scripts/studio-sync.js --dress         put those models on the homes and trees
     blender --background --factory-startup --python art/thumbnail.py -- thumbnail   (or icon) the store pictures, into options/
     node scripts/steps.js "client @art/booth.luau" ...                 (Play mode) photos of your own avatar for the store pictures: for each pose two shots, b_<pose>-1 and -0 (attributes Pose and Wall of workspace)
     python art/booth_cut.py <folder>                                    cuts the avatar out of those photos
@@ -57,7 +56,7 @@ Studio that has it open.
 
 `studio-sync.js` refuses any place that is not marked as Clone Army. `--new-place` sets up an empty
 place; `--rebuild-map` replaces the map and the terrain, including edits made in Studio;
-follow it with `--dress --docks --look --sculpt` in the same call.
+follow it with `--docks --look --sculpt` in the same call.
 
 The sound board is a tool inside Studio, not in the game: `node scripts/install-soundboard.js`, restart Studio, then Plugins >
 Sound board. It plays every sound with all its layers together, also as a fight mixes them.

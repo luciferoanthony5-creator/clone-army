@@ -21,6 +21,7 @@ local Dungeon = require(script.Dungeon)
 local Fight = require(script.Fight)
 local Land = require(script.Land)
 local March = require(script.March)
+local Paths = require(ReplicatedStorage.Shared.Paths)
 local Tester = require(script.Tester)
 local Valley = require(script.Valley)
 
@@ -890,6 +891,7 @@ end
 for _, camp in Camps.list do
 	table.insert(walled, { frame = camp.frame, radius = Rules.campRadius(camp.level) })
 end
+table.insert(walled, Paths.Arena)
 March.start(walled)
 Tester.start({
 	session = function(player: Player): any
