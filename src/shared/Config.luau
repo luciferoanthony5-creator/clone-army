@@ -213,8 +213,8 @@ Config.Raid = {
 			{ kind = "Archer", folk = "Dark", count = 4, hp = 3, damage = 0.9 },
 		},
 		{
-			{ kind = "Tank", folk = "Troll", count = 3, hp = 5, damage = 1.6, scale = 1.3 },
-			{ kind = "Brawler", folk = "Dark", count = 6, hp = 2.5, damage = 0.9 },
+			{ kind = "Tank", folk = "Troll", count = 3, hp = 3.5, damage = 1.5, scale = 1.3 },
+			{ kind = "Brawler", folk = "Dark", count = 5, hp = 2, damage = 0.9 },
 		},
 	} :: {
 		{

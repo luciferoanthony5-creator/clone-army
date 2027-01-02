@@ -53,6 +53,13 @@ local function step() -- one look: walks, fights, steals
 	local best, least = nil, 70
 	for _, at in foes do local d = (at - flat(root.Position)).Magnitude if d < least then best, least = at, d end end
 	if best then
+		stuck = if least > 12 and root.AssemblyLinearVelocity.Magnitude < 2 then stuck + 1 else 0
+		if stuck > 5 and math.abs(root.Position.Z) > Config.Deep + 150 then -- in a raid, beside a door: to the middle, then through it
+			stuck = 0
+			local middle = math.sign(root.Position.Z) * (Config.Deep + 350)
+			human:MoveTo(Vector3.new(root.Position.X - 6, root.Position.Y, middle)) task.wait(1.4)
+			human:MoveTo(Vector3.new(root.Position.X + 24, root.Position.Y, middle)) task.wait(1.2)
+		end
 		human:MoveTo(Vector3.new(best.X, root.Position.Y, best.Z))
 		if least < 9 then act:FireServer("Swing", (best - flat(root.Position)).Unit) end
 		return
